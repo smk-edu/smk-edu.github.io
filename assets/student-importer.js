@@ -91,7 +91,7 @@
   }
 
   function splitFullName(full) {
-    var clean = normalizePersian(full).replace(/^(آقای|خانم|دانش\s*آموز)\s+/i, '').trim();
+    var clean = normalizePersian(full).replace(/فرزند\s+.*$/i, '').replace(/^(آقای|خانم|دانش\s*آموز)\s+/i, '').trim();
     if (!clean) return { firstName: '', lastName: '' };
     var parts = clean.split(' ').filter(Boolean);
     if (parts.length === 1) return { firstName: parts[0], lastName: '' };
@@ -147,8 +147,12 @@
     if (h.indexOf('رشته') !== -1 || h === 'major' || h === 'field') {
       return 'major';
     }
-    // Parent Mobile (check BEFORE student mobile)
-    if (h.indexOf('ولی') !== -1 || h.indexOf('والد') !== -1 || h.indexOf('سرپرست') !== -1 || h.indexOf('مادر') !== -1 || h.indexOf('منزل') !== -1 || h.indexOf('parent') !== -1) {
+    // Explicitly ignore login/logout/activity/module columns so words like "اولین ورود" never match "ولی"!
+    if (h.indexOf('ورود') !== -1 || h.indexOf('خروج') !== -1 || h.indexOf('تعداد') !== -1 || h.indexOf('سامانه') !== -1) {
+      if (h.indexOf('کد ورود') === -1) return '';
+    }
+    // Parent Mobile (check BEFORE student mobile, matching "ولی" as a word, not inside "اولین")
+    if (/(?:^|\s)ولی(?:\s|$)/.test(h) || h.indexOf('والد') !== -1 || h.indexOf('سرپرست') !== -1 || h.indexOf('مادر') !== -1 || h.indexOf('تلفن منزل') !== -1 || h.indexOf('parent') !== -1) {
       return 'parentMobile';
     }
     // Student Mobile
@@ -428,7 +432,11 @@
         var cells = trs[r].querySelectorAll('th, td');
         var rowArr = [];
         for (var c = 0; c < cells.length; c++) {
-          rowArr.push(normalizePersian(cells[c].textContent || ''));
+          var cellHtml = String(cells[c].innerHTML || '')
+            .replace(/<br\s*\/?>/gi, ' ')
+            .replace(/<\/(?:div|p|li|tr)>/gi, ' ')
+            .replace(/<[^>]+>/g, '');
+          rowArr.push(normalizePersian(cellHtml));
         }
         if (rowArr.length) matrix.push(rowArr);
       }

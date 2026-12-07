@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=9.4">
+  <link rel="stylesheet" href="assets/portal.css?v=9.6.2">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -173,15 +173,15 @@
               <p class="hero-sub" id="admHeroSub">مدیریت سریع دانش‌آموزان، دسترسی سامانه‌ها، فضای ابری، پوسته و آمار ورود و خروج.</p>
             </div>
             <div class="hero-actions">
-              <button type="button" class="btn btn-glass btn-sm" onclick="Portal.openStudentModal(null)">➕ ثبت دانش‌آموز</button>
-              <button type="button" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(1)">🧪 +۱ آزمایشی</button>
-              <button type="button" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(5)">🧪 +۵ آزمایشی</button>
-              <button type="button" class="btn btn-glass btn-sm" onclick="Portal.showAdminTab('security')">🛡️ سپر امنیتی</button>
-              <button type="button" class="btn btn-rose btn-sm" onclick="Portal.deleteAllStudents()">🗑️ پاک کردن همه</button>
+              <button type="button" data-adm-perm="stu_create" class="btn btn-glass btn-sm" onclick="Portal.openStudentModal(null)">➕ ثبت دانش‌آموز</button>
+              <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(1)">🧪 +۱ آزمایشی</button>
+              <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(5)">🧪 +۵ آزمایشی</button>
+              <button type="button" data-adm-perm="tab_security" class="btn btn-glass btn-sm" onclick="Portal.showAdminTab('security')">🛡️ سپر امنیتی</button>
+              <button type="button" data-adm-perm="stu_delete_all" class="btn btn-rose btn-sm" onclick="Portal.deleteAllStudents()">🗑️ پاک کردن همه</button>
             </div>
           </div>
 
-          <div class="kpi-grid">
+          <div class="kpi-grid" data-adm-perm="dash_kpis">
             <div class="kpi kpi-indigo">
               <div class="kpi-meta"><span class="kpi-lbl">کل دانش‌آموزان</span><span class="kpi-val" id="kpiStuTotal">۰</span></div>
               <div class="kpi-icon theme-indigo">🎓</div>
@@ -201,20 +201,20 @@
           </div>
 
           <!-- LIVE CLOUD SPACE & AUTO-SAVE CONTROL CARD -->
-          <div class="cloud-card">
+          <div class="cloud-card" data-adm-perm="dash_cloud_card">
             <div class="cloud-top-row">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                 <h3 class="card-title" style="margin:0">☁️ فضای ابری و ذخیره خودکار</h3>
                 <span id="cloudAutoSaveBadge" class="pill pill-green">✓ ذخیره خودکار فعال</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <label class="switch-pill" title="تغییر بین ذخیره خودکار و ذخیره دستی در فضای ابری">
+                <label class="switch-pill" data-adm-perm="dash_autosave_toggle" title="تغییر بین ذخیره خودکار و ذخیره دستی در فضای ابری">
                   <input type="checkbox" id="chkAutoSaveDash" checked onchange="Portal.toggleAutoSave(this.checked)">
                   <span class="switch-track"></span>
                   <span>ذخیره خودکار</span>
                 </label>
                 <button type="button" class="btn btn-soft btn-sm" onclick="Portal.refreshCloudStatus()">🔄 همگام‌سازی</button>
-                <button type="button" class="btn btn-primary btn-sm" onclick="Portal.showAdminTab('hubupdate')">💾 بکاپ ابری</button>
+                <button type="button" data-adm-perm="tab_hubupdate" class="btn btn-primary btn-sm" onclick="Portal.showAdminTab('hubupdate')">💾 بکاپ ابری</button>
               </div>
             </div>
             <div class="cloud-metrics-grid">
@@ -226,18 +226,18 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" data-adm-perm="dash_modules_launch">
             <div class="card-header-row">
               <div>
                 <h3 class="card-title">🧩 سامانه‌های متصل</h3>
                 <p class="card-sub" style="margin-bottom:0">ورود مستقیم به پنل مدیریت هر سامانه.</p>
               </div>
-              <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.showAdminTab('modules')">مدیریت و آپدیت ←</button>
+              <button type="button" data-adm-perm="tab_modules" class="btn btn-emerald btn-sm" onclick="Portal.showAdminTab('modules')">مدیریت و آپدیت ←</button>
             </div>
             <div id="admModulesLaunchGrid" class="grid-3"></div>
           </div>
 
-          <div class="grid-2">
+          <div class="grid-2" data-adm-perm="dash_stats_dist">
             <div class="card"><h3 class="card-title">🏫 تفکیک بر اساس مدرسه</h3><div id="admSchoolDist" style="font-size:0.9em;line-height:1.95;margin-top:5px"></div></div>
             <div class="card"><h3 class="card-title">🛡️ وضعیت امنیتی</h3><div id="admSecuritySummary" style="font-size:0.9em;line-height:1.95;margin-top:5px"></div></div>
             <div class="card"><h3 class="card-title">📊 تفکیک بر اساس پایه</h3><div id="admGradeDist" style="font-size:0.9em;line-height:1.95;margin-top:5px"></div></div>
@@ -254,12 +254,12 @@
                 <p class="card-sub" style="margin-bottom:0">مدیریت کد ملی، دسترسی گروهی یا تکی سامانه‌ها، آمار ورود و خروج و خروجی‌ها.</p>
               </div>
               <div class="demo-actions-bar">
-                <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openStudentModal(null)">➕ جدید</button>
-                <button type="button" class="btn btn-primary btn-sm" onclick="Portal.openImportStudentsModal()">📥 ورود از فایل</button>
-                <button type="button" class="btn btn-sky btn-sm" onclick="Portal.seedDemoStudents(1)">🧪 +۱</button>
-                <button type="button" class="btn btn-purple btn-sm" onclick="Portal.seedDemoStudents(5)">🧪 +۵</button>
-                <button type="button" class="btn btn-amber btn-sm" onclick="Portal.seedDemoStudents(50)">🧪 +۵۰ آزمایشی</button>
-                <button type="button" class="btn btn-rose btn-sm" onclick="Portal.deleteAllStudents()">🗑️ پاک کردن همه</button>
+                <button type="button" data-adm-perm="stu_create" class="btn btn-emerald btn-sm" onclick="Portal.openStudentModal(null)">➕ جدید</button>
+                <button type="button" data-adm-perm="stu_import" class="btn btn-primary btn-sm" onclick="Portal.openImportStudentsModal()">📥 ورود از فایل</button>
+                <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-sky btn-sm" onclick="Portal.seedDemoStudents(1)">🧪 +۱</button>
+                <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-purple btn-sm" onclick="Portal.seedDemoStudents(5)">🧪 +۵</button>
+                <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-amber btn-sm" onclick="Portal.seedDemoStudents(50)">🧪 +۵۰ آزمایشی</button>
+                <button type="button" data-adm-perm="stu_delete_all" class="btn btn-rose btn-sm" onclick="Portal.deleteAllStudents()">🗑️ پاک کردن همه</button>
               </div>
             </div>
 
@@ -287,7 +287,7 @@
               </div>
 
               <!-- Dynamic Bulk Module Activation / Deactivation Bar -->
-              <div class="bulk-mod-bar">
+              <div class="bulk-mod-bar" data-adm-perm="stu_toggle_modules">
                 <div style="font-size:0.86em;font-weight:800;color:var(--text-2)">🧩 دسترسی گروهی برای فهرست فعلی:</div>
                 <div class="bulk-mod-controls">
                   <select id="admBulkModSelect" class="filter-input"></select>
@@ -299,9 +299,9 @@
               <div class="st-toolbar-bottom">
                 <span id="admStuCountInfo" style="font-size:0.86em;color:var(--muted);font-weight:700">در حال بارگذاری...</span>
                 <div class="export-btn-group">
-                  <button type="button" class="btn btn-excel btn-sm" onclick="Portal.exportStudents('excel')">📗 اکسل</button>
-                  <button type="button" class="btn btn-word btn-sm" onclick="Portal.exportStudents('word')">📘 ورد</button>
-                  <button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportStudents('pdf')">📕 پی‌دی‌اف / چاپ</button>
+                  <button type="button" data-adm-perm="stu_export_excel" class="btn btn-excel btn-sm" onclick="Portal.exportStudents('excel')">📗 اکسل</button>
+                  <button type="button" data-adm-perm="stu_export_word" class="btn btn-word btn-sm" onclick="Portal.exportStudents('word')">📘 ورد</button>
+                  <button type="button" data-adm-perm="stu_export_pdf" class="btn btn-pdf btn-sm" onclick="Portal.exportStudents('pdf')">📕 پی‌دی‌اف / چاپ</button>
                 </div>
               </div>
             </div>
@@ -319,7 +319,7 @@
                     <th>تماس و سکونت</th>
                     <th>دسترسی سامانه‌ها</th>
                     <th>وضعیت</th>
-                    <th>عملیات</th>
+                    <th id="admStuActionsTh">عملیات</th>
                   </tr>
                 </thead>
                 <tbody id="admStudentsTbody"></tbody>
@@ -344,21 +344,21 @@
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:6px" data-ve-ignore="1">
                 <input type="file" id="apImportJsonInput" accept=".json" class="hidden" onchange="Portal.importAppearanceJson(event)">
-                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.exportAppearanceJson()" title="دانلود فایل تنظیمات پوسته و ویرایش‌ها">📤 خروجی پوسته</button>
-                <button type="button" class="btn btn-soft btn-sm" onclick="document.getElementById('apImportJsonInput').click()" title="بارگذاری فایل پوسته ذخیره‌شده">📥 درون‌ریزی</button>
-                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.resetAppearance()">↩️ پیش‌فرض</button>
+                <button type="button" data-adm-perm="ap_export_import" class="btn btn-soft btn-sm" onclick="Portal.exportAppearanceJson()" title="دانلود فایل تنظیمات پوسته و ویرایش‌ها">📤 خروجی پوسته</button>
+                <button type="button" data-adm-perm="ap_export_import" class="btn btn-soft btn-sm" onclick="document.getElementById('apImportJsonInput').click()" title="بارگذاری فایل پوسته ذخیره‌شده">📥 درون‌ریزی</button>
+                <button type="button" data-adm-perm="ap_export_import" class="btn btn-soft btn-sm" onclick="Portal.resetAppearance()">↩️ پیش‌فرض</button>
                 <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.saveAppearance()">💾 ذخیره پوسته</button>
               </div>
             </div>
 
             <!-- 1. PRESETS -->
-            <div style="margin-bottom:14px">
+            <div data-adm-perm="ap_colors_theme" style="margin-bottom:14px">
               <div style="font-size:0.96em;font-weight:800;margin-bottom:7px">۱. پوسته‌های آماده</div>
               <div id="apPresetsGrid" class="preset-grid"></div>
             </div>
 
             <!-- 2. COLORS & MODE -->
-            <div style="margin-bottom:14px;padding-top:11px;border-top:1px solid var(--border)">
+            <div data-adm-perm="ap_colors_theme" style="margin-bottom:14px;padding-top:11px;border-top:1px solid var(--border)">
               <div style="font-size:0.96em;font-weight:800;margin-bottom:7px">۲. رنگ‌بندی و حالت روز/شب</div>
               <div class="grid-3" style="margin-bottom:9px">
                 <div class="color-field"><span>رنگ اصلی</span><input type="color" id="ap_accent" oninput="Portal.previewAppearance()"></div>
@@ -394,7 +394,7 @@
             </div>
 
             <!-- 3. FONT & SIZES -->
-            <div style="margin-bottom:14px;padding-top:11px;border-top:1px solid var(--border)">
+            <div data-adm-perm="ap_fonts_layout" style="margin-bottom:14px;padding-top:11px;border-top:1px solid var(--border)">
               <div style="font-size:0.96em;font-weight:800;margin-bottom:7px">۳. فونت، سایز و فشرده‌سازی گوشی</div>
               <div class="grid-4" style="margin-bottom:9px">
                 <div class="field">
@@ -456,7 +456,7 @@
             </div>
 
             <!-- 4. VISIBILITY -->
-            <div style="margin-bottom:14px;padding-top:11px;border-top:1px solid var(--border)">
+            <div data-adm-perm="ap_fonts_layout" style="margin-bottom:14px;padding-top:11px;border-top:1px solid var(--border)">
               <div style="font-size:0.96em;font-weight:800;margin-bottom:7px">۴. نمایش اجزا</div>
               <div class="grid-3">
                 <label class="toggle-chip"><input type="checkbox" id="ap_auto_compact_mobile" onchange="Portal.previewAppearance()"><span>مقیاس‌پذیری استاندارد گوشی</span></label>
@@ -470,7 +470,7 @@
             <!-- 5. LOGO & TEXTS -->
             <div style="padding-top:11px;border-top:1px solid var(--border)">
               <div style="font-size:0.96em;font-weight:800;margin-bottom:7px">۵. لوگو و ویرایش نوشته‌ها</div>
-              <div class="logo-studio-row">
+              <div class="logo-studio-row" data-adm-perm="ap_logo_texts">
                 <div class="logo-preview-frame"><img id="apLogoPreview" src="assets/icon.svg" alt="لوگو"></div>
                 <div style="flex:1;min-width:160px">
                   <input type="file" id="apLogoInput" accept="image/*" class="hidden" onchange="Portal.handleLogoUpload(event)">
@@ -492,7 +492,7 @@
               </div>
 
               <!-- LIVE VISUAL CLICK-TO-EDIT MODE CHECKBOX -->
-              <div class="cms-toggle-banner" data-ve-ignore="1">
+              <div class="cms-toggle-banner" data-adm-perm="ap_visual_studio" data-ve-ignore="1">
                 <label class="cms-toggle-label">
                   <input type="checkbox" id="ap_visual_edit_toggle" onchange="Portal.toggleVisualEditMode(this.checked)">
                   <span>🎨 فعال‌سازی استودیوی ویرایش مستقیم و زنده کل پلتفرم (با کلیک روی هر نوشته، فیلد، کارت، لوگو، هدر، منوی راست یا نوار پایین، متن، رنگ، ابعاد و لوگوی آن را همان لحظه تغییر دهید)</span>
@@ -500,7 +500,7 @@
                 <span id="cmsEditedCountPill" class="pill pill-indigo">۰ نوشته سفارشی</span>
               </div>
 
-              <div class="grid-2" style="margin-bottom:12px">
+              <div class="grid-2" data-adm-perm="ap_logo_texts" style="margin-bottom:12px">
                 <div class="field"><label>عنوان اصلی سایت</label><input type="text" id="ap_app_name" oninput="Portal.previewAppearance()"></div>
                 <div class="field"><label>زیرعنوان صفحه ورود</label><input type="text" id="ap_login_subtitle" oninput="Portal.previewAppearance()"></div>
                 <div class="field"><label>راهنمای کادر ورود</label><input type="text" id="ap_login_hint" oninput="Portal.previewAppearance()"></div>
@@ -514,7 +514,7 @@
               </div>
 
               <!-- FULL SEARCHABLE & CATEGORIZED ALL-TEXTS EDITOR -->
-              <div class="cms-all-box" data-ve-ignore="1">
+              <div class="cms-all-box" data-adm-perm="ap_visual_studio" data-ve-ignore="1">
                 <div class="card-header-row" style="margin-bottom:8px">
                   <div>
                     <div style="font-size:0.94em;font-weight:900;color:var(--text)">📝 ویرایش کامل تمام نوشته‌ها، دکمه‌ها و فیلدهای پلتفرم</div>
@@ -534,7 +534,7 @@
               </div>
 
               <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;padding-top:10px;border-top:1px solid var(--border)">
-                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.resetAppearance()">↩️ بازگشت به پیش‌فرض</button>
+                <button type="button" data-adm-perm="ap_export_import" class="btn btn-soft btn-sm" onclick="Portal.resetAppearance()">↩️ بازگشت به پیش‌فرض</button>
                 <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.saveAppearance()">💾 ذخیره دائمی پوسته</button>
               </div>
             </div>
@@ -551,12 +551,12 @@
                 <h2 class="card-title">🧩 سامانه‌های متصل (ورود، ویرایش و آپدیت مجزا)</h2>
                 <p class="card-sub" style="margin-bottom:0">می‌توانید مستقیم وارد پنل مدیریت هر سامانه شوید یا هرکدام را جداگانه ویرایش، بروزرسانی یا حذف کنید.</p>
               </div>
-              <button type="button" class="btn btn-rose btn-sm" onclick="Portal.clearAllModules()">🗑️ حذف همه سامانه‌ها</button>
+              <button type="button" data-adm-perm="mod_delete" class="btn btn-rose btn-sm" onclick="Portal.clearAllModules()">🗑️ حذف همه سامانه‌ها</button>
             </div>
             <div id="admModulesManagerList" class="grid-2"></div>
           </div>
 
-          <div class="card">
+          <div class="card" data-adm-perm="mod_create">
             <h2 class="card-title">➕ اتصال سامانه جدید (استخراج خودکار مشخصات از فایل)</h2>
             <p class="card-sub">ابتدا فایل HTML اوپن‌سورس سامانه را انتخاب کنید تا عنوان فارسی، توضیح کوتاه، شناسه انگلیسی، نسخه، آیکون و تنظیمات آن <b>به‌طور خودکار پر شوند</b>؛ سپس در صورت نیاز هر فیلدی را ویرایش و ثبت کنید.</p>
             <form onsubmit="Portal.createNewModule(event)">
@@ -616,7 +616,7 @@
             </form>
           </div>
 
-          <div class="card">
+          <div class="card" data-adm-perm="mod_update_core">
             <h2 class="card-title">🔄 بروزرسانی مجزای هسته هر سامانه</h2>
             <form onsubmit="Portal.uploadModuleToVault(event)" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px">
               <div class="grid-3" style="margin-bottom:10px">
@@ -641,7 +641,7 @@
             </form>
           </div>
 
-          <div class="card">
+          <div class="card" data-adm-perm="mod_rollback">
             <h3 class="card-title">⏪ نقاط بازیابی خودکار</h3>
             <div id="vaultRestorePointsList" style="font-size:0.9em;margin-top:6px"></div>
           </div>
@@ -656,7 +656,7 @@
                 <h2 class="card-title">☁️ مدیریت فضای ابری، آپدیت و پشتیبان‌گیری</h2>
                 <p class="card-sub" style="margin-bottom:0">کنترل ذخیره خودکار ابری، بررسی فضای مصرفی، اطلاعیه سراسری و تهیه فایل پشتیبان رمزنگاری‌شده.</p>
               </div>
-              <label class="switch-pill">
+              <label class="switch-pill" data-adm-perm="dash_autosave_toggle">
                 <input type="checkbox" id="chkAutoSaveHub" checked onchange="Portal.toggleAutoSave(this.checked)">
                 <span class="switch-track"></span>
                 <span>ذخیره خودکار ابری</span>
@@ -671,7 +671,7 @@
             </div>
 
             <div class="grid-2">
-              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:13px">
+              <div data-adm-perm="hub_live_patch" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:13px">
                 <h3 class="card-title">⚡ اطلاعیه و حالت نگهداری</h3>
                 <form onsubmit="Portal.saveHubLivePatch(event)" style="margin-top:8px">
                   <div class="field" style="margin-bottom:9px"><label>متن اطلاعیه سراسری</label><input type="text" id="hpAnnText" placeholder="خالی = عدم نمایش"></div>
@@ -693,13 +693,13 @@
                 </form>
               </div>
 
-              <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:13px">
+              <div id="hubBackupBox" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:13px">
                 <h3 class="card-title">💾 بکاپ و بازیابی ابری (.smbak)</h3>
                 <p class="card-sub">تمامی پرونده‌ها، آمار ورود/خروج، دسترسی‌ها، پوسته و سامانه‌ها رمزنگاری و ذخیره می‌شوند.</p>
                 <div class="field" style="margin-bottom:9px"><label>رمز اختصاصی گاوصندوق <span class="req">*</span></label><div class="pw-wrap"><input type="password" id="bakVaultPass" placeholder="رمز اختصاصی گاوصندوق..."><button type="button" class="pw-eye" onclick="Portal.toggleFieldEye('bakVaultPass', this)">👁️</button></div></div>
-                <button type="button" class="btn btn-primary btn-sm" style="width:100%;margin-bottom:12px" onclick="Portal.exportEncryptedBackup()">⬇️ دانلود بکاپ کامل از فضای ابری</button>
-                <div class="field" style="margin-bottom:8px"><label>فایل پشتیبان (.smbak)</label><input type="file" id="bakRestoreFile" accept=".smbak"></div>
-                <div class="inline-action-row"><button type="button" class="btn btn-amber btn-sm" style="width:100%" onclick="Portal.restoreEncryptedBackup()">⬆️ بازیابی دیتابیس ابری</button><span id="bakInlineStatus" class="inline-status hidden"></span></div>
+                <button type="button" data-adm-perm="hub_backup_export" class="btn btn-primary btn-sm" style="width:100%;margin-bottom:12px" onclick="Portal.exportEncryptedBackup()">⬇️ دانلود بکاپ کامل از فضای ابری</button>
+                <div data-adm-perm="hub_backup_restore"><div class="field" style="margin-bottom:8px"><label>فایل پشتیبان (.smbak)</label><input type="file" id="bakRestoreFile" accept=".smbak"></div>
+                <div class="inline-action-row"><button type="button" class="btn btn-amber btn-sm" style="width:100%" onclick="Portal.restoreEncryptedBackup()">⬆️ بازیابی دیتابیس ابری</button><span id="bakInlineStatus" class="inline-status hidden"></span></div></div>
               </div>
             </div>
           </div>
@@ -716,13 +716,13 @@
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span id="secScoreBadge" class="sec-score-badge">امتیاز امنیتی: —</span>
-              <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.saveSecurityPolicy()">💾 ذخیره تنظیمات امنیتی</button>
+              <button type="button" data-adm-perm="sec_edit_policy" class="btn btn-emerald btn-sm" onclick="Portal.saveSecurityPolicy()">💾 ذخیره تنظیمات امنیتی</button>
             </div>
           </div>
 
-          <div class="grid-2">
+          <div class="grid-2" id="secPolicyGrid">
             <!-- Group 1: Server & Session Security -->
-            <div class="card">
+            <div class="card" id="secServerCard">
               <h3 class="sec-group-title">🔐 امنیت نشست و احراز هویت (سمت سرور)</h3>
               <p class="card-sub">این قفل‌ها در سرور Supabase اجرا می‌شوند و قابل دور زدن از مرورگر نیستند.</p>
 
@@ -755,14 +755,14 @@
                 </div>
               </div>
 
-              <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
+              <div data-adm-perm="sec_revoke_all" style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
                 <span style="font-size:0.84em;color:var(--muted)">قطع اضطراری نشست همه دانش‌آموزان متصل:</span>
                 <button type="button" class="btn btn-rose btn-sm" onclick="Portal.revokeAllStudentSessions()">🚨 خروج اجباری همه دانش‌آموزان</button>
               </div>
             </div>
 
             <!-- Group 2: Anti-Copy & Browser Deterrents (Student Only) -->
-            <div class="card">
+            <div class="card" data-adm-perm="sec_edit_policy">
               <h3 class="sec-group-title">🛡️ سپر ضدکپی و محافظت مرورگر (فقط دانش‌آموز)</h3>
               <p class="card-sub">روی پلتفرم اصلی و داخل تمامی سامانه‌های متصل‌شده به‌طور هم‌زمان اعمال می‌شود.</p>
 
@@ -779,7 +779,7 @@
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" data-adm-perm="sec_view_alerts">
             <div class="card-header-row">
               <div>
                 <h3 class="card-title">⚠️ هشدارهای امنیتی اخیر (تلاش ناموفق، DevTools، PrintScreen و ورود هم‌زمان)</h3>
@@ -794,7 +794,7 @@
         <!-- ADMIN TAB 6: SECURITY, CHANGE ACCESS CODE & AUDIT LOG -->
         <section id="secAdmSettings" class="container hidden">
           <div class="grid-2">
-            <div class="card">
+            <div class="card" id="settingsPassCard">
               <h3 class="card-title">🔑 مدیریت کدها و رمز حفاظتی مادر</h3>
               <p class="card-sub">کد ورود مدیریت، رمز گاوصندوق و <b>رمز حفاظتی مادر (سطح بالاتر و اضطراری)</b> را از اینجا تنظیم یا تغییر دهید.</p>
               <div id="passAlert" class="alert hidden"></div>
@@ -835,11 +835,11 @@
                 🛡️ <b>کد ورود پیش‌فرض:</b> غیرفعال است؛ ورود فقط با کد اختصاصی ثبت‌شده شما انجام می‌شود.<br>
                 👑 <b>رمز حفاظتی مادر:</b> <span id="settingsMasterStatusBadge" class="pill pill-amber">در حال بررسی...</span>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" style="width:100%" onclick="Portal.showAdminTab('appearance')">🎨 باز کردن استودیوی پوسته ←</button>
+              <button type="button" data-adm-perm="tab_appearance" class="btn btn-primary btn-sm" style="width:100%" onclick="Portal.showAdminTab('appearance')">🎨 باز کردن استودیوی پوسته ←</button>
             </div>
           </div>
 
-          <div class="card">
+          <div class="card" data-adm-perm="set_view_audit">
             <h3 class="card-title">📜 تاریخچه امنیتی ورود و خروج (به‌وقت ایران)</h3>
             <div class="desktop-table-wrap" style="margin-top:8px">
               <table class="data-table">
@@ -849,6 +849,90 @@
             </div>
             <div id="admAuditMobCards" class="mobile-cards-list" style="margin-top:8px"></div>
             <div id="admAuditPager" class="pager-bar hidden"></div>
+          </div>
+        </section>
+
+        <!-- MASTER-ONLY TAB: MULTI-ADMIN DIRECTORY & GRANULAR PERMISSIONS CONTROL CENTER -->
+        <section id="secAdmPermissions" class="container hidden">
+          <div id="permAlert" class="alert hidden"></div>
+
+          <div class="perm-banner">
+            <div>
+              <div style="font-size:1.14em;font-weight:900;margin-bottom:3px">👑 مدیریت مدیران و کنترل دسترسی‌های مجزا (ویژه رمز مادر)</div>
+              <div style="font-size:0.86em;opacity:0.92">می‌توانید برای هر معاون، مشاور یا اپراتور یک کد ورود اختصاصی با دسترسی‌ها و مدارس مجاز متفاوت تعریف کنید؛ بخش‌های محدودشده برای هر مدیر کاملاً مخفی می‌شوند.</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span id="adminsTotalBadge" class="perm-count-badge">—</span>
+              <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openAdminAccountModal(null)">➕ افزودن مدیر جدید</button>
+            </div>
+          </div>
+
+          <!-- 1. MULTI-ADMIN ACCOUNTS DIRECTORY -->
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <h3 class="card-title">👥 فهرست مدیران سیستم (روی هر مدیر کلیک کنید تا دسترسی‌های او را تنظیم کنید)</h3>
+                <p class="card-sub" style="margin-bottom:0">نشست، کد ورود، قفل/باز و مجوزهای هر مدیر به‌صورت کاملاً مستقل مدیریت می‌شود.</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="Portal.openAdminAccountModal(null)">➕ مدیر جدید</button>
+            </div>
+            <div id="adminsListGrid" class="admins-grid"></div>
+          </div>
+
+          <!-- 2. ACTIVE SELECTED ADMIN PERMISSIONS EDITOR HEADER -->
+          <div class="perm-target-strip">
+            <div style="min-width:0">
+              <div id="permActiveAdminTitle" style="font-size:1em;font-weight:900;color:var(--text)">🛡️ در حال تنظیم دسترسی‌های: مدیر اصلی پلتفرم</div>
+              <div id="permActiveAdminSub" style="font-size:0.82em;color:var(--muted);margin-top:2px">تغییرات زیر فقط روی همین مدیر اعمال می‌شوند.</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+              <span id="permCountBadge" class="pill pill-indigo">—</span>
+              <button type="button" id="btnSaveAdminPerms" class="btn btn-emerald btn-sm" onclick="Portal.saveAdminPermissions()">💾 ذخیره دسترسی‌های این مدیر</button>
+            </div>
+          </div>
+
+          <!-- 3. QUICK ROLE PRESETS FOR SELECTED ADMIN -->
+          <div class="perm-presets-bar">
+            <span class="perm-presets-lbl">⚡ الگوهای آماده دسترسی:</span>
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.applyPermPreset('full')">🔓 دسترسی کامل</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="Portal.applyPermPreset('operator')">🎓 اپراتور دانش‌آموزان</button>
+            <button type="button" class="btn btn-purple btn-sm" onclick="Portal.applyPermPreset('systems')">🧩 مدیر سامانه‌ها</button>
+            <button type="button" class="btn btn-sky btn-sm" onclick="Portal.applyPermPreset('viewer')">👀 فقط مشاهده و گزارش</button>
+            <button type="button" class="btn btn-amber btn-sm" onclick="Portal.applyPermPreset('minimal')">🔒 حداقل دسترسی</button>
+          </div>
+
+          <!-- 4. OPTIONAL PER-ADMIN SCHOOL SCOPE FILTER -->
+          <div class="school-scope-box">
+            <div class="card-header-row" style="margin-bottom:4px">
+              <div>
+                <div style="font-size:0.94em;font-weight:900;color:var(--text)">🏫 محدوده مدارس مجاز برای این مدیر (اختیاری)</div>
+                <div id="permSchoolScopeHint" style="font-size:0.8em;color:var(--muted)">اگر هیچ مدرسه‌ای انتخاب نشود، این مدیر به دانش‌آموزان <b>همه مدارس</b> دسترسی دارد.</div>
+              </div>
+              <button type="button" class="btn btn-soft btn-sm" onclick="Portal.clearAdminSchoolScope()">همه مدارس ✓</button>
+            </div>
+            <div id="permSchoolsChipsBox" class="school-scope-chips"></div>
+          </div>
+
+          <!-- 5. GRANULAR 45+ PERMISSION SWITCHES + PER-SYSTEM ACCESS -->
+          <div id="permGroupsGrid" class="perm-grid"></div>
+
+          <div class="card" style="margin-top:12px">
+            <div class="card-header-row" style="margin-bottom:0">
+              <span id="permInlineStatus" class="inline-status hidden"></span>
+              <div style="display:flex;gap:7px;margin-right:auto;flex-wrap:wrap">
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.applyPermPreset('full')">↩️ بازگردانی دسترسی کامل</button>
+                <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.saveAdminPermissions()">💾 ذخیره نهایی دسترسی‌های این مدیر</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FALLBACK NOTICE IF MASTER DISABLED ALL TABS FOR REGULAR ADMIN -->
+        <section id="secAdmNoPerm" class="container hidden">
+          <div class="card perm-noperm-card">
+            <div style="font-size:38px;margin-bottom:8px">🔒</div>
+            <h2 class="card-title" style="justify-content:center;margin-bottom:6px">دسترسی بخش‌های پنل مدیریت محدود شده است</h2>
+            <p class="card-sub" style="margin-bottom:0">در حال حاضر هیچ بخشی برای کد ورود مدیریت فعال نشده است. لطفاً با مدیر ارشد (دارنده رمز حفاظتی مادر) هماهنگ نمایید.</p>
           </div>
         </section>
       </main>
@@ -874,7 +958,7 @@
       <form onsubmit="Portal.saveStudentModal(event)">
         <input type="hidden" id="sm_userId" value="0">
 
-        <div class="imp-quick-strip">
+        <div class="imp-quick-strip" data-adm-perm="stu_import">
           <div style="font-size:0.84em;font-weight:800;color:var(--text);flex:1;min-width:170px">
             📄 <b>تکمیل خودکار از فایل:</b> لیست یا فرم اکسل، ورد یا PDF را انتخاب کنید تا فیلدها خودکار پر شوند.
           </div>
@@ -890,7 +974,7 @@
               <label>کد ملی (کد ورود خودکار) <span class="req">*</span></label>
               <input type="text" id="sm_nationalId" required inputmode="numeric" dir="ltr" style="font-weight:800;letter-spacing:0.06em" placeholder="0123456789">
             </div>
-            <div class="field" style="display:flex;align-items:flex-end">
+            <div class="field" data-adm-perm="stu_toggle_lock" style="display:flex;align-items:flex-end">
               <label style="display:flex;align-items:center;gap:7px;cursor:pointer;padding:7px 10px;background:var(--surface);border:1px solid var(--border);border-radius:9px;width:100%;margin:0">
                 <input type="checkbox" id="sm_isActive" checked>
                 <span>کد ورود فعال باشد</span>
@@ -940,7 +1024,7 @@
           <textarea id="sm_notes" rows="2" placeholder="توضیحات اختیاری..."></textarea>
         </div>
 
-        <div style="margin-bottom:12px">
+        <div data-adm-perm="stu_toggle_modules" style="margin-bottom:12px">
           <div style="font-size:0.92em;font-weight:800;margin-bottom:6px;color:var(--text)">🧩 سامانه‌های مجاز برای این کد:</div>
           <div id="sm_modulesAccessBox" class="mod-access-grid"></div>
         </div>
@@ -948,6 +1032,61 @@
         <div style="display:flex;justify-content:flex-end;gap:7px;border-top:1px solid var(--border);padding-top:9px">
           <button type="button" class="btn btn-soft btn-sm" onclick="Portal.closeStudentModal()">انصراف</button>
           <button type="submit" class="btn btn-emerald btn-sm">💾 ذخیره پرونده</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD / EDIT SEPARATE ADMIN ACCOUNT (MASTER ONLY) -->
+  <div id="adminAccountModal" class="modal-backdrop hidden" onclick="if(event.target===this) Portal.closeAdminAccountModal()">
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3 class="card-title" id="aaModalTitle" style="margin:0">➕ افزودن مدیر جدید</h3>
+        <button type="button" class="modal-close" onclick="Portal.closeAdminAccountModal()">✕</button>
+      </div>
+      <div id="aaModalAlert" class="alert hidden"></div>
+      <form onsubmit="Portal.saveAdminAccountModal(event)">
+        <input type="hidden" id="aa_adminId" value="">
+
+        <div class="grid-2" style="margin-bottom:9px">
+          <div class="field"><label>نام و نام خانوادگی مدیر <span class="req">*</span></label><input type="text" id="aa_name" required placeholder="مثلاً: آقای محمدی"></div>
+          <div class="field"><label>سمت / عنوان شغلی</label><input type="text" id="aa_title" placeholder="مثلاً: معاون آموزشی / مشاور"></div>
+        </div>
+
+        <div class="field" style="margin-bottom:9px">
+          <label id="aa_codeLabel">کد ورود اختصاصی مدیر (حداقل ۴ کاراکتر) <span class="req">*</span></label>
+          <div class="pw-wrap">
+            <input type="password" id="aa_code" dir="ltr" autocomplete="off" placeholder="کد ورود اختصاصی و یکتا...">
+            <button type="button" class="pw-eye" onclick="Portal.toggleFieldEye('aa_code', this)" title="نمایش/مخفی">👁️</button>
+          </div>
+          <div id="aa_codeHint" style="font-size:0.78em;color:var(--muted);margin-top:3px">این کد نباید با رمز مادر، کد سایر مدیران یا کد ملی دانش‌آموزان یکسان باشد.</div>
+        </div>
+
+        <div id="aa_presetRow" class="field" style="margin-bottom:9px">
+          <label>الگوی اولیه دسترسی‌ها (پس از ثبت قابل تنظیم جزءبه‌جزء است)</label>
+          <select id="aa_preset">
+            <option value="operator">🎓 اپراتور دانش‌آموزان (مدیریت دانش‌آموزان و خروجی‌ها بدون حذف کلی)</option>
+            <option value="viewer">👀 فقط مشاهده و گزارش‌گیری (بدون ویرایش و حذف)</option>
+            <option value="systems">🧩 مدیر سامانه‌ها (ورود و بروزرسانی سامانه‌ها)</option>
+            <option value="full">🔓 دسترسی کامل (همه بخش‌ها به جز تنظیمات رمز مادر)</option>
+            <option value="minimal">🔒 حداقل دسترسی (فقط داشبورد و ورود به سامانه‌ها)</option>
+          </select>
+        </div>
+
+        <div class="field" style="margin-bottom:9px">
+          <label>یادداشت (اختیاری)</label>
+          <input type="text" id="aa_notes" placeholder="مثلاً: مسئول ثبت‌نام پایه دهم...">
+        </div>
+
+        <label class="toggle-chip" style="margin-bottom:12px">
+          <input type="checkbox" id="aa_isActive" checked>
+          <span>حساب این مدیر فعال باشد</span>
+        </label>
+
+        <div class="inline-action-row" style="justify-content:flex-end;border-top:1px solid var(--border);padding-top:9px">
+          <span id="aaInlineStatus" class="inline-status hidden" style="margin-left:auto"></span>
+          <button type="button" class="btn btn-soft btn-sm" onclick="Portal.closeAdminAccountModal()">انصراف</button>
+          <button type="submit" id="btnSaveAdminAcc" class="btn btn-emerald btn-sm">💾 ذخیره مدیر</button>
         </div>
       </form>
     </div>
@@ -995,7 +1134,7 @@
           </div>
         </div>
 
-        <div style="margin-bottom:9px">
+        <div data-adm-perm="stu_toggle_modules" style="margin-bottom:9px">
           <div style="font-size:0.86em;font-weight:800;margin-bottom:5px;color:var(--text-2)">🧩 سامانه‌های مجاز برای دانش‌آموزان جدید:</div>
           <div id="impModulesBox" class="mod-access-grid"></div>
         </div>
@@ -1061,7 +1200,7 @@
           </div>
         </details>
 
-        <div style="background:var(--surface-2);border:1px dashed var(--border-strong);border-radius:12px;padding:11px;margin-bottom:12px">
+        <div data-adm-perm="mod_update_core" style="background:var(--surface-2);border:1px dashed var(--border-strong);border-radius:12px;padding:11px;margin-bottom:12px">
           <div style="font-size:0.9em;font-weight:800;margin-bottom:8px;color:var(--text)">🔄 جایگزینی یا نصب فایل اصلی HTML (اختیاری)</div>
           <div class="grid-2" style="margin-bottom:8px">
             <div class="field"><label>فایل اوپن‌سورس (.html) یا بسته (.smvault)</label><input type="file" id="em_file" accept=".html,.htm,.smvault" onchange="Portal.handleUpdateModFileSelected(event, 'em_version', 'emInlineStatus')"></div>
@@ -1096,9 +1235,9 @@
           <button type="button" class="modal-close" onclick="Portal.closePrintModal()">✕</button>
         </div>
         <div class="print-modal-actions">
-          <button type="button" class="btn btn-pdf btn-sm" onclick="Portal.triggerIframePrint()">🖨️ چاپ / PDF</button>
-          <button type="button" class="btn btn-primary btn-sm" onclick="Portal.openPrintInNewTab()" title="مناسب مرورگرهای موبایل">↗️ تب چاپ</button>
-          <button type="button" class="btn btn-word btn-sm" onclick="Portal.downloadCurrentPrintAsWord()">📘 ورد</button>
+          <button type="button" data-adm-perm="stu_export_pdf" class="btn btn-pdf btn-sm" onclick="Portal.triggerIframePrint()">🖨️ چاپ / PDF</button>
+          <button type="button" data-adm-perm="stu_export_pdf" class="btn btn-primary btn-sm" onclick="Portal.openPrintInNewTab()" title="مناسب مرورگرهای موبایل">↗️ تب چاپ</button>
+          <button type="button" data-adm-perm="stu_export_word" class="btn btn-word btn-sm" onclick="Portal.downloadCurrentPrintAsWord()">📘 ورد</button>
         </div>
       </div>
       <iframe id="printPreviewFrame" class="print-preview-frame" title="پیش‌نمایش چاپ"></iframe>
@@ -1319,9 +1458,9 @@
     </div>
   </div>
 
-  <script src="config.js?v=9.4"></script>
-  <script src="assets/security-shield.js?v=9.4"></script>
-  <script src="assets/student-importer.js?v=9.4"></script>
-  <script src="assets/portal.js?v=9.4"></script>
+  <script src="config.js?v=9.6.2"></script>
+  <script src="assets/security-shield.js?v=9.6.2"></script>
+  <script src="assets/student-importer.js?v=9.6.2"></script>
+  <script src="assets/portal.js?v=9.6.2"></script>
 </body>
 </html>

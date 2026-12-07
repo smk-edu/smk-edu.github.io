@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '9.4.0';
+  var HUB_FRONTEND_VERSION = '9.6.2';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_1';
 
@@ -87,6 +87,95 @@
     global_session_not_before: 0
   };
 
+  var DEFAULT_ADMIN_PERMISSIONS = {
+    tab_dashboard: true, dash_kpis: true, dash_cloud_card: true, dash_autosave_toggle: true, dash_modules_launch: true, dash_stats_dist: true,
+    tab_students: true, stu_create: true, stu_edit: true, stu_import: true, stu_demo_seed: true, stu_toggle_lock: true, stu_revoke_session: true,
+    stu_toggle_modules: true, stu_delete_one: true, stu_delete_all: true, stu_export_excel: true, stu_export_word: true, stu_export_pdf: true,
+    tab_modules: true, mod_open_admin: true, mod_create: true, mod_edit: true, mod_toggle_visible: true, mod_update_core: true, mod_rollback: true, mod_delete: true,
+    tab_appearance: true, ap_colors_theme: true, ap_fonts_layout: true, ap_logo_texts: true, ap_visual_studio: true, ap_export_import: true,
+    tab_hubupdate: true, hub_live_patch: true, hub_backup_export: true, hub_backup_restore: true,
+    tab_security: true, sec_edit_policy: true, sec_revoke_all: true, sec_view_alerts: true,
+    tab_settings: true, set_change_admin_code: true, set_change_vault_pass: true, set_view_audit: true,
+    allowed_admin_modules: {},
+    allowed_schools: []
+  };
+
+  var ADMIN_PERM_GROUPS = [
+    {
+      id: 'dashboard', icon: '📊', title: 'داشبورد مرکزی', tabKey: 'tab_dashboard',
+      items: [
+        { key: 'dash_kpis',           label: 'کارت‌های آماری کلیدی (KPI)',            sub: 'نمایش تعداد کل دانش‌آموزان، کدهای فعال، سامانه‌ها و جمع ورود/خروج' },
+        { key: 'dash_cloud_card',     label: 'کارت فضای ابری و پینگ سرور',            sub: 'مشاهده حجم سامانه‌ها، پرونده‌های ابری و دکمه همگام‌سازی' },
+        { key: 'dash_autosave_toggle',label: 'تغییر حالت ذخیره خودکار / دستی',        sub: 'امکان روشن و خاموش کردن کلید ذخیره خودکار ابری' },
+        { key: 'dash_modules_launch', label: 'کارت ورود سریع به سامانه‌های متصل',     sub: 'نمایش کارت‌های ورود مستقیم به پنل سامانه‌ها در داشبورد' },
+        { key: 'dash_stats_dist',     label: 'نمودار تفکیک مدرسه، پایه، رشته و امنیت',sub: 'نمایش ۴ کارت آماری پایین داشبورد مرکزی' }
+      ]
+    },
+    {
+      id: 'students', icon: '🎓', title: 'دانش‌آموزان و کدهای ورود', tabKey: 'tab_students',
+      items: [
+        { key: 'stu_create',         label: 'ثبت دانش‌آموز جدید (دستی)',               sub: 'دکمه «➕ جدید» و ثبت پرونده دانش‌آموز جدید' },
+        { key: 'stu_edit',           label: 'ویرایش مشخصات دانش‌آموزان',               sub: 'دکمه «✏️» برای تغییر نام، کد ملی، مدرسه و سایر فیلدها' },
+        { key: 'stu_import',         label: 'ورود گروهی / تکی از فایل (اکسل/ورد/PDF)',sub: 'دکمه «📥 ورود از فایل» و تکمیل خودکار فرم از فایل' },
+        { key: 'stu_demo_seed',      label: 'افزودن دانش‌آموزان آزمایشی (+۱/+۵/+۵۰)',  sub: 'دکمه‌های تولید دانش‌آموز تستی در داشبورد و فهرست' },
+        { key: 'stu_toggle_lock',    label: 'مسدود / فعال کردن کد ورود دانش‌آموز',     sub: 'دکمه قفل و باز کردن کد ملی دانش‌آموزان' },
+        { key: 'stu_revoke_session', label: 'قطع فوری نشست فعال دانش‌آموز (⚡)',       sub: 'خروج اجباری تکی یک دانش‌آموز از دستگاه متصل' },
+        { key: 'stu_toggle_modules', label: 'تغییر دسترسی سامانه‌ها (تکی و گروهی)',    sub: 'فعال/غیرفعال کردن سامانه‌ها روی هر دانش‌آموز و نوار گروهی' },
+        { key: 'stu_delete_one',     label: 'حذف تکی پرونده دانش‌آموز',                sub: 'دکمه حذف در ردیف هر دانش‌آموز', danger: true },
+        { key: 'stu_delete_all',     label: 'پاک کردن کل دانش‌آموزان (یکجا)',          sub: 'دکمه حساس «🗑️ پاک کردن همه» در داشبورد و فهرست', danger: true },
+        { key: 'stu_export_excel',   label: 'خروجی اکسل (Excel)',                      sub: 'دانلود فایل اکسل رنگی فهرست دانش‌آموزان' },
+        { key: 'stu_export_word',    label: 'خروجی ورد (Word)',                        sub: 'دانلود فایل Word فهرست کلی و پرونده فردی' },
+        { key: 'stu_export_pdf',     label: 'خروجی پی‌دی‌اف و چاپ (PDF / Print)',      sub: 'باز کردن پنجره پیش‌نمایش چاپ و ذخیره پی‌دی‌اف' }
+      ]
+    },
+    {
+      id: 'modules', icon: '🧩', title: 'مدیریت سامانه‌ها', tabKey: 'tab_modules',
+      items: [
+        { key: 'mod_open_admin',     label: 'ورود به پنل مدیریت سامانه‌های متصل',      sub: 'نمایش سامانه‌ها در منوی راست و دکمه ورود به پنل داخلی آن‌ها' },
+        { key: 'mod_create',         label: 'اتصال سامانه جدید',                       sub: 'فرم اتصال و بارگذاری سامانه HTML جدید' },
+        { key: 'mod_edit',           label: 'ویرایش مشخصات، آیکون و لوگوی سامانه‌ها',  sub: 'دکمه «✏️ ویرایش» روی کارت هر سامانه' },
+        { key: 'mod_toggle_visible', label: 'فعال / مخفی کردن سامانه‌ها',              sub: 'دکمه مخفی یا فعال کردن سامانه برای دانش‌آموزان' },
+        { key: 'mod_update_core',    label: 'بروزرسانی هسته و جایگزینی فایل HTML',     sub: 'فرم بروزرسانی مجزا و آپلود فایل جدید روی سامانه‌ها' },
+        { key: 'mod_rollback',       label: 'بازگردانی به نقاط بازیابی قبلی',          sub: 'دسترسی به بخش نقاط بازیابی خودکار سامانه‌ها' },
+        { key: 'mod_delete',         label: 'حذف تکی یا حذف همه سامانه‌ها',            sub: 'دکمه حذف روی کارت سامانه و دکمه «حذف همه سامانه‌ها»', danger: true }
+      ]
+    },
+    {
+      id: 'appearance', icon: '🎨', title: 'پوسته، فونت و ظاهر', tabKey: 'tab_appearance',
+      items: [
+        { key: 'ap_colors_theme',    label: 'پوسته‌های آماده، رنگ‌بندی و حالت روز/شب', sub: 'بخش ۱ و ۲ استودیوی پوسته (رنگ‌ها، گوشه‌ها و سایه)' },
+        { key: 'ap_fonts_layout',    label: 'فونت، سایز، تراکم و ابعاد هدر/منو',       sub: 'بخش ۳ و ۴ (فونت فارسی، اسلایدرها و نمایش اجزا)' },
+        { key: 'ap_logo_texts',      label: 'آپلود لوگو و ویرایش ۱۰ متن اصلی',         sub: 'تغییر لوگوی سایت و فیلدهای نوشتاری اصلی' },
+        { key: 'ap_visual_studio',   label: 'استودیوی ویرایش زنده + ویرایشگر جامع متن',sub: 'ویرایش مستقیم با کلیک روی صفحه و فهرست کامل متون' },
+        { key: 'ap_export_import',   label: 'خروجی/درون‌ریزی پوسته و بازگردانی پیش‌فرض',sub: 'دکمه‌های خروجی JSON، درون‌ریزی و بازگشت به پیش‌فرض', danger: true }
+      ]
+    },
+    {
+      id: 'hubupdate', icon: '☁️', title: 'فضای ابری، اطلاعیه و بکاپ', tabKey: 'tab_hubupdate',
+      items: [
+        { key: 'hub_live_patch',     label: 'ثبت اطلاعیه سراسری، CSS و حالت نگهداری',  sub: 'فرم اعمال تغییرات زنده و قفل موقت ورود دانش‌آموزان' },
+        { key: 'hub_backup_export',  label: 'دانلود بکاپ کامل رمزنگاری‌شده (.smbak)',  sub: 'تهیه نسخه پشتیبان کامل از دیتابیس ابری' },
+        { key: 'hub_backup_restore', label: 'بازیابی دیتابیس از فایل پشتیبان',         sub: 'جایگزینی کل دیتابیس با فایل .smbak (بسیار حساس)', danger: true }
+      ]
+    },
+    {
+      id: 'security', icon: '🛡️', title: 'سپر امنیتی', tabKey: 'tab_security',
+      items: [
+        { key: 'sec_edit_policy',    label: 'تغییر تنظیمات سپر امنیتی و ضدکپی',       sub: 'ویرایش قفل تک‌دستگاهی، 2FA، کلیک راست و DevTools' },
+        { key: 'sec_revoke_all',     label: 'خروج اجباری همه دانش‌آموزان متصل',        sub: 'قطع اضطراری نشست تمامی دانش‌آموزان روی همه دستگاه‌ها', danger: true },
+        { key: 'sec_view_alerts',    label: 'مشاهده هشدارهای امنیتی اخیر',             sub: 'فهرست تلاش‌های ناموفق، DevTools و ورود هم‌زمان' }
+      ]
+    },
+    {
+      id: 'settings', icon: '⚙️', title: 'کد ورود و تاریخچه (لاگ)', tabKey: 'tab_settings',
+      items: [
+        { key: 'set_change_admin_code', label: 'تغییر کد ورود عادی مدیریت',            sub: 'امکان تغییر کد مدیریت فعلی توسط خود مدیر' },
+        { key: 'set_change_vault_pass', label: 'تغییر رمز اختصاصی گاوصندوق',           sub: 'امکان تغییر رمز گاوصندوق از داخل پنل', danger: true },
+        { key: 'set_view_audit',        label: 'مشاهده تاریخچه امنیتی (Audit Log)',    sub: 'نمایش جدول کامل تاریخچه ورود، خروج و عملیات سیستم' }
+      ]
+    }
+  ];
+
   var state = {
     sessionToken: '',
     user: null,
@@ -124,6 +213,11 @@
     veActiveTab: 'text',
     veUndoStack: [],
     masterCodeConfigured: false,
+    adminPermissions: extendObj(DEFAULT_ADMIN_PERMISSIONS, {}),
+    adminAccounts: [],
+    allKnownSchools: [],
+    selectedPermAdminId: 'primary',
+    editingAdminPerms: extendObj(DEFAULT_ADMIN_PERMISSIONS, {}),
     importedCandidates: [],
     adminAuditLogs: [],
     auditShowLimit: 25,
@@ -1209,6 +1303,16 @@
     }, 1000);
   }
 
+  function resetAdminRbacUiState() {
+    state.adminPermissions = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+    state.adminAccounts = [];
+    state.allKnownSchools = [];
+    state.selectedPermAdminId = 'primary';
+    state.editingAdminPerms = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+    var ph = document.querySelectorAll('.perm-hidden');
+    for (var i = 0; i < ph.length; i++) ph[i].classList.remove('perm-hidden');
+  }
+
   function forceLocalSessionKick(reasonMsg) {
     stopIdleMonitor();
     if (window.SMShield) window.SMShield.deactivate();
@@ -1217,6 +1321,7 @@
     state.adminStudents = [];
     state.adminStudentsLoaded = false;
     state.adminOverviewLoaded = false;
+    resetAdminRbacUiState();
     if ($('moduleIframe')) { $('moduleIframe').removeAttribute('srcdoc'); $('moduleIframe').src = 'about:blank'; }
     if ($('viewShell')) $('viewShell').classList.add('hidden');
     if ($('viewAuth')) $('viewAuth').classList.remove('hidden');
@@ -1811,7 +1916,7 @@
   }
 
   function hideAllSections() {
-    var ids = ['secStuHome', 'secModuleHost', 'secAdmDashboard', 'secAdmStudents', 'secAdmAppearance', 'secAdmModules', 'secAdmHubUpdate', 'secAdmSecurity', 'secAdmSettings'];
+    var ids = ['secStuHome', 'secModuleHost', 'secAdmDashboard', 'secAdmStudents', 'secAdmAppearance', 'secAdmModules', 'secAdmHubUpdate', 'secAdmSecurity', 'secAdmSettings', 'secAdmPermissions', 'secAdmNoPerm'];
     for (var i = 0; i < ids.length; i++) {
       var el = $(ids[i]);
       if (el) el.classList.add('hidden');
@@ -1825,6 +1930,132 @@
       if (state.modules[i].module_key === moduleKey) return state.modules[i];
     }
     return null;
+  }
+
+
+  function isMasterUser() {
+    return Boolean(state.user && state.user.role === 'admin' && state.user.is_master === true);
+  }
+
+  function hasAdmPerm(permKey) {
+    if (!state.user || state.user.role !== 'admin') return false;
+    if (isMasterUser()) return true;
+    var p = state.adminPermissions || DEFAULT_ADMIN_PERMISSIONS;
+    if (p[permKey] === false) return false;
+    if (permKey === 'dash_autosave_toggle') return p.tab_dashboard !== false || p.tab_hubupdate !== false;
+    if (permKey.indexOf('dash_') === 0 && p.tab_dashboard === false) return false;
+    if (permKey.indexOf('stu_') === 0 && p.tab_students === false) return false;
+    if (permKey.indexOf('mod_') === 0 && permKey !== 'mod_open_admin' && p.tab_modules === false) return false;
+    if (permKey.indexOf('ap_') === 0 && p.tab_appearance === false) return false;
+    if (permKey.indexOf('hub_') === 0 && p.tab_hubupdate === false) return false;
+    if (permKey.indexOf('sec_') === 0 && p.tab_security === false) return false;
+    if (permKey.indexOf('set_') === 0 && p.tab_settings === false) return false;
+    return true;
+  }
+
+  function isAdminModuleAllowed(moduleKey) {
+    if (!state.user || state.user.role !== 'admin') return false;
+    if (isMasterUser()) return true;
+    var p = state.adminPermissions || DEFAULT_ADMIN_PERMISSIONS;
+    if (p.mod_open_admin === false) return false;
+    var map = p.allowed_admin_modules;
+    if (map && typeof map === 'object' && Object.prototype.hasOwnProperty.call(map, moduleKey)) {
+      return Boolean(map[moduleKey]);
+    }
+    return true;
+  }
+
+  function getFirstAllowedAdminTab() {
+    if (isMasterUser()) return 'dashboard';
+    var order = [
+      ['dashboard',  'tab_dashboard'],
+      ['students',   'tab_students'],
+      ['modules',    'tab_modules'],
+      ['appearance', 'tab_appearance'],
+      ['hubupdate',  'tab_hubupdate'],
+      ['security',   'tab_security'],
+      ['settings',   'tab_settings']
+    ];
+    for (var i = 0; i < order.length; i++) {
+      if (hasAdmPerm(order[i][1])) return order[i][0];
+    }
+    return '__none__';
+  }
+
+  function applyAdminPermissionsToUi() {
+    if (!state.user || state.user.role !== 'admin') return;
+    var isM = isMasterUser();
+
+    // 1. Toggle every [data-adm-perm] element in DOM (complete hiding when denied!)
+    var nodes = document.querySelectorAll('[data-adm-perm]');
+    for (var i = 0; i < nodes.length; i++) {
+      var reqPerm = nodes[i].getAttribute('data-adm-perm');
+      var ok = isM ? true : hasAdmPerm(reqPerm);
+      nodes[i].classList.toggle('perm-hidden', !ok);
+    }
+
+    // 2. Smart composite containers so no empty card shells remain!
+    // A. Backup box in HubUpdate: hide whole box if BOTH export & restore are denied
+    var bakBox = $('hubBackupBox');
+    if (bakBox) {
+      bakBox.classList.toggle('perm-hidden', !isM && !hasAdmPerm('hub_backup_export') && !hasAdmPerm('hub_backup_restore'));
+    }
+
+    // B. Security Policy server card: if !sec_edit_policy && !sec_revoke_all hide card; if !sec_edit_policy hide switches inside it
+    var secSrvCard = $('secServerCard');
+    if (secSrvCard) {
+      var canEditSec = isM || hasAdmPerm('sec_edit_policy');
+      var canRevAll = isM || hasAdmPerm('sec_revoke_all');
+      secSrvCard.classList.toggle('perm-hidden', !canEditSec && !canRevAll);
+      var secInputs = secSrvCard.querySelectorAll('input, select');
+      for (var si = 0; si < secInputs.length; si++) secInputs[si].disabled = !canEditSec;
+    }
+
+    // C. Appearance Save buttons: hide if admin has NO edit sub-perms in appearance
+    var canAnyApEdit = isM || hasAdmPerm('ap_colors_theme') || hasAdmPerm('ap_fonts_layout') || hasAdmPerm('ap_logo_texts') || hasAdmPerm('ap_visual_studio');
+    var apSaveBtns = document.querySelectorAll('#secAdmAppearance button[onclick^="Portal.saveAppearance"]');
+    for (var ab = 0; ab < apSaveBtns.length; ab++) apSaveBtns[ab].classList.toggle('perm-hidden', !canAnyApEdit);
+    if (!isM && !hasAdmPerm('ap_visual_studio') && state.veActive) {
+      Portal.toggleVisualEditMode(false);
+    }
+
+    // D. Settings Password Card & Select Options (Rebuilt dynamically so Safari/iOS/Android 6 NEVER leak restricted options!)
+    var passCard = $('settingsPassCard');
+    var chgSel = $('chgPassType');
+    if (chgSel) {
+      var prevVal = chgSel.value;
+      var allPassOpts = [
+        { val: 'admin_code',        lbl: '🔑 کد ورود اصلی مدیریت',                 allow: hasAdmPerm('set_change_admin_code') },
+        { val: 'vault',             lbl: '🛡️ رمز اختصاصی گاوصندوق (آپدیت/بکاپ)',   allow: hasAdmPerm('set_change_vault_pass') },
+        { val: 'master_protective', lbl: '👑 رمز حفاظتی مادر (سطح بالا / اضطراری)', allow: isM }
+      ];
+      var optHtml = '';
+      var firstVisVal = '';
+      var prevStillAllowed = false;
+      for (var oi = 0; oi < allPassOpts.length; oi++) {
+        if (!allPassOpts[oi].allow) continue;
+        if (!firstVisVal) firstVisVal = allPassOpts[oi].val;
+        if (allPassOpts[oi].val === prevVal) prevStillAllowed = true;
+        optHtml += '<option value="' + allPassOpts[oi].val + '">' + allPassOpts[oi].lbl + '</option>';
+      }
+      chgSel.innerHTML = optHtml;
+      if (passCard) passCard.classList.toggle('perm-hidden', !firstVisVal);
+      if (firstVisVal) chgSel.value = prevStillAllowed ? prevVal : firstVisVal;
+      Portal.updatePassFormHints();
+    }
+
+    // E. Students Export Bar wrapper: hide if all 3 exports denied
+    var expGrp = document.querySelector('#secAdmStudents .export-btn-group');
+    if (expGrp) {
+      expGrp.classList.toggle('perm-hidden', !isM && !hasAdmPerm('stu_export_excel') && !hasAdmPerm('stu_export_word') && !hasAdmPerm('stu_export_pdf'));
+    }
+
+    // F. Dashboard hero-actions bar: hide if all child buttons hidden
+    var heroAct = document.querySelector('#secAdmDashboard .hero-actions');
+    if (heroAct) {
+      var anyHeroBtn = heroAct.querySelector('button:not(.perm-hidden)');
+      heroAct.classList.toggle('perm-hidden', !anyHeroBtn);
+    }
   }
 
   function findStudent(uid) {
@@ -1926,16 +2157,35 @@
     }
 
     if (state.user.role === 'admin') {
-      sbHtml += '<div class="sb-section-lbl">مدیریت مرکزی</div>';
-      pushSb('adm_dashboard',  '📊', 'داشبورد',          'داشبورد مرکزی',        "Portal.showAdminTab('dashboard')");
-      pushSb('adm_students',   '🎓', 'دانش‌آموزان',       'دانش‌آموزان و کدها',   "Portal.showAdminTab('students')");
-      pushSb('adm_modules',    '🧩', 'مدیریت سامانه‌ها',  'مدیریت و آپدیت سامانه‌ها', "Portal.showAdminTab('modules')");
-      pushSb('adm_appearance', '🎨', 'پوسته و ظاهر',      'استودیوی پوسته و ظاهر', "Portal.showAdminTab('appearance')");
-      pushSb('adm_hubupdate',  '☁️', 'فضای ابری و بکاپ',  'فضای ابری، آپدیت و بکاپ', "Portal.showAdminTab('hubupdate')");
-      pushSb('adm_security',   '🛡️', 'سپر امنیتی',        'مرکز کنترل سپر امنیتی',   "Portal.showAdminTab('security')");
-      pushSb('adm_settings',   '⚙️', 'کد ورود و لاگ',     'تغییر کد و تاریخچه',      "Portal.showAdminTab('settings')");
+      var coreTabDefs = [
+        { id: 'adm_dashboard',  perm: 'tab_dashboard',  icon: '📊', label: 'داشبورد',          mobLbl: 'داشبورد',    full: 'داشبورد مرکزی',           fn: "Portal.showAdminTab('dashboard')" },
+        { id: 'adm_students',   perm: 'tab_students',   icon: '🎓', label: 'دانش‌آموزان',       mobLbl: 'دانش‌آموزان', full: 'دانش‌آموزان و کدها',      fn: "Portal.showAdminTab('students')" },
+        { id: 'adm_modules',    perm: 'tab_modules',    icon: '🧩', label: 'مدیریت سامانه‌ها',  mobLbl: shortModuleTitle(modsLbl, true), full: 'مدیریت و آپدیت سامانه‌ها', fn: "Portal.showAdminTab('modules')" },
+        { id: 'adm_appearance', perm: 'tab_appearance', icon: '🎨', label: 'پوسته و ظاهر',      mobLbl: 'پوسته',      full: 'استودیوی پوسته و ظاهر',   fn: "Portal.showAdminTab('appearance')" },
+        { id: 'adm_hubupdate',  perm: 'tab_hubupdate',  icon: '☁️', label: 'فضای ابری و بکاپ',  mobLbl: 'ابری',       full: 'فضای ابری، آپدیت و بکاپ', fn: "Portal.showAdminTab('hubupdate')" },
+        { id: 'adm_security',   perm: 'tab_security',   icon: '🛡️', label: 'سپر امنیتی',        mobLbl: 'امنیت',      full: 'مرکز کنترل سپر امنیتی',   fn: "Portal.showAdminTab('security')" },
+        { id: 'adm_settings',   perm: 'tab_settings',   icon: '⚙️', label: 'کد ورود و لاگ',     mobLbl: 'کد و لاگ',   full: 'تغییر کد و تاریخچه',      fn: "Portal.showAdminTab('settings')" }
+      ];
 
-      var adminMods = state.modules.filter(function (m) { return m.has_admin_view !== false; });
+      var allowedTabs = [];
+      for (var ct = 0; ct < coreTabDefs.length; ct++) {
+        if (hasAdmPerm(coreTabDefs[ct].perm)) allowedTabs.push(coreTabDefs[ct]);
+      }
+
+      if (allowedTabs.length || isMasterUser()) {
+        sbHtml += '<div class="sb-section-lbl">مدیریت مرکزی</div>';
+        for (var at = 0; at < allowedTabs.length; at++) {
+          var td = allowedTabs[at];
+          pushSb(td.id, td.icon, td.label, td.full, td.fn);
+        }
+        if (isMasterUser()) {
+          pushSb('adm_permissions', '👑', 'مدیران و دسترسی‌ها', 'تعریف چند مدیر مجزا و کنترل دسترسی‌ها (ویژه رمز مادر)', "Portal.showAdminTab('permissions')");
+        }
+      }
+
+      var adminMods = state.modules.filter(function (m) {
+        return m.has_admin_view !== false && isAdminModuleAllowed(m.module_key);
+      });
       if (adminMods.length) {
         sbHtml += '<div class="sb-section-lbl">' + escHtml(modsLbl) + '</div>';
         for (var a = 0; a < adminMods.length; a++) {
@@ -1944,11 +2194,14 @@
         }
       }
 
-      mobItems.push({ id: 'adm_dashboard',  icon: '📊', label: 'داشبورد',    fn: "Portal.showAdminTab('dashboard')" });
-      mobItems.push({ id: 'adm_students',   icon: '🎓', label: 'دانش‌آموزان', fn: "Portal.showAdminTab('students')" });
-      mobItems.push({ id: 'adm_modules',    icon: '🧩', label: shortModuleTitle(modsLbl, true), fn: "Portal.showAdminTab('modules')" });
-      mobItems.push({ id: 'adm_appearance', icon: '🎨', label: 'پوسته',      fn: "Portal.showAdminTab('appearance')" });
-      mobItems.push({ id: '__drawer__',     icon: '☰',  label: 'منو',        fn: "Portal.toggleMobileDrawer()" });
+      // Dynamic Mobile Bottom Nav (only shows permitted tabs!)
+      for (var mb = 0; mb < Math.min(4, allowedTabs.length); mb++) {
+        mobItems.push({ id: allowedTabs[mb].id, icon: allowedTabs[mb].icon, label: allowedTabs[mb].mobLbl, fn: allowedTabs[mb].fn });
+      }
+      if (isMasterUser() && mobItems.length < 4) {
+        mobItems.push({ id: 'adm_permissions', icon: '👑', label: 'دسترسی‌ها', fn: "Portal.showAdminTab('permissions')" });
+      }
+      mobItems.push({ id: '__drawer__', icon: '☰', label: 'منو', fn: "Portal.toggleMobileDrawer()" });
     } else {
       pushSb('stu_home', '🏠', 'پیشخوان', 'پیشخوان اصلی', "Portal.showStudentHome()");
       mobItems.push({ id: 'stu_home', icon: '🏠', label: 'پیشخوان', fn: "Portal.showStudentHome()" });
@@ -2038,6 +2291,9 @@
       if (state.user.is_master) {
         metaEl.textContent = '👑 ورود با رمز حفاظتی مادر';
         metaEl.classList.remove('hidden');
+      } else if (state.user.admin_title) {
+        metaEl.textContent = state.user.admin_title;
+        metaEl.classList.remove('hidden');
       } else {
         metaEl.textContent = '';
         metaEl.classList.add('hidden');
@@ -2102,6 +2358,7 @@
       state.autoSaveEnabled = state.portalConfig.auto_save_enabled !== false;
       state.hubPatch = res.hub_patch || {};
       state.securityPolicy = extendObj(DEFAULT_SECURITY_POLICY, res.hub_security || {});
+      state.adminPermissions = extendObj(DEFAULT_ADMIN_PERMISSIONS, res.admin_permissions || {});
       state.hubApiVersion = res.hub_api_version || '—';
       state.hubSchemaVersion = res.hub_schema_version || '—';
       state.todayIran = res.today_iran || '';
@@ -2143,8 +2400,10 @@
         $('viewShell').classList.remove('hidden');
         startIdleMonitor();
         if (state.user.role === 'admin') {
-          Portal.showAdminTab('dashboard');
-          Portal.loadAdminStudents(true);
+          applyAdminPermissionsToUi();
+          var firstTab = getFirstAllowedAdminTab();
+          Portal.showAdminTab(firstTab);
+          if (hasAdmPerm('tab_students')) Portal.loadAdminStudents(true);
         } else {
           Portal.showStudentHome();
         }
@@ -2211,12 +2470,13 @@
     state.deferredPrompt = e;
   });
   var resizeRafTimer = null;
-  var lastIsMobileView = window.innerWidth <= 900;
+  var TABLE_CARD_BP = 1080;
+  var lastIsMobileView = window.innerWidth <= TABLE_CARD_BP;
   window.addEventListener('resize', function () {
     if (resizeRafTimer) clearTimeout(resizeRafTimer);
     resizeRafTimer = setTimeout(function () {
       fitMobileDrawerNoScroll();
-      var nowMob = window.innerWidth <= 900;
+      var nowMob = window.innerWidth <= TABLE_CARD_BP;
       if (nowMob !== lastIsMobileView) {
         lastIsMobileView = nowMob;
         if (state.activeSection === 'adm_students' && state.adminStudentsLoaded) {
@@ -2233,6 +2493,7 @@
       if ($('veInspectorDrawer') && !$('veInspectorDrawer').classList.contains('hidden')) { Portal.closeVisualInspector(); return; }
       if ($('printPreviewModal') && !$('printPreviewModal').classList.contains('hidden')) { Portal.closePrintModal(); return; }
       if ($('moduleEditModal') && !$('moduleEditModal').classList.contains('hidden')) { Portal.closeModuleEditModal(); return; }
+      if ($('adminAccountModal') && !$('adminAccountModal').classList.contains('hidden')) { Portal.closeAdminAccountModal(); return; }
       if ($('importStudentsModal') && !$('importStudentsModal').classList.contains('hidden')) { Portal.closeImportStudentsModal(); return; }
       if ($('studentModal') && !$('studentModal').classList.contains('hidden')) { Portal.closeStudentModal(); return; }
       if ($('jalaliPickerPop') && !$('jalaliPickerPop').classList.contains('hidden')) { Portal.closeJalaliPicker(); return; }
@@ -2485,8 +2746,10 @@
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(function () {
+      try { if (a.parentNode) a.parentNode.removeChild(a); } catch (e) {}
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }, 15000);
   }
 
   function openInAppPrintPreview(htmlContent, titleText, wordFilename) {
@@ -2596,7 +2859,7 @@
     },
 
     downloadCurrentPrintAsWord: function () {
-      if (!state.lastPrintHtml) return;
+      if (!hasAdmPerm('stu_export_word') || !state.lastPrintHtml) return;
       downloadFile(state.lastPrintFilename || 'Report.doc', state.lastPrintHtml, 'application/msword;charset=utf-8');
     },
 
@@ -2677,6 +2940,7 @@
       state.adminStudents = [];
       state.adminStudentsLoaded = false;
       state.adminOverviewLoaded = false;
+      resetAdminRbacUiState();
       $('moduleIframe').removeAttribute('srcdoc');
       $('moduleIframe').src = 'about:blank';
       $('viewShell').classList.add('hidden');
@@ -2698,7 +2962,7 @@
     },
 
     goHome: function () {
-      if (state.user && state.user.role === 'admin') Portal.showAdminTab('dashboard');
+      if (state.user && state.user.role === 'admin') Portal.showAdminTab(getFirstAllowedAdminTab());
       else Portal.showStudentHome();
     },
 
@@ -2767,20 +3031,44 @@
     // =================================================================
     showAdminTab: function (tab) {
       Portal.closeMobileDrawer();
+      var permMap = {
+        dashboard: 'tab_dashboard',
+        students: 'tab_students',
+        modules: 'tab_modules',
+        appearance: 'tab_appearance',
+        hubupdate: 'tab_hubupdate',
+        security: 'tab_security',
+        settings: 'tab_settings'
+      };
+
+      if (tab === 'permissions' && !isMasterUser()) {
+        tab = getFirstAllowedAdminTab();
+      } else if (permMap[tab] && !hasAdmPerm(permMap[tab])) {
+        tab = getFirstAllowedAdminTab();
+      }
+
       hideAllSections();
-      state.activeSection = 'adm_' + tab;
+      state.activeSection = (tab === '__none__') ? '' : ('adm_' + tab);
       renderNav();
-      if (tab === 'dashboard') {
+      applyAdminPermissionsToUi();
+
+      if (tab === '__none__') {
+        if ($('secAdmNoPerm')) $('secAdmNoPerm').classList.remove('hidden');
+      } else if (tab === 'permissions') {
+        if ($('secAdmPermissions')) $('secAdmPermissions').classList.remove('hidden');
+        Portal.loadAdminPermissions();
+      } else if (tab === 'dashboard') {
         $('secAdmDashboard').classList.remove('hidden');
         Portal.loadAdminOverview();
       } else if (tab === 'students') {
         $('secAdmStudents').classList.remove('hidden');
         syncDynamicModuleSelectors();
-        if (state.adminStudentsLoaded) Portal.renderAdminStudents(); // Instant 0ms render!
-        Portal.loadAdminStudents(false); // Fresh sync in background
+        if (state.adminStudentsLoaded) Portal.renderAdminStudents();
+        Portal.loadAdminStudents(false);
       } else if (tab === 'appearance') {
         $('secAdmAppearance').classList.remove('hidden');
         populateAppearanceForm();
+        applyAdminPermissionsToUi();
       } else if (tab === 'modules') {
         $('secAdmModules').classList.remove('hidden');
         Portal.loadAdminModules();
@@ -2791,11 +3079,11 @@
       } else if (tab === 'security') {
         $('secAdmSecurity').classList.remove('hidden');
         Portal.populateSecurityForm();
-        Portal.loadSecurityAlerts();
+        if (hasAdmPerm('sec_view_alerts')) Portal.loadSecurityAlerts();
       } else if (tab === 'settings') {
         $('secAdmSettings').classList.remove('hidden');
         Portal.updatePassFormHints();
-        Portal.loadAdminAudit();
+        if (hasAdmPerm('set_view_audit')) Portal.loadAdminAudit();
       }
     },
 
@@ -3717,6 +4005,505 @@
     },
 
     // =================================================================
+    // V9.6 MASTER-ONLY MULTI-ADMIN DIRECTORY & GRANULAR RBAC CONTROLLER
+    // =================================================================
+    buildPresetPermissionsObj: function (presetName) {
+      var next = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+      var modsMap = {};
+      for (var m = 0; m < state.modules.length; m++) modsMap[state.modules[m].module_key] = true;
+      next.allowed_schools = [];
+
+      if (presetName === 'full') {
+        next.allowed_admin_modules = modsMap;
+      } else if (presetName === 'operator') {
+        var opsOff = [
+          'dash_autosave_toggle', 'stu_delete_all',
+          'tab_modules', 'mod_create', 'mod_edit', 'mod_toggle_visible', 'mod_update_core', 'mod_rollback', 'mod_delete',
+          'tab_appearance', 'ap_colors_theme', 'ap_fonts_layout', 'ap_logo_texts', 'ap_visual_studio', 'ap_export_import',
+          'tab_hubupdate', 'hub_live_patch', 'hub_backup_export', 'hub_backup_restore',
+          'tab_security', 'sec_edit_policy', 'sec_revoke_all', 'sec_view_alerts',
+          'tab_settings', 'set_change_admin_code', 'set_change_vault_pass', 'set_view_audit'
+        ];
+        for (var i = 0; i < opsOff.length; i++) next[opsOff[i]] = false;
+        next.allowed_admin_modules = modsMap;
+      } else if (presetName === 'systems') {
+        for (var ks in next) {
+          if (Object.prototype.hasOwnProperty.call(next, ks) && typeof next[ks] === 'boolean') next[ks] = false;
+        }
+        next.tab_dashboard = true; next.dash_kpis = true; next.dash_modules_launch = true;
+        next.tab_modules = true; next.mod_open_admin = true; next.mod_create = true;
+        next.mod_edit = true; next.mod_toggle_visible = true; next.mod_update_core = true; next.mod_rollback = true;
+        next.allowed_admin_modules = modsMap;
+      } else if (presetName === 'viewer') {
+        for (var k in next) {
+          if (Object.prototype.hasOwnProperty.call(next, k) && typeof next[k] === 'boolean') next[k] = false;
+        }
+        next.tab_dashboard = true; next.dash_kpis = true; next.dash_stats_dist = true;
+        next.tab_students = true; next.stu_export_excel = true; next.stu_export_word = true; next.stu_export_pdf = true;
+        for (var mv = 0; mv < state.modules.length; mv++) modsMap[state.modules[mv].module_key] = false;
+        next.allowed_admin_modules = modsMap;
+      } else if (presetName === 'minimal') {
+        for (var km in next) {
+          if (Object.prototype.hasOwnProperty.call(next, km) && typeof next[km] === 'boolean') next[km] = false;
+        }
+        next.tab_dashboard = true; next.dash_kpis = true; next.dash_modules_launch = true; next.mod_open_admin = true;
+        next.allowed_admin_modules = modsMap;
+      }
+      return next;
+    },
+
+    findAdminAccount: function (adminId) {
+      var list = state.adminAccounts || [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === adminId) return list[i];
+      }
+      return list.length ? list[0] : null;
+    },
+
+    countAdminPerms: function (permsObj) {
+      var p = permsObj || DEFAULT_ADMIN_PERMISSIONS;
+      var total = 0, enabled = 0;
+      for (var g = 0; g < ADMIN_PERM_GROUPS.length; g++) {
+        var grp = ADMIN_PERM_GROUPS[g];
+        var tabOn = p[grp.tabKey] !== false;
+        total++;
+        if (tabOn) enabled++;
+        for (var i = 0; i < grp.items.length; i++) {
+          total++;
+          if (tabOn && p[grp.items[i].key] !== false) enabled++;
+        }
+      }
+      var mods = state.modules || [];
+      var modMap = (p.allowed_admin_modules && typeof p.allowed_admin_modules === 'object') ? p.allowed_admin_modules : {};
+      var canModOpen = p.mod_open_admin !== false;
+      for (var m = 0; m < mods.length; m++) {
+        if (mods[m].has_admin_view === false) continue;
+        total++;
+        var mAllow = Object.prototype.hasOwnProperty.call(modMap, mods[m].module_key) ? Boolean(modMap[mods[m].module_key]) : true;
+        if (canModOpen && mAllow) enabled++;
+      }
+      return { enabled: enabled, total: total };
+    },
+
+    loadAdminPermissions: function () {
+      if (!isMasterUser()) return;
+      vaultCall('admin_permissions_get', {}).then(function (res) {
+        if (!res || !res.ok) return;
+        state.adminAccounts = Array.isArray(res.admins) ? res.admins : [];
+        if (Array.isArray(res.modules)) state.modules = res.modules;
+        state.allKnownSchools = Array.isArray(res.schools) ? res.schools : [];
+
+        var target = Portal.findAdminAccount(state.selectedPermAdminId);
+        if (!target && state.adminAccounts.length) target = state.adminAccounts[0];
+        if (target) {
+          state.selectedPermAdminId = target.id;
+          state.editingAdminPerms = cloneDeepSafe(extendObj(DEFAULT_ADMIN_PERMISSIONS, target.permissions || {}));
+        }
+        Portal.renderAdminsDirectory();
+        Portal.renderAdminPermissionsUi();
+      });
+    },
+
+    selectAdminForPermissions: function (adminId) {
+      var acc = Portal.findAdminAccount(adminId);
+      if (!acc) return;
+      state.selectedPermAdminId = acc.id;
+      state.editingAdminPerms = cloneDeepSafe(extendObj(DEFAULT_ADMIN_PERMISSIONS, acc.permissions || {}));
+      Portal.renderAdminsDirectory();
+      Portal.renderAdminPermissionsUi();
+      var strip = $('permActiveAdminTitle');
+      if (strip && strip.scrollIntoView) {
+        try { strip.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+      }
+    },
+
+    renderAdminsDirectory: function () {
+      var grid = $('adminsListGrid');
+      if (!grid) return;
+      var list = state.adminAccounts || [];
+      if ($('adminsTotalBadge')) {
+        $('adminsTotalBadge').textContent = toFa(list.length) + ' مدیر ثبت‌شده';
+      }
+      if (!list.length) {
+        grid.innerHTML = '<div style="color:var(--muted);padding:10px">در حال بارگذاری فهرست مدیران...</div>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        var isSel = (a.id === state.selectedPermAdminId);
+        var cnt = Portal.countAdminPerms(a.permissions);
+        var scList = (a.permissions && Array.isArray(a.permissions.allowed_schools)) ? a.permissions.allowed_schools : [];
+        var scText = scList.length ? ('🏫 ' + toFa(scList.length) + ' مدرسه') : '🏫 همه مدارس';
+
+        html +=
+          '<div class="admin-acc-card' + (isSel ? ' is-selected' : '') + (a.is_active ? '' : ' is-locked') + '" onclick="Portal.selectAdminForPermissions(\'' + escHtml(a.id) + '\')">' +
+            '<div class="admin-acc-top">' +
+              '<div class="admin-acc-ident">' +
+                '<div class="admin-acc-ava">' + (a.is_primary ? '🔑' : '👤') + '</div>' +
+                '<div style="min-width:0;flex:1">' +
+                  '<div class="admin-acc-name">' + escHtml(a.name || 'مدیر') + '</div>' +
+                  '<div class="admin-acc-title">' + escHtml(a.title || (a.is_primary ? 'مدیر اصلی سیستم' : 'مدیر فرعی')) + '</div>' +
+                '</div>' +
+              '</div>' +
+              (a.is_active ? '<span class="pill pill-green">فعال</span>' : '<span class="pill pill-rose">مسدود</span>') +
+            '</div>' +
+            '<div class="admin-acc-meta">' +
+              '<span class="pill pill-indigo">🛡️ ' + toFa(cnt.enabled) + ' / ' + toFa(cnt.total) + ' مجوز</span>' +
+              '<span class="pill pill-amber">' + escHtml(scText) + '</span>' +
+              '<span class="pill" style="background:var(--surface-2);color:var(--muted)">ورود: ' + toFa(a.login_count || 0) + '</span>' +
+            '</div>' +
+            (a.last_login_at ? ('<div style="font-size:0.75em;color:var(--muted)">آخرین ورود: ' + escHtml(a.last_login_at) + '</div>') : '') +
+            '<div class="admin-acc-actions" onclick="event.stopPropagation()">' +
+              '<button type="button" class="btn ' + (isSel ? 'btn-emerald' : 'btn-primary') + ' btn-sm" onclick="Portal.selectAdminForPermissions(\'' + escHtml(a.id) + '\')">🛡️ دسترسی‌ها</button>' +
+              '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.openAdminAccountModal(\'' + escHtml(a.id) + '\')">✏️ ویرایش</button>' +
+              '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.subAdminAction(\'' + escHtml(a.id) + '\', \'revoke_session\')" title="قطع فوری نشست فعال">⚡ نشست</button>' +
+              '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.subAdminAction(\'' + escHtml(a.id) + '\', \'toggle_active\')">' + (a.is_active ? '🔒 قفل' : '🔓 باز') + '</button>' +
+              (!a.is_primary ? ('<button type="button" class="btn btn-rose btn-sm" onclick="Portal.subAdminAction(\'' + escHtml(a.id) + '\', \'delete\')">🗑️ حذف</button>') : '') +
+            '</div>' +
+          '</div>';
+      }
+      grid.innerHTML = html;
+    },
+
+    openAdminAccountModal: function (adminId) {
+      if (!isMasterUser()) return;
+      showAlert('aaModalAlert', '');
+      setInlineStatus('aaInlineStatus', '', '');
+      var acc = adminId ? Portal.findAdminAccount(adminId) : null;
+
+      $('aa_adminId').value = acc ? acc.id : '';
+      $('aaModalTitle').textContent = acc
+        ? ('✏️ ویرایش مدیر: ' + (acc.name || acc.id))
+        : '➕ افزودن مدیر جدید با دسترسی مجزا';
+      $('aa_name').value = acc ? (acc.name || '') : '';
+      $('aa_title').value = acc ? (acc.title || '') : '';
+      $('aa_code').value = '';
+      $('aa_notes').value = acc ? (acc.notes || '') : '';
+      $('aa_isActive').checked = acc ? (acc.is_active !== false) : true;
+
+      if (acc) {
+        $('aa_code').required = false;
+        $('aa_codeLabel').innerHTML = 'کد ورود جدید (اختیاری — خالی بگذارید تا کد قبلی حفظ شود)';
+        $('aa_code').placeholder = 'در صورت نیاز به تغییر کد، کد جدید بنویسید...';
+        if ($('aa_presetRow')) $('aa_presetRow').classList.add('hidden');
+      } else {
+        $('aa_code').required = true;
+        $('aa_codeLabel').innerHTML = 'کد ورود اختصاصی مدیر (حداقل ۴ کاراکتر) <span class="req">*</span>';
+        $('aa_code').placeholder = 'کد ورود اختصاصی و یکتا...';
+        if ($('aa_presetRow')) $('aa_presetRow').classList.remove('hidden');
+        if ($('aa_preset')) $('aa_preset').value = 'operator';
+      }
+
+      $('adminAccountModal').classList.remove('hidden');
+      setTimeout(function () { $('aa_name').focus(); }, 50);
+    },
+
+    closeAdminAccountModal: function () {
+      $('adminAccountModal').classList.add('hidden');
+    },
+
+    saveAdminAccountModal: function (ev) {
+      ev.preventDefault();
+      if (!isMasterUser()) return;
+      var targetId = $('aa_adminId').value.trim();
+      var payload = {
+        admin_id: targetId,
+        name: $('aa_name').value.trim(),
+        title: $('aa_title').value.trim(),
+        access_code: toEn($('aa_code').value).trim(),
+        notes: $('aa_notes').value.trim(),
+        is_active: $('aa_isActive').checked
+      };
+      if (!targetId && $('aa_preset')) {
+        payload.permissions = Portal.buildPresetPermissionsObj($('aa_preset').value);
+      }
+
+      var btn = $('btnSaveAdminAcc');
+      if (btn) btn.disabled = true;
+      setInlineStatus('aaInlineStatus', 'loading', 'در حال ذخیره مدیر...');
+
+      vaultCall('admin_subadmin_save', payload).then(function (res) {
+        if (btn) btn.disabled = false;
+        if (!res || !res.ok) {
+          var em = (res && res.error) || 'خطا در ذخیره مدیر';
+          setInlineStatus('aaInlineStatus', 'err', em);
+          showAlert('aaModalAlert', em, 'err');
+          return;
+        }
+        Portal.closeAdminAccountModal();
+        if (Array.isArray(res.admins)) state.adminAccounts = res.admins;
+        if (res.admin_id) state.selectedPermAdminId = res.admin_id;
+        var selAcc = Portal.findAdminAccount(state.selectedPermAdminId);
+        if (selAcc) state.editingAdminPerms = cloneDeepSafe(extendObj(DEFAULT_ADMIN_PERMISSIONS, selAcc.permissions || {}));
+        Portal.renderAdminsDirectory();
+        Portal.renderAdminPermissionsUi();
+        showAlert('permAlert', res.message || 'مدیر ذخیره شد.', 'ok');
+      }).catch(function () {
+        if (btn) btn.disabled = false;
+        setInlineStatus('aaInlineStatus', 'err', 'خطا در ارتباط با سرور.');
+      });
+    },
+
+    subAdminAction: function (adminId, subAct) {
+      if (!isMasterUser()) return;
+      var acc = Portal.findAdminAccount(adminId);
+      if (!acc) return;
+      if (subAct === 'delete') {
+        if (!confirm('آیا از حذف کامل حساب مدیر «' + acc.name + '» و قطع دسترسی او مطمئن هستید؟')) return;
+      }
+      showAlert('permAlert', 'در حال انجام عملیات...', 'info');
+      vaultCall('admin_subadmin_action', { admin_id: adminId, sub_action: subAct }).then(function (res) {
+        if (!res || !res.ok) {
+          showAlert('permAlert', (res && res.error) || 'خطا در عملیات', 'err');
+          return;
+        }
+        if (Array.isArray(res.admins)) state.adminAccounts = res.admins;
+        if (subAct === 'delete' && state.selectedPermAdminId === adminId) {
+          state.selectedPermAdminId = 'primary';
+        }
+        var selAcc = Portal.findAdminAccount(state.selectedPermAdminId);
+        if (selAcc) state.editingAdminPerms = cloneDeepSafe(extendObj(DEFAULT_ADMIN_PERMISSIONS, selAcc.permissions || {}));
+        Portal.renderAdminsDirectory();
+        Portal.renderAdminPermissionsUi();
+        showAlert('permAlert', res.message || 'انجام شد.', 'ok');
+      }).catch(function () {
+        showAlert('permAlert', 'خطا در ارتباط با سرور.', 'err');
+      });
+    },
+
+    updatePermCounterBadge: function () {
+      var cnt = Portal.countAdminPerms(state.editingAdminPerms);
+      if ($('permCountBadge')) {
+        $('permCountBadge').textContent = toFa(cnt.enabled) + ' از ' + toFa(cnt.total) + ' مجوز فعال';
+      }
+    },
+
+    renderSchoolScopeChips: function () {
+      var box = $('permSchoolsChipsBox');
+      var hint = $('permSchoolScopeHint');
+      if (!box) return;
+      var p = state.editingAdminPerms || DEFAULT_ADMIN_PERMISSIONS;
+      var selected = Array.isArray(p.allowed_schools) ? p.allowed_schools : [];
+      var schools = (state.allKnownSchools || []).slice();
+      // Ensure any previously selected school still appears
+      for (var s = 0; s < selected.length; s++) {
+        if (schools.indexOf(selected[s]) === -1) schools.push(selected[s]);
+      }
+
+      if (hint) {
+        hint.innerHTML = selected.length
+          ? ('این مدیر فقط به <b>' + toFa(selected.length) + ' مدرسه انتخاب‌شده</b> دسترسی دارد: ' + escHtml(selected.join('، ')))
+          : 'هیچ محدودیتی انتخاب نشده است — این مدیر به دانش‌آموزان <b>همه مدارس</b> دسترسی دارد.';
+      }
+
+      if (!schools.length) {
+        box.innerHTML = '<span style="font-size:0.82em;color:var(--muted)">هنوز نام مدرسه‌ای در پرونده دانش‌آموزان ثبت نشده است (پس از ثبت نام مدرسه، لیست مدارس اینجا نمایش داده می‌شود).</span>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < schools.length; i++) {
+        var sc = schools[i];
+        var isOn = selected.indexOf(sc) !== -1;
+        html +=
+          '<label class="school-scope-chip' + (isOn ? ' is-checked' : '') + '">' +
+            '<input type="checkbox" ' + (isOn ? 'checked ' : '') + 'onchange="Portal.toggleAdminSchoolScope(\'' + escHtml(sc) + '\', this.checked)">' +
+            '<span>🏫 ' + escHtml(sc) + '</span>' +
+          '</label>';
+      }
+      box.innerHTML = html;
+    },
+
+    toggleAdminSchoolScope: function (schoolName, checked) {
+      if (!state.editingAdminPerms) state.editingAdminPerms = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+      var cur = Array.isArray(state.editingAdminPerms.allowed_schools) ? state.editingAdminPerms.allowed_schools.slice() : [];
+      var idx = cur.indexOf(schoolName);
+      if (checked && idx === -1) cur.push(schoolName);
+      else if (!checked && idx !== -1) cur.splice(idx, 1);
+      state.editingAdminPerms.allowed_schools = cur;
+      Portal.renderSchoolScopeChips();
+    },
+
+    clearAdminSchoolScope: function () {
+      if (!state.editingAdminPerms) state.editingAdminPerms = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+      state.editingAdminPerms.allowed_schools = [];
+      Portal.renderSchoolScopeChips();
+    },
+
+    renderAdminPermissionsUi: function () {
+      var grid = $('permGroupsGrid');
+      if (!grid) return;
+      var acc = Portal.findAdminAccount(state.selectedPermAdminId);
+      var p = state.editingAdminPerms || DEFAULT_ADMIN_PERMISSIONS;
+
+      if ($('permActiveAdminTitle')) {
+        $('permActiveAdminTitle').textContent = '🛡️ در حال تنظیم دسترسی‌های: ' + (acc ? acc.name : 'مدیر اصلی پلتفرم');
+      }
+      if ($('permActiveAdminSub')) {
+        $('permActiveAdminSub').textContent = acc
+          ? ((acc.title ? (acc.title + ' • ') : '') + 'تغییرات زیر فقط برای این مدیر ذخیره و اعمال می‌شوند.')
+          : 'تغییرات زیر فقط روی همین مدیر اعمال می‌شوند.';
+      }
+
+      Portal.renderSchoolScopeChips();
+
+      var html = '';
+      for (var g = 0; g < ADMIN_PERM_GROUPS.length; g++) {
+        var grp = ADMIN_PERM_GROUPS[g];
+        var tabOn = p[grp.tabKey] !== false;
+
+        var rowsHtml = '';
+        for (var i = 0; i < grp.items.length; i++) {
+          var it = grp.items[i];
+          var isOn = p[it.key] !== false;
+          rowsHtml +=
+            '<label class="perm-row' + (it.danger ? ' is-danger' : '') + '">' +
+              '<div class="perm-row-info">' +
+                '<div class="perm-row-title">' + escHtml(it.label) + (it.danger ? ' <span class="pill pill-rose" style="font-size:0.75em">حساس</span>' : '') + '</div>' +
+                '<div class="perm-row-sub">' + escHtml(it.sub) + '</div>' +
+              '</div>' +
+              '<input type="checkbox" ' + (isOn ? 'checked ' : '') + 'onchange="Portal.togglePermSwitch(\'' + escHtml(it.key) + '\', this.checked)">' +
+              '<span class="perm-switch"></span>' +
+            '</label>';
+        }
+
+        html +=
+          '<div class="perm-card' + (tabOn ? '' : ' is-tab-off') + '" id="permCard_' + escHtml(grp.id) + '">' +
+            '<div class="perm-card-hdr">' +
+              '<div class="perm-card-title"><span>' + escHtml(grp.icon) + '</span><span>' + escHtml(grp.title) + '</span></div>' +
+              '<div class="perm-card-hdr-actions">' +
+                '<button type="button" class="btn btn-soft btn-sm" style="padding:3px 7px;min-height:0;font-size:0.78em" onclick="Portal.setPermGroupAll(\'' + escHtml(grp.id) + '\', true)">همه ✓</button>' +
+                '<button type="button" class="btn btn-soft btn-sm" style="padding:3px 7px;min-height:0;font-size:0.78em" onclick="Portal.setPermGroupAll(\'' + escHtml(grp.id) + '\', false)">بستن ✕</button>' +
+                '<label class="switch-pill" style="padding:3px 8px;font-size:0.8em" title="نمایش یا مخفی‌سازی کامل این تب برای این مدیر">' +
+                  '<input type="checkbox" ' + (tabOn ? 'checked ' : '') + 'onchange="Portal.togglePermSwitch(\'' + escHtml(grp.tabKey) + '\', this.checked)">' +
+                  '<span class="switch-track"></span>' +
+                  '<span>' + (tabOn ? 'فعال' : 'مخفی') + '</span>' +
+                '</label>' +
+              '</div>' +
+            '</div>' +
+            '<div class="perm-card-body">' + rowsHtml + '</div>' +
+          '</div>';
+      }
+
+      // Dynamic Card 8: Per-Module Admin Access
+      var mods = (state.modules || []).filter(function (m) { return m.has_admin_view !== false; });
+      var modMap = (p.allowed_admin_modules && typeof p.allowed_admin_modules === 'object') ? p.allowed_admin_modules : {};
+      var canModOpen = p.mod_open_admin !== false;
+      var modRowsHtml = '';
+      if (!mods.length) {
+        modRowsHtml = '<div style="font-size:0.84em;color:var(--muted);padding:8px">هنوز سامانه‌ای متصل نشده است.</div>';
+      } else {
+        for (var m = 0; m < mods.length; m++) {
+          var mod = mods[m];
+          var mOn = Object.prototype.hasOwnProperty.call(modMap, mod.module_key) ? Boolean(modMap[mod.module_key]) : true;
+          modRowsHtml +=
+            '<label class="perm-row">' +
+              '<div class="perm-row-info">' +
+                '<div class="perm-row-title" style="gap:6px">' + renderModuleMiniHtml(mod) + '<span>' + escHtml(mod.title) + '</span></div>' +
+                '<div class="perm-row-sub">امکان ورود این مدیر به پنل مدیریت داخلی سامانه و نمایش آن در منو</div>' +
+              '</div>' +
+              '<input type="checkbox" ' + (mOn ? 'checked ' : '') + 'onchange="Portal.toggleAdminModulePerm(\'' + escHtml(mod.module_key) + '\', this.checked)">' +
+              '<span class="perm-switch"></span>' +
+            '</label>';
+        }
+      }
+
+      html +=
+        '<div class="perm-card' + (canModOpen ? '' : ' is-tab-off') + '">' +
+          '<div class="perm-card-hdr">' +
+            '<div class="perm-card-title"><span>🔌</span><span>دسترسی این مدیر به سامانه‌های متصل</span></div>' +
+            '<div class="perm-card-hdr-actions">' +
+              '<button type="button" class="btn btn-soft btn-sm" style="padding:3px 7px;min-height:0;font-size:0.78em" onclick="Portal.setAllAdminModulesPerm(true)">همه ✓</button>' +
+              '<button type="button" class="btn btn-soft btn-sm" style="padding:3px 7px;min-height:0;font-size:0.78em" onclick="Portal.setAllAdminModulesPerm(false)">هیچ‌کدام ✕</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="perm-card-body">' + modRowsHtml + '</div>' +
+        '</div>';
+
+      grid.innerHTML = html;
+      Portal.updatePermCounterBadge();
+    },
+
+    togglePermSwitch: function (permKey, checked) {
+      if (!state.editingAdminPerms) state.editingAdminPerms = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+      state.editingAdminPerms[permKey] = !!checked;
+      Portal.renderAdminPermissionsUi();
+    },
+
+    toggleAdminModulePerm: function (moduleKey, checked) {
+      if (!state.editingAdminPerms) state.editingAdminPerms = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+      if (!state.editingAdminPerms.allowed_admin_modules) state.editingAdminPerms.allowed_admin_modules = {};
+      state.editingAdminPerms.allowed_admin_modules[moduleKey] = !!checked;
+      Portal.updatePermCounterBadge();
+    },
+
+    setAllAdminModulesPerm: function (allowed) {
+      if (!state.editingAdminPerms) state.editingAdminPerms = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+      if (!state.editingAdminPerms.allowed_admin_modules) state.editingAdminPerms.allowed_admin_modules = {};
+      for (var i = 0; i < state.modules.length; i++) {
+        state.editingAdminPerms.allowed_admin_modules[state.modules[i].module_key] = !!allowed;
+      }
+      Portal.renderAdminPermissionsUi();
+    },
+
+    setPermGroupAll: function (groupId, allowed) {
+      if (!state.editingAdminPerms) state.editingAdminPerms = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+      for (var g = 0; g < ADMIN_PERM_GROUPS.length; g++) {
+        var grp = ADMIN_PERM_GROUPS[g];
+        if (grp.id === groupId) {
+          state.editingAdminPerms[grp.tabKey] = !!allowed;
+          for (var i = 0; i < grp.items.length; i++) {
+            state.editingAdminPerms[grp.items[i].key] = !!allowed;
+          }
+          break;
+        }
+      }
+      Portal.renderAdminPermissionsUi();
+    },
+
+    applyPermPreset: function (presetName) {
+      var prevSchools = (state.editingAdminPerms && Array.isArray(state.editingAdminPerms.allowed_schools))
+        ? state.editingAdminPerms.allowed_schools.slice() : [];
+      var next = Portal.buildPresetPermissionsObj(presetName);
+      next.allowed_schools = prevSchools;
+      state.editingAdminPerms = next;
+      Portal.renderAdminPermissionsUi();
+      showToast('الگوی دسترسی اعمال شد — برای ثبت نهایی دکمه «💾 ذخیره دسترسی‌های این مدیر» را بزنید.', 'ok', 3500);
+    },
+
+    saveAdminPermissions: function () {
+      if (!isMasterUser()) return;
+      var targetId = state.selectedPermAdminId || 'primary';
+      var btn = $('btnSaveAdminPerms');
+      if (btn) btn.disabled = true;
+      setInlineStatus('permInlineStatus', 'loading', 'در حال ذخیره تنظیمات دسترسی...');
+      showAlert('permAlert', 'در حال ذخیره مجوزهای دسترسی مدیر...', 'info');
+      vaultCall('admin_permissions_save', {
+        target_admin_id: targetId,
+        admin_permissions: state.editingAdminPerms
+      }).then(function (res) {
+        if (btn) btn.disabled = false;
+        if (!res || !res.ok) {
+          var em = (res && res.error) || 'خطا در ذخیره دسترسی‌ها';
+          setInlineStatus('permInlineStatus', 'err', em);
+          showAlert('permAlert', em, 'err');
+          return;
+        }
+        if (Array.isArray(res.admins)) state.adminAccounts = res.admins;
+        if (res.admin_permissions) state.editingAdminPerms = cloneDeepSafe(extendObj(DEFAULT_ADMIN_PERMISSIONS, res.admin_permissions));
+        Portal.renderAdminsDirectory();
+        Portal.renderAdminPermissionsUi();
+        setInlineStatus('permInlineStatus', 'ok', res.message || 'ذخیره شد.');
+        showAlert('permAlert', res.message || 'تنظیمات دسترسی ذخیره شد.', 'ok');
+      }).catch(function () {
+        if (btn) btn.disabled = false;
+        setInlineStatus('permInlineStatus', 'err', 'خطا در ارتباط با سرور.');
+      });
+    },
+
+    // =================================================================
     // ADMIN OVERVIEW
     // =================================================================
     loadAdminOverview: function (onDone) {
@@ -3729,12 +4516,16 @@
         state.hubSchemaVersion = res.hub_schema_version || '—';
         state.autoSaveEnabled = !(res.portal_config && res.portal_config.auto_save_enabled === false);
         if (res.today_iran) state.todayIran = res.today_iran;
+        if (res.admin_permissions && typeof res.admin_permissions === 'object') {
+          state.adminPermissions = extendObj(DEFAULT_ADMIN_PERMISSIONS, res.admin_permissions);
+        }
         if (res.hub_appearance && typeof res.hub_appearance === 'object' && Object.keys(res.hub_appearance).length) {
           applyAppearance(res.hub_appearance, true);
         }
         syncAutoSaveUi();
         syncDynamicModuleSelectors();
         renderNav();
+        applyAdminPermissionsToUi();
 
         $('kpiStuTotal').textContent = toFa(res.kpis.total_students) + ' نفر';
         $('kpiStuActive').textContent = toFa(res.kpis.active_students) + ' کد';
@@ -3747,6 +4538,7 @@
         var launchHtml = '';
         for (var i = 0; i < state.modules.length; i++) {
           var m = state.modules[i];
+          if (!isMasterUser() && !isAdminModuleAllowed(m.module_key)) continue;
           var th = escHtml(m.color_theme || 'indigo');
           var cnt = counts[m.module_key] || 0;
           launchHtml += '<div class="mod-card mod-strip-' + th + '">' +
@@ -3759,7 +4551,7 @@
             '</div>' +
             '<div class="mod-footer">' +
               (m.enabled ? '<span class="pill pill-green">فعال</span>' : '<span class="pill pill-rose">مخفی</span>') +
-              (m.has_admin_view ? '<button type="button" class="btn ' + colorBtnClass(m.color_theme) + ' btn-sm" onclick="Portal.openModule(\'' + escHtml(m.module_key) + '\', true)">پنل مدیریت ←</button>' : '<span style="font-size:0.84em;color:var(--muted)">فقط دانش‌آموز</span>') +
+              (m.has_admin_view && isAdminModuleAllowed(m.module_key) ? '<button type="button" class="btn ' + colorBtnClass(m.color_theme) + ' btn-sm" onclick="Portal.openModule(\'' + escHtml(m.module_key) + '\', true)">پنل مدیریت ←</button>' : '<span style="font-size:0.84em;color:var(--muted)">' + (m.has_admin_view ? 'محدودشده' : 'فقط دانش‌آموز') + '</span>') +
             '</div>' +
           '</div>';
         }
@@ -3882,7 +4674,7 @@
         return;
       }
 
-      var isMobileLayout = window.innerWidth <= 900;
+      var isMobileLayout = window.innerWidth <= TABLE_CARD_BP;
       var tbHtml = '';
       var mbHtml = '';
 
@@ -3892,15 +4684,30 @@
         var fatherTxt = s.fatherName ? ('فرزند ' + s.fatherName) : '';
         var birthTxt = s.birthDate ? (' • ' + toFa(s.birthDate)) : '';
 
+        var canToggleMod = hasAdmPerm('stu_toggle_modules');
+        var canEditStu   = hasAdmPerm('stu_edit');
+        var canWordStu   = hasAdmPerm('stu_export_word');
+        var canPdfStu    = hasAdmPerm('stu_export_pdf');
+        var canRevStu    = hasAdmPerm('stu_revoke_session');
+        var canLockStu   = hasAdmPerm('stu_toggle_lock');
+        var canDelStu    = hasAdmPerm('stu_delete_one');
+        var anyRowAct    = canEditStu || canWordStu || canPdfStu || canRevStu || canLockStu || canDelStu;
+
         var modChips = '';
         var allowed = s.allowed_modules || {};
         for (var m = 0; m < state.modules.length; m++) {
           var mod = state.modules[m];
           var isOn = allowed[mod.module_key] !== false;
-          modChips += '<button type="button" class="mini-toggle ' + (isOn ? 'on' : 'off') + '" ' +
-            'onclick="Portal.toggleStudentModule(' + s.id + ', \'' + escHtml(mod.module_key) + '\', ' + (!isOn) + ')">' +
-            (isOn ? '✓ ' : '✕ ') + escHtml(shortModuleTitle(mod.title, false)) +
-          '</button>';
+          if (canToggleMod) {
+            modChips += '<button type="button" class="mini-toggle ' + (isOn ? 'on' : 'off') + '" ' +
+              'onclick="Portal.toggleStudentModule(' + s.id + ', \'' + escHtml(mod.module_key) + '\', ' + (!isOn) + ')">' +
+              (isOn ? '✓ ' : '✕ ') + escHtml(shortModuleTitle(mod.title, false)) +
+            '</button>';
+          } else {
+            modChips += '<span class="mini-toggle ' + (isOn ? 'on' : 'off') + '" style="cursor:default">' +
+              (isOn ? '✓ ' : '✕ ') + escHtml(shortModuleTitle(mod.title, false)) +
+            '</span>';
+          }
         }
 
         if (!isMobileLayout) {
@@ -3921,14 +4728,14 @@
             '<td style="font-size:0.86em"><div>📱 ' + escHtml(toFa(s.studentMobile || '—')) + (s.parentMobile ? (' | ولی: ' + escHtml(toFa(s.parentMobile))) : '') + '</div><div style="color:var(--muted)">📍 ' + escHtml(s.address || '—') + '</div></td>' +
             '<td>' + (modChips || '—') + '</td>' +
             '<td>' + (s.is_active ? '<span class="pill pill-green">فعال</span>' : '<span class="pill pill-rose">مسدود</span>') + '</td>' +
-            '<td style="white-space:nowrap">' +
-              '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')" title="ویرایش">✏️</button> ' +
-              '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')" title="ورد">📘</button> ' +
-              '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')" title="پی‌دی‌اف">📕</button> ' +
-              '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.adminStudentRevokeSession(' + s.id + ')" title="قطع فوری نشست فعال">⚡</button> ' +
-              '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.adminStudentToggle(' + s.id + ')">' + (s.is_active ? 'قفل' : 'باز') + '</button> ' +
-              '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.adminStudentDelete(' + s.id + ')">حذف</button>' +
-            '</td></tr>';
+            (anyRowAct ? ('<td><div class="desk-act-wrap">' +
+              (canEditStu ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')" title="ویرایش">✏️</button> ' : '') +
+              (canWordStu ? '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')" title="ورد">📘</button> ' : '') +
+              (canPdfStu  ? '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')" title="پی‌دی‌اف">📕</button> ' : '') +
+              (canRevStu  ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.adminStudentRevokeSession(' + s.id + ')" title="قطع فوری نشست فعال">⚡</button> ' : '') +
+              (canLockStu ? '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.adminStudentToggle(' + s.id + ')">' + (s.is_active ? 'قفل' : 'باز') + '</button> ' : '') +
+              (canDelStu  ? '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.adminStudentDelete(' + s.id + ')">حذف</button>' : '') +
+            '</div></td>') : '') + '</tr>';
         } else {
           mbHtml += '<div class="stu-mob-card">' +
             '<div class="smc-top">' +
@@ -3947,18 +4754,20 @@
             '</div>' +
             (s.address ? ('<div style="font-size:0.84em;color:var(--muted)">📍 ' + escHtml(s.address) + '</div>') : '') +
             '<div class="smc-mods">' + (modChips || '<span style="font-size:0.84em;color:var(--muted)">بدون سامانه</span>') + '</div>' +
-            '<div class="smc-actions">' +
-              '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')">✏️ ویرایش</button>' +
-              '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')">📘 ورد</button>' +
-              '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')">📕 چاپ</button>' +
-              '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.adminStudentRevokeSession(' + s.id + ')">⚡ نشست</button>' +
-              '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.adminStudentToggle(' + s.id + ')">' + (s.is_active ? '🔒 قفل' : '🔓 باز') + '</button>' +
-              '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.adminStudentDelete(' + s.id + ')">🗑 حذف</button>' +
-            '</div>' +
+            (anyRowAct ? ('<div class="smc-actions">' +
+              (canEditStu ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')">✏️ ویرایش</button>' : '') +
+              (canWordStu ? '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')">📘 ورد</button>' : '') +
+              (canPdfStu  ? '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')">📕 چاپ</button>' : '') +
+              (canRevStu  ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.adminStudentRevokeSession(' + s.id + ')">⚡ نشست</button>' : '') +
+              (canLockStu ? '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.adminStudentToggle(' + s.id + ')">' + (s.is_active ? '🔒 قفل' : '🔓 باز') + '</button>' : '') +
+              (canDelStu  ? '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.adminStudentDelete(' + s.id + ')">🗑 حذف</button>' : '') +
+            '</div>') : '') +
           '</div>';
         }
       }
 
+      var anyActHdr = hasAdmPerm('stu_edit') || hasAdmPerm('stu_export_word') || hasAdmPerm('stu_export_pdf') || hasAdmPerm('stu_revoke_session') || hasAdmPerm('stu_toggle_lock') || hasAdmPerm('stu_delete_one');
+      if ($('admStuActionsTh')) $('admStuActionsTh').classList.toggle('perm-hidden', !anyActHdr);
       if (!isMobileLayout) { tbody.innerHTML = tbHtml; mobBox.innerHTML = ''; }
       else { mobBox.innerHTML = mbHtml; tbody.innerHTML = ''; }
 
@@ -4075,6 +4884,7 @@
     },
 
     openStudentModal: function (uid) {
+      if (!hasAdmPerm(uid ? 'stu_edit' : 'stu_create')) return;
       showAlert('stuModalAlert', '');
       var stu = uid ? findStudent(uid) : null;
       $('sm_userId').value = stu ? String(stu.id) : '0';
@@ -4092,7 +4902,11 @@
       $('sm_parentMobile').value = stu ? (stu.parentMobile || '') : '';
       $('sm_grade').value = stu ? (stu.grade || '') : '';
       $('sm_major').value = stu ? (stu.major || '') : '';
-      $('sm_schoolName').value = stu ? (stu.schoolName || '') : '';
+      var defSc = '';
+      if (!stu && !isMasterUser() && state.adminPermissions && Array.isArray(state.adminPermissions.allowed_schools) && state.adminPermissions.allowed_schools.length === 1) {
+        defSc = state.adminPermissions.allowed_schools[0];
+      }
+      $('sm_schoolName').value = stu ? (stu.schoolName || '') : defSc;
       Portal.closeJalaliPicker();
       syncDynamicSchoolOptions();
       $('sm_address').value = stu ? (stu.address || '') : '';
@@ -4128,6 +4942,7 @@
       state.jpMonth = parsed ? parsed.m : 1;
       renderJalaliPickerBody();
       pop.classList.remove('hidden');
+      setTimeout(function () { if (pop.scrollIntoView) { try { pop.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} } }, 30);
     },
 
     closeJalaliPicker: function () {
@@ -4175,6 +4990,7 @@
     // V9.4 SMART STUDENT FILE IMPORTER (EXCEL / WORD / PDF)
     // =================================================================
     openImportStudentsModal: function (preloadedRows) {
+      if (!hasAdmPerm('stu_import')) return;
       showAlert('impModalAlert', '');
       setInlineStatus('impInlineStatus', '', '');
       if ($('impStudentsFile')) $('impStudentsFile').value = '';
@@ -4460,6 +5276,8 @@
     },
 
     exportStudents: function (format) {
+      var pNeed = format === 'excel' ? 'stu_export_excel' : (format === 'word' ? 'stu_export_word' : 'stu_export_pdf');
+      if (!hasAdmPerm(pNeed)) { showAlert('admStuAlert', 'دسترسی این نوع خروجی برای شما غیرفعال است.', 'err'); return; }
       var rows = getFilteredStudents();
       if (!rows.length) { showAlert('admStuAlert', 'هیچ دانش‌آموزی برای خروجی گرفتن وجود ندارد.', 'warn'); return; }
       var title = 'فهرست مشخصات، کدهای ورود و آمار دانش‌آموزان';
@@ -4475,6 +5293,7 @@
     },
 
     exportSingleStudent: function (uid, format) {
+      if (!hasAdmPerm(format === 'word' ? 'stu_export_word' : 'stu_export_pdf')) { showAlert('admStuAlert', 'دسترسی این نوع خروجی برای شما غیرفعال است.', 'err'); return; }
       var s = findStudent(uid);
       if (!s) return;
       var html = buildSingleStudentCardHtml(s);
@@ -4520,11 +5339,11 @@
               '</div>' +
             '</div>' +
             '<div class="mod-footer" style="justify-content:flex-end">' +
-              (m.has_admin_view ? '<button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openModule(\'' + escHtml(m.module_key) + '\', true)">ورود</button>' : '') +
-              '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.toggleModuleEnabled(\'' + escHtml(m.module_key) + '\', ' + (!m.enabled) + ')">' + (m.enabled ? 'مخفی' : 'فعال') + '</button>' +
-              '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.openModuleEditModal(\'' + escHtml(m.module_key) + '\')">✏️ ویرایش</button>' +
-              '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.selectModuleForUpdate(\'' + escHtml(m.module_key) + '\')">🔄 آپدیت</button>' +
-              '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.deleteModule(\'' + escHtml(m.module_key) + '\', \'' + escHtml(m.title) + '\')">حذف</button>' +
+              (m.has_admin_view && isAdminModuleAllowed(m.module_key) ? '<button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openModule(\'' + escHtml(m.module_key) + '\', true)">ورود</button>' : '') +
+              (hasAdmPerm('mod_toggle_visible') ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.toggleModuleEnabled(\'' + escHtml(m.module_key) + '\', ' + (!m.enabled) + ')">' + (m.enabled ? 'مخفی' : 'فعال') + '</button>' : '') +
+              (hasAdmPerm('mod_edit') ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.openModuleEditModal(\'' + escHtml(m.module_key) + '\')">✏️ ویرایش</button>' : '') +
+              (hasAdmPerm('mod_update_core') ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.selectModuleForUpdate(\'' + escHtml(m.module_key) + '\')">🔄 آپدیت</button>' : '') +
+              (hasAdmPerm('mod_delete') ? '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.deleteModule(\'' + escHtml(m.module_key) + '\', \'' + escHtml(m.title) + '\')">حذف</button>' : '') +
             '</div>' +
           '</div>';
         }
@@ -4603,6 +5422,7 @@
     },
 
     openModuleEditModal: function (mk) {
+      if (!hasAdmPerm('mod_edit')) return;
       var mod = findModule(mk);
       if (!mod) return;
       showAlert('emModalAlert', '');
@@ -4975,7 +5795,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v9_4_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v9_6_2_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -5085,7 +5905,7 @@
         if (pager) pager.classList.add('hidden');
         return;
       }
-      var isMob = window.innerWidth <= 900;
+      var isMob = window.innerWidth <= TABLE_CARD_BP;
       var slice = logs.slice(0, state.auditShowLimit || 25);
       var tbHtml = '';
       var mbHtml = '';

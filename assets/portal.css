@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub v9.4 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub v9.6.2 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -3093,4 +3093,524 @@ body.ve-mode-on .ve-user-hidden {
   font-size: 0.86em;
   color: var(--muted);
   word-break: break-word;
+}
+
+
+/* =====================================================================
+ * V9.5 MASTER-ONLY GRANULAR ADMIN PERMISSIONS (RBAC) UI
+ * (100% LIGHT & DARK MODE + DESKTOP / SMALL WINDOW / MOBILE VERIFIED)
+ * ===================================================================== */
+.perm-hidden {
+  display: none !important;
+}
+
+.perm-banner {
+  background: linear-gradient(125deg, #312e81 0%, #5b21b6 52%, #b45309 100%);
+  color: #ffffff;
+  border-radius: var(--card-radius);
+  padding: 15px 18px;
+  margin-bottom: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+.perm-count-badge {
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  border-radius: 999px;
+  padding: 5px 13px;
+  font-size: 0.96em;
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.perm-presets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 13px;
+}
+.perm-presets-lbl {
+  font-size: 0.86em;
+  font-weight: 800;
+  color: var(--text-2);
+  margin-left: 4px;
+}
+
+.perm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.perm-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 13px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  transition: border-color 0.16s ease, opacity 0.16s ease;
+}
+.perm-card.is-tab-off {
+  border-color: rgba(244, 63, 94, 0.42);
+}
+.perm-card-hdr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+.perm-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.96em;
+  font-weight: 900;
+  color: var(--text);
+  min-width: 0;
+}
+.perm-card-hdr-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.perm-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 0.18s ease;
+}
+.perm-card.is-tab-off .perm-card-body {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.perm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.perm-row:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+.perm-row.is-danger {
+  border-color: rgba(244, 63, 94, 0.30);
+}
+.perm-row-info {
+  min-width: 0;
+  flex: 1;
+}
+.perm-row-title {
+  font-size: 0.88em;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.perm-row-sub {
+  font-size: 0.76em;
+  color: var(--muted);
+  margin-top: 1px;
+  line-height: 1.45;
+}
+.perm-switch {
+  position: relative;
+  width: 38px;
+  height: 21px;
+  border-radius: 999px;
+  background: var(--muted);
+  flex-shrink: 0;
+  transition: background-color 0.18s ease;
+}
+.perm-switch::after {
+  content: "";
+  position: absolute;
+  top: 2.5px;
+  right: 2.5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+  transition: transform 0.18s ease;
+}
+.perm-row input[type="checkbox"] {
+  display: none;
+}
+.perm-row input[type="checkbox"]:checked + .perm-switch {
+  background: #10b981;
+}
+.perm-row input[type="checkbox"]:checked + .perm-switch::after {
+  transform: translateX(-17px);
+}
+
+.perm-noperm-card {
+  max-width: 520px;
+  margin: 28px auto;
+  text-align: center;
+  padding: 28px 22px;
+}
+
+body.mode-dark .perm-row {
+  background: #0d162c;
+  border-color: rgba(148, 163, 184, 0.22);
+}
+body.mode-dark .perm-row:hover {
+  background: #142240;
+  border-color: var(--accent-fg);
+}
+body.mode-dark .perm-card.is-tab-off {
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+@media screen and (max-width: 960px) {
+  .perm-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+@media screen and (max-width: 640px) {
+  .perm-banner {
+    padding: 12px 13px;
+    gap: 8px;
+  }
+  .perm-presets-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 9px;
+  }
+  .perm-presets-lbl {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .perm-presets-bar .btn {
+    width: 100%;
+    padding: 7px 6px;
+    font-size: 0.82em;
+  }
+  .perm-card {
+    padding: 11px 10px;
+  }
+  .perm-row {
+    padding: 7px 8px;
+    gap: 8px;
+  }
+}
+
+
+/* =====================================================================
+ * V9.6 MULTI-ADMIN DIRECTORY, PER-ADMIN RBAC & SCHOOL SCOPE UI
+ * (100% LIGHT & DARK MODE + DESKTOP / SMALL WINDOW / MOBILE VERIFIED)
+ * ===================================================================== */
+.admins-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.admin-acc-card {
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+.admin-acc-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.admin-acc-card.is-selected {
+  border-color: var(--accent);
+  background: linear-gradient(145deg, var(--surface), var(--accent-soft));
+  box-shadow: 0 10px 24px -10px rgba(var(--accent-rgb), 0.36);
+}
+.admin-acc-card.is-locked {
+  opacity: 0.78;
+  border-color: rgba(244, 63, 94, 0.45);
+}
+.admin-acc-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.admin-acc-ident {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.admin-acc-ava {
+  width: 2.35em;
+  height: 2.35em;
+  border-radius: 0.7em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.12em;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+}
+.admin-acc-card.is-selected .admin-acc-ava {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #ffffff;
+  border-color: transparent;
+}
+.admin-acc-name {
+  font-size: 0.96em;
+  font-weight: 900;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-acc-title {
+  font-size: 0.78em;
+  color: var(--muted);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.admin-acc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 0.78em;
+}
+.admin-acc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+}
+.admin-acc-actions .btn-sm {
+  padding: 4px 7px;
+  font-size: 0.78em;
+  min-height: 28px;
+}
+
+.perm-target-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--card-radius);
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface));
+  border: 1.5px solid var(--accent);
+  margin-bottom: 12px;
+}
+
+.school-scope-box {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 12px 13px;
+  margin-bottom: 12px;
+}
+.school-scope-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.school-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.84em;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.14s ease;
+}
+.school-scope-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.school-scope-chip.is-checked {
+  border-color: var(--emerald);
+  background: var(--emerald-soft);
+  color: var(--emerald);
+}
+
+body.mode-dark .admin-acc-card {
+  background: #142038;
+  border-color: rgba(148, 163, 184, 0.24);
+}
+body.mode-dark .admin-acc-card.is-selected {
+  background: linear-gradient(145deg, #162544, rgba(var(--accent-rgb), 0.28));
+  border-color: var(--accent-fg);
+}
+body.mode-dark .school-scope-chip {
+  background: #0d162c;
+}
+
+@media screen and (max-width: 1120px) {
+  .admins-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media screen and (max-width: 640px) {
+  .admins-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .admin-acc-card {
+    padding: 10px;
+  }
+  .admin-acc-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .admin-acc-actions .btn-sm {
+    width: 100%;
+    padding: 5px 4px;
+    font-size: 0.8em;
+  }
+  .perm-target-strip {
+    padding: 10px;
+  }
+}
+
+
+/* =====================================================================
+ * V9.6.1 COMPREHENSIVE VIEWPORT (320px..2560px) & LIGHT/DARK AUDIT FIXES
+ * ===================================================================== */
+
+/* FIX 6: Medium Window (901px - 1080px) Zero Table Clipping + Clean Action Wrapping */
+.desk-act-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+@media screen and (max-width: 1080px) {
+  .desktop-table-wrap { display: none !important; }
+  .mobile-cards-list { display: flex !important; }
+}
+@media screen and (min-width: 1081px) and (max-width: 1320px) {
+  .data-table { font-size: 0.85em; }
+  .data-table th, .data-table td { padding: 6px 6px; }
+}
+
+/* FIX 7: Jalali Calendar Picker Safe Positioning on Medium (641px-900px) & Narrow Windows */
+@media screen and (min-width: 641px) and (max-width: 900px) {
+  .jpicker-pop {
+    left: 0;
+    right: auto;
+    width: min(276px, calc(100vw - 48px));
+  }
+}
+
+/* FIX 8: Visual Studio Dock & Inspector Non-Overlapping Mobile Layout */
+@media screen and (max-width: 768px) {
+  .ve-zone-sep { display: none !important; }
+  .ve-dock {
+    bottom: calc(var(--mob-nav-h) + 5px);
+    left: 6px;
+    right: 6px;
+    width: auto;
+    max-width: none;
+    transform: none;
+    padding: 6px 7px;
+    gap: 4px;
+    border-radius: 13px;
+  }
+  .ve-dock-btn, .ve-seg-btn {
+    padding: 4px 7px;
+    font-size: 0.8em;
+  }
+  .ve-inspector {
+    top: calc(var(--hdr-h) + 6px);
+    bottom: auto;
+    left: 7px;
+    right: 7px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - var(--hdr-h) - var(--mob-nav-h) - 108px);
+  }
+}
+
+/* FIX 10: Extra-Small Windows & Compact Phones (<= 360px) Zero Overflow Guarantee */
+@media screen and (max-width: 360px) {
+  .demo-actions-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .demo-actions-bar .btn {
+    padding: 0.45em 0.3em;
+    font-size: 0.8em;
+  }
+  .mod-logo-picker-row {
+    flex-wrap: wrap;
+  }
+  .perm-card-hdr {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .perm-card-hdr-actions {
+    justify-content: space-between;
+  }
+  .perm-target-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .smc-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cloud-metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ve-mini-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
