@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub v9.9.2 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub v9.9.3 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -4285,4 +4285,201 @@ body.mode-dark .stu-preview-bar.is-specific-student {
     max-width: 100%;
     grid-column: 1 / -1;
   }
+}
+
+
+/* =====================================================================
+ * V9.9.3 ADVANCED ADMIN MESSAGES HUB, HEADER BELL & CLICKABLE KPI STATS
+ * (100% LIGHT & DARK MODE + DESKTOP / TABLET / MOBILE 320px+ VERIFIED)
+ * ===================================================================== */
+.hdr-btn-msg {
+  position: relative;
+  background: rgba(16, 185, 129, 0.22) !important;
+  border-color: rgba(110, 231, 183, 0.50) !important;
+  color: #ffffff !important;
+  font-weight: 800;
+}
+.hdr-btn-msg:hover {
+  background: rgba(16, 185, 129, 0.36) !important;
+}
+.hdr-btn-msg.has-unread {
+  background: linear-gradient(125deg, #e11d48, #f43f5e) !important;
+  border-color: rgba(254, 205, 211, 0.72) !important;
+  animation: smRecPulse 2.1s infinite ease-in-out;
+}
+.hdr-msg-badge {
+  background: #ffffff;
+  color: #be123c;
+  font-size: 0.76em;
+  font-weight: 900;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 8-Card Clickable KPI Stats Strip in Messages Center */
+.msg-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.msg-stat-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 13px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: right;
+  font-family: inherit;
+  color: var(--text);
+  transition: border-color 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.msg-stat-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+.msg-stat-card.active {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface));
+  box-shadow: 0 8px 20px -10px rgba(var(--accent-rgb), 0.45);
+}
+.msg-stat-card.st-rose.active,
+.msg-stat-card.st-rose:hover { border-color: #e11d48; }
+.msg-stat-card.st-amber.active,
+.msg-stat-card.st-amber:hover { border-color: #d97706; }
+.msg-stat-card.st-emerald.active,
+.msg-stat-card.st-emerald:hover { border-color: #059669; }
+.msg-stat-card.st-sky.active,
+.msg-stat-card.st-sky:hover { border-color: #0284c7; }
+.msg-stat-card.st-purple.active,
+.msg-stat-card.st-purple:hover { border-color: #7c3aed; }
+
+.msg-stat-lbl {
+  font-size: 0.78em;
+  font-weight: 800;
+  color: var(--muted);
+  display: block;
+}
+.msg-stat-val {
+  font-size: 1.32em;
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1.25;
+  margin-top: 2px;
+  display: block;
+}
+.msg-stat-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15em;
+  flex-shrink: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+/* Dashboard Live Messages Hub Card */
+.dash-msg-chips {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.dash-msg-chip {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 9px;
+  cursor: pointer;
+  text-align: center;
+  font-family: inherit;
+  transition: all 0.14s ease;
+}
+.dash-msg-chip:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.dash-msg-chip-val {
+  font-size: 1.18em;
+  font-weight: 900;
+  color: var(--text);
+  display: block;
+}
+.dash-msg-chip-lbl {
+  font-size: 0.74em;
+  font-weight: 800;
+  color: var(--muted);
+  display: block;
+  margin-top: 1px;
+}
+.dash-msg-recent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.dash-msg-recent-row:hover {
+  border-color: var(--accent);
+  background: var(--surface-hover);
+}
+.dash-msg-recent-row.is-unread {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface-2));
+}
+.dash-msg-recent-row.is-urgent {
+  border-right: 3.5px solid #e11d48;
+}
+
+.msg-toolbar-row2 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 7px;
+}
+
+body.mode-dark .msg-stat-card {
+  background: #142038;
+  border-color: rgba(148, 163, 184, 0.24);
+}
+body.mode-dark .msg-stat-card.active {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.28), #142038);
+  border-color: var(--accent-fg);
+}
+body.mode-dark .dash-msg-chip,
+body.mode-dark .dash-msg-recent-row {
+  background: #101b33;
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+@media screen and (max-width: 1120px) {
+  .dash-msg-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 900px) {
+  .msg-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .msg-toolbar-row2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 640px) {
+  .dash-msg-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .msg-toolbar-row2 { grid-template-columns: minmax(0, 1fr); }
+  .msg-stat-card { padding: 8px 9px; }
+  .msg-stat-val { font-size: 1.15em; }
 }

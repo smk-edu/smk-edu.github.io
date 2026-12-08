@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=9.9.2">
+  <link rel="stylesheet" href="assets/portal.css?v=9.9.3">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -104,6 +104,7 @@
         <div class="hdr-title" id="hdrAppTitle">پلتفرم جامع هوشمند</div>
       </div>
       <div class="hdr-actions">
+        <button type="button" id="btnHeaderMessages" class="hdr-btn hdr-btn-msg hidden" onclick="Portal.showAdminTab('messages')" title="صندوق پیام‌ها و گزارش‌های دانش‌آموزان">🔔 <span class="btn-lbl-hide-xs">پیام‌ها</span> <span id="hdrMsgUnreadBadge" class="hdr-msg-badge hidden">۰</span></button>
         <button type="button" id="btnRoleViewSwitch" class="hdr-btn hdr-btn-role hidden" onclick="Portal.toggleAdminStudentView()" title="تغییر حالت سریع به پنل دانش‌آموز و بازگشت به پنل مدیریت">🎓 <span class="btn-lbl-hide-xs">نمای دانش‌آموز</span></button>
         <button type="button" id="btnInstallPwa" class="hdr-btn hdr-btn-install" onclick="Portal.installPwa()" title="نصب وب‌اپ">📲 <span class="btn-lbl-hide-xs">نصب</span></button>
         <button type="button" id="btnThemeToggle" class="hdr-btn" onclick="Portal.toggleTheme()" title="تغییر تم">🌙 <span class="btn-lbl-hide-xs">تاریک</span></button>
@@ -311,6 +312,7 @@
               <button type="button" data-adm-perm="stu_create" class="btn btn-glass btn-sm" onclick="Portal.openStudentModal(null)">➕ ثبت دانش‌آموز</button>
               <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(1)">🧪 +۱ آزمایشی</button>
               <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(5)">🧪 +۵ آزمایشی</button>
+              <button type="button" data-adm-perm="tab_messages" class="btn btn-glass btn-sm" onclick="Portal.showAdminTab('messages')">💬 پیام‌های دانش‌آموزان</button>
               <button type="button" data-adm-perm="tab_security" class="btn btn-glass btn-sm" onclick="Portal.showAdminTab('security')">🛡️ سپر امنیتی</button>
               <button type="button" data-adm-perm="stu_delete_all" class="btn btn-rose btn-sm" onclick="Portal.deleteAllStudents()">🗑️ پاک کردن همه</button>
             </div>
@@ -360,6 +362,29 @@
               <div class="cloud-metric-box"><div class="cloud-metric-lbl">سرعت پاسخ سرور</div><div class="cloud-metric-val" id="cmPingMs">—</div></div>
               <div class="cloud-metric-box"><div class="cloud-metric-lbl">آخرین همگام‌سازی</div><div class="cloud-metric-val" id="cmLastSync" style="font-size:0.86em">—</div></div>
             </div>
+          </div>
+
+          <!-- LIVE MESSAGES & REPORTS SUMMARY CARD ON CENTRAL DASHBOARD -->
+          <div id="admDashMessagesCard" class="card" data-adm-perm="tab_messages">
+            <div class="card-header-row">
+              <div>
+                <h3 class="card-title" style="margin:0">💬 پیام‌ها و گزارش‌های دانش‌آموزان</h3>
+                <p class="card-sub" style="margin-bottom:0">مشاهده فوری آمار پیام‌های خوانده‌نشده، خوانده‌شده، فوری و آخرین پیام‌های ثبت‌شده توسط دانش‌آموزان.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span id="dashMsgUnreadBadge" class="pill pill-indigo">۰ خوانده‌نشده</span>
+                <button type="button" class="btn btn-primary btn-sm" onclick="Portal.showAdminTab('messages')">صندوق کامل پیام‌ها ←</button>
+              </div>
+            </div>
+            <div class="dash-msg-chips">
+              <button type="button" class="dash-msg-chip" onclick="Portal.openAdminMessagesWithFilter('all')"><span class="dash-msg-chip-val" id="dmStatTotal">۰</span><span class="dash-msg-chip-lbl">کل پیام‌ها</span></button>
+              <button type="button" class="dash-msg-chip" onclick="Portal.openAdminMessagesWithFilter('unread')"><span class="dash-msg-chip-val" id="dmStatUnread" style="color:var(--rose)">۰</span><span class="dash-msg-chip-lbl">🔔 خوانده‌نشده</span></button>
+              <button type="button" class="dash-msg-chip" onclick="Portal.openAdminMessagesWithFilter('read')"><span class="dash-msg-chip-val" id="dmStatRead" style="color:var(--sky)">۰</span><span class="dash-msg-chip-lbl">👁️ خوانده‌شده</span></button>
+              <button type="button" class="dash-msg-chip" onclick="Portal.openAdminMessagesWithFilter('urgent')"><span class="dash-msg-chip-val" id="dmStatUrgent" style="color:#e11d48">۰</span><span class="dash-msg-chip-lbl">🔴 فوری</span></button>
+              <button type="button" class="dash-msg-chip" onclick="Portal.openAdminMessagesWithFilter('open')"><span class="dash-msg-chip-val" id="dmStatOpen" style="color:var(--amber)">۰</span><span class="dash-msg-chip-lbl">⏳ در انتظار پاسخ</span></button>
+              <button type="button" class="dash-msg-chip" onclick="Portal.openAdminMessagesWithFilter('replied')"><span class="dash-msg-chip-val" id="dmStatReplied" style="color:var(--emerald)">۰</span><span class="dash-msg-chip-lbl">✅ پاسخ داده‌شده</span></button>
+            </div>
+            <div id="dashMsgRecentList" style="display:flex;flex-direction:column;gap:6px"></div>
           </div>
 
           <div class="card" data-adm-perm="dash_modules_launch">
@@ -435,9 +460,9 @@
               <div class="st-toolbar-bottom">
                 <span id="admStuCountInfo" style="font-size:0.86em;color:var(--muted);font-weight:700">در حال بارگذاری...</span>
                 <div class="export-btn-group">
-                  <button type="button" data-adm-perm="stu_export_excel" class="btn btn-excel btn-sm" onclick="Portal.exportStudents('excel')">📗 اکسل</button>
-                  <button type="button" data-adm-perm="stu_export_word" class="btn btn-word btn-sm" onclick="Portal.exportStudents('word')">📘 ورد</button>
-                  <button type="button" data-adm-perm="stu_export_pdf" class="btn btn-pdf btn-sm" onclick="Portal.exportStudents('pdf')">📕 پی‌دی‌اف / چاپ</button>
+                  <button type="button" data-adm-perm="stu_export_excel" class="btn btn-excel btn-sm" onclick="Portal.exportStudents('excel')">📗 Excel</button>
+                  <button type="button" data-adm-perm="stu_export_word" class="btn btn-word btn-sm" onclick="Portal.exportStudents('word')">📘 Word</button>
+                  <button type="button" data-adm-perm="stu_export_pdf" class="btn btn-pdf btn-sm" onclick="Portal.exportStudents('pdf')">📕 PDF / Print</button>
                 </div>
               </div>
             </div>
@@ -989,19 +1014,56 @@
         </section>
 
 
-        <!-- ADMIN / MASTER TAB: USER MESSAGES & SUPPORT INBOX -->
+        <!-- ADMIN / MASTER TAB: ADVANCED USER MESSAGES & SUPPORT CONTROL CENTER -->
         <section id="secAdmMessages" class="container hidden">
           <div id="admMsgAlert" class="alert hidden"></div>
 
           <div class="msg-banner">
             <div>
-              <div style="font-size:1.14em;font-weight:900;margin-bottom:3px">💬 صندوق پیام‌ها و گزارش‌های کاربران</div>
-              <div style="font-size:0.86em;opacity:0.92">پیام‌های متنی، صوتی و تصویری دانش‌آموزان به‌صورت مستقیم به مدیر ارشد ارسال می‌شوند (دسترسی سایر مدیران از بخش «👑 مدیران و دسترسی‌ها» قابل تنظیم است).</div>
+              <div style="font-size:1.14em;font-weight:900;margin-bottom:3px">💬 مرکز جامع پیام‌ها و گزارش‌های دانش‌آموزان</div>
+              <div style="font-size:0.86em;opacity:0.92">نمایش کامل پیام‌های متنی، صوتی (ویس) و تصویری همراه با آمار لحظه‌ای، فیلتر هوشمند و پاسخ‌دهی مستقیم.</div>
             </div>
-            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
               <span id="admMsgUnreadPill" class="perm-count-badge">۰ خوانده‌نشده</span>
+              <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.markAllAdminMessagesRead()" title="علامت‌گذاری همه پیام‌های خوانده‌نشده به‌عنوان خوانده‌شده">✓ خوانده شدن همه</button>
               <button type="button" class="btn btn-glass btn-sm" onclick="Portal.loadAdminMessages()">🔄 بروزرسانی</button>
             </div>
+          </div>
+
+          <!-- 8 CLICKABLE KPI STAT CARDS -->
+          <div class="msg-stats-grid" id="admMsgStatsGrid">
+            <button type="button" class="msg-stat-card active" data-mstat="all" onclick="Portal.applyMsgQuickStatFilter('all')">
+              <div><span class="msg-stat-lbl">کل پیام‌ها</span><span class="msg-stat-val" id="msStatTotal">۰</span></div>
+              <span class="msg-stat-ico">📬</span>
+            </button>
+            <button type="button" class="msg-stat-card st-rose" data-mstat="unread" onclick="Portal.applyMsgQuickStatFilter('unread')">
+              <div><span class="msg-stat-lbl">خوانده‌نشده</span><span class="msg-stat-val" id="msStatUnread" style="color:var(--rose)">۰</span></div>
+              <span class="msg-stat-ico">🔔</span>
+            </button>
+            <button type="button" class="msg-stat-card st-sky" data-mstat="read" onclick="Portal.applyMsgQuickStatFilter('read')">
+              <div><span class="msg-stat-lbl">خوانده‌شده</span><span class="msg-stat-val" id="msStatRead" style="color:var(--sky)">۰</span></div>
+              <span class="msg-stat-ico">👁️</span>
+            </button>
+            <button type="button" class="msg-stat-card st-rose" data-mstat="urgent" onclick="Portal.applyMsgQuickStatFilter('urgent')">
+              <div><span class="msg-stat-lbl">پیام‌های فوری</span><span class="msg-stat-val" id="msStatUrgent" style="color:#e11d48">۰</span></div>
+              <span class="msg-stat-ico">🔴</span>
+            </button>
+            <button type="button" class="msg-stat-card st-amber" data-mstat="open" onclick="Portal.applyMsgQuickStatFilter('open')">
+              <div><span class="msg-stat-lbl">در انتظار پاسخ</span><span class="msg-stat-val" id="msStatOpen" style="color:var(--amber)">۰</span></div>
+              <span class="msg-stat-ico">⏳</span>
+            </button>
+            <button type="button" class="msg-stat-card st-emerald" data-mstat="replied" onclick="Portal.applyMsgQuickStatFilter('replied')">
+              <div><span class="msg-stat-lbl">پاسخ داده‌شده</span><span class="msg-stat-val" id="msStatReplied" style="color:var(--emerald)">۰</span></div>
+              <span class="msg-stat-ico">✅</span>
+            </button>
+            <button type="button" class="msg-stat-card st-emerald" data-mstat="closed" onclick="Portal.applyMsgQuickStatFilter('closed')">
+              <div><span class="msg-stat-lbl">حل‌شده و بسته</span><span class="msg-stat-val" id="msStatClosed">۰</span></div>
+              <span class="msg-stat-ico">🔒</span>
+            </button>
+            <button type="button" class="msg-stat-card st-purple" data-mstat="media" onclick="Portal.applyMsgQuickStatFilter('media')">
+              <div><span class="msg-stat-lbl">دارای ویس / عکس</span><span class="msg-stat-val" id="msStatMedia" style="color:var(--accent-fg)">۰</span></div>
+              <span class="msg-stat-ico">🎙️</span>
+            </button>
           </div>
 
           <div id="admMsgMasterConfigBar" class="msg-cfg-bar hidden">
@@ -1014,13 +1076,14 @@
           <div class="card">
             <div class="students-toolbar" style="margin-bottom:11px">
               <div class="grid-4">
-                <input type="text" id="admMsgSearch" class="filter-input" oninput="Portal.renderAdminMessagesList()" placeholder="🔍 جستجو نام، کد ملی، مدرسه، متن...">
-                <select id="admMsgFilterStatus" class="filter-input" onchange="Portal.renderAdminMessagesList()">
+                <input type="text" id="admMsgSearch" class="filter-input" oninput="Portal.renderAdminMessagesList()" placeholder="🔍 جستجو نام، کد ملی، مدرسه، موضوع، متن...">
+                <select id="admMsgFilterStatus" class="filter-input" onchange="Portal.onMsgFilterDropdownChange()">
                   <option value="">همه وضعیت‌ها</option>
                   <option value="unread">🔔 فقط خوانده‌نشده‌ها</option>
-                  <option value="open">🟡 در انتظار پاسخ</option>
-                  <option value="replied">🔵 پاسخ داده‌شده</option>
-                  <option value="closed">🟢 حل‌شده و بسته</option>
+                  <option value="read">👁️ فقط خوانده‌شده‌ها</option>
+                  <option value="open">⏳ در انتظار پاسخ</option>
+                  <option value="replied">✅ پاسخ داده‌شده</option>
+                  <option value="closed">🔒 حل‌شده و بسته</option>
                 </select>
                 <select id="admMsgFilterCat" class="filter-input" onchange="Portal.renderAdminMessagesList()">
                   <option value="">همه موضوعات</option>
@@ -1030,16 +1093,39 @@
                   <option value="suggestion">💡 پیشنهاد / درخواست</option>
                   <option value="other">📝 سایر</option>
                 </select>
-                <select id="admMsgFilterPrio" class="filter-input" onchange="Portal.renderAdminMessagesList()">
+                <select id="admMsgFilterPrio" class="filter-input" onchange="Portal.onMsgFilterDropdownChange()">
                   <option value="">همه فوریت‌ها</option>
                   <option value="urgent">🔴 فوری</option>
                   <option value="important">🟡 مهم</option>
                   <option value="normal">🟢 عادی</option>
                 </select>
               </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:0.84em;color:var(--muted);font-weight:700">
-                <span id="admMsgCountInfo">—</span>
-                <span>روی هر پیام کلیک کنید تا متن کامل، صدا و تصویر را مشاهده و پاسخ دهید.</span>
+              <div class="msg-toolbar-row2">
+                <select id="admMsgFilterSchool" class="filter-input" onchange="Portal.renderAdminMessagesList()">
+                  <option value="">🏫 همه مدارس</option>
+                </select>
+                <select id="admMsgFilterMedia" class="filter-input" onchange="Portal.onMsgFilterDropdownChange()">
+                  <option value="">📎 همه نوع پیوست‌ها</option>
+                  <option value="media">🎙️🖼️ دارای ویس یا عکس</option>
+                  <option value="audio">🎙️ فقط پیام‌های صوتی (ویس)</option>
+                  <option value="image">🖼️ فقط پیام‌های تصویری</option>
+                  <option value="text_only">📝 فقط متنی (بدون پیوست)</option>
+                </select>
+                <select id="admMsgSort" class="filter-input" onchange="Portal.renderAdminMessagesList()">
+                  <option value="newest">⬇️ مرتب‌سازی: جدیدترین</option>
+                  <option value="unread_first">🔔 اولویت: خوانده‌نشده‌ها بالا</option>
+                  <option value="urgent_first">🔴 اولویت: فوری‌ها بالا</option>
+                  <option value="oldest">⬆️ مرتب‌سازی: قدیمی‌ترین</option>
+                </select>
+              </div>
+              <div class="st-toolbar-bottom" style="margin-top:8px">
+                <span id="admMsgCountInfo" style="font-size:0.84em;color:var(--muted);font-weight:700">—</span>
+                <div class="export-btn-group">
+                  <button type="button" class="btn btn-soft btn-sm" onclick="Portal.resetAdminMsgFilters()" title="پاک کردن همه فیلترها">↩️ همه</button>
+                  <button type="button" class="btn btn-excel btn-sm" onclick="Portal.exportMessages('excel')">📗 Excel</button>
+                  <button type="button" class="btn btn-word btn-sm" onclick="Portal.exportMessages('word')">📘 Word</button>
+                  <button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportMessages('pdf')">📕 PDF</button>
+                </div>
               </div>
             </div>
 
@@ -1156,11 +1242,11 @@
 
         <div class="imp-quick-strip" data-adm-perm="stu_import">
           <div style="font-size:0.84em;font-weight:800;color:var(--text);flex:1;min-width:170px">
-            📄 <b>تکمیل خودکار از فایل:</b> لیست یا فرم اکسل، ورد یا PDF را انتخاب کنید تا فیلدها خودکار پر شوند.
+            📄 <b>تکمیل خودکار از فایل:</b> لیست یا فرم Excel، Word یا PDF را انتخاب کنید تا فیلدها خودکار پر شوند.
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap">
             <input type="file" id="smQuickImportFile" accept=".xlsx,.xls,.csv,.docx,.doc,.pdf,.txt" class="hidden" onchange="Portal.handleSingleModalImportFile(event)">
-            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('smQuickImportFile').click()">📂 انتخاب فایل (اکسل / ورد / PDF)</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('smQuickImportFile').click()">📂 انتخاب فایل (Excel / Word / PDF)</button>
           </div>
         </div>
 
@@ -1292,7 +1378,7 @@
   <div id="importStudentsModal" class="modal-backdrop hidden" onclick="if(event.target===this) Portal.closeImportStudentsModal()">
     <div class="modal-box modal-lg">
       <div class="modal-hdr">
-        <h3 class="card-title" style="margin:0">📥 ورود گروهی دانش‌آموزان از فایل (اکسل، ورد و PDF)</h3>
+        <h3 class="card-title" style="margin:0">📥 ورود گروهی دانش‌آموزان از فایل (Excel / Word / PDF)</h3>
         <button type="button" class="modal-close" onclick="Portal.closeImportStudentsModal()">✕</button>
       </div>
       <div id="impModalAlert" class="alert hidden"></div>
@@ -1304,7 +1390,7 @@
             <input type="file" id="impStudentsFile" accept=".xlsx,.xls,.csv,.docx,.doc,.pdf,.txt" onchange="Portal.handleImportStudentsFile(event)">
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">
-            <button type="button" class="btn btn-excel btn-sm" onclick="Portal.downloadSampleStudentsExcel()">📗 دانلود فایل نمونه اکسل</button>
+            <button type="button" class="btn btn-excel btn-sm" onclick="Portal.downloadSampleStudentsExcel()">📗 دانلود فایل نمونه Excel</button>
           </div>
         </div>
         <div style="font-size:0.8em;color:var(--muted);margin-top:6px;line-height:1.6">
@@ -1427,13 +1513,13 @@
     <div class="modal-box modal-print">
       <div class="print-modal-hdr">
         <div class="print-modal-top">
-          <strong id="printModalTitle" style="font-size:1em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">پیش‌نمایش چاپ / پی‌دی‌اف</strong>
+          <strong id="printModalTitle" style="font-size:1em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Print / PDF Preview</strong>
           <button type="button" class="modal-close" onclick="Portal.closePrintModal()">✕</button>
         </div>
         <div class="print-modal-actions">
-          <button type="button" data-adm-perm="stu_export_pdf" class="btn btn-pdf btn-sm" onclick="Portal.triggerIframePrint()">🖨️ چاپ / PDF</button>
+          <button type="button" data-adm-perm="stu_export_pdf" class="btn btn-pdf btn-sm" onclick="Portal.triggerIframePrint()">🖨️ Print / PDF</button>
           <button type="button" data-adm-perm="stu_export_pdf" class="btn btn-primary btn-sm" onclick="Portal.openPrintInNewTab()" title="مناسب مرورگرهای موبایل">↗️ تب چاپ</button>
-          <button type="button" data-adm-perm="stu_export_word" class="btn btn-word btn-sm" onclick="Portal.downloadCurrentPrintAsWord()">📘 ورد</button>
+          <button type="button" data-adm-perm="stu_export_word" class="btn btn-word btn-sm" onclick="Portal.downloadCurrentPrintAsWord()">📘 Word</button>
         </div>
       </div>
       <iframe id="printPreviewFrame" class="print-preview-frame" title="پیش‌نمایش چاپ"></iframe>
@@ -1453,6 +1539,8 @@
 
       <div id="msgThreadAdminTools" class="hidden" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
         <button type="button" id="btnMsgToggleMasterOnly" class="btn btn-purple btn-sm hidden" onclick="Portal.toggleMsgMasterOnly()">🔒 محرمانه (فقط مدیر مادر)</button>
+        <button type="button" id="btnMsgToggleRead" class="btn btn-soft btn-sm" onclick="Portal.toggleMsgThreadRead()">📩 علامت خوانده‌نشده</button>
+        <button type="button" id="btnMsgPreviewStudent" data-adm-perm="dash_student_preview" class="btn btn-sky btn-sm" onclick="Portal.previewMsgSenderStudent()">👁️ نمای پنل دانش‌آموز</button>
         <button type="button" id="btnMsgMarkClosed" data-adm-perm="msg_reply" class="btn btn-soft btn-sm" onclick="Portal.setMsgThreadStatus('closed')">✅ بستن گفتگو</button>
         <button type="button" id="btnMsgMarkOpen" data-adm-perm="msg_reply" class="btn btn-soft btn-sm" onclick="Portal.setMsgThreadStatus('open')">🔓 بازگشایی</button>
         <button type="button" id="btnMsgDeleteThread" data-adm-perm="msg_delete" class="btn btn-rose btn-sm" style="margin-right:auto" onclick="Portal.deleteMsgThread()">🗑️ حذف پیام</button>
@@ -1906,10 +1994,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=9.9.2"></script>
-  <script src="assets/security-shield.js?v=9.9.2"></script>
-  <script src="assets/student-importer.js?v=9.9.2"></script>
-  <script src="assets/msg-center.js?v=9.9.2"></script>
-  <script src="assets/portal.js?v=9.9.2"></script>
+  <script src="config.js?v=9.9.3"></script>
+  <script src="assets/security-shield.js?v=9.9.3"></script>
+  <script src="assets/student-importer.js?v=9.9.3"></script>
+  <script src="assets/msg-center.js?v=9.9.3"></script>
+  <script src="assets/portal.js?v=9.9.3"></script>
 </body>
 </html>

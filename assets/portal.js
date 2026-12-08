@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '9.9.2';
+  var HUB_FRONTEND_VERSION = '9.9.3';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -97,7 +97,7 @@
     tab_hubupdate: true, hub_live_patch: true, hub_backup_export: true, hub_backup_restore: true,
     tab_security: true, sec_edit_policy: true, sec_revoke_all: true, sec_view_alerts: true,
     tab_settings: true, set_change_admin_code: true, set_change_vault_pass: true, set_view_audit: true,
-    tab_messages: false, msg_reply: false, msg_delete: false,
+    tab_messages: true, msg_reply: true, msg_delete: false,
     allowed_admin_modules: {},
     allowed_schools: []
   };
@@ -119,16 +119,16 @@
       items: [
         { key: 'stu_create',         label: 'ثبت دانش‌آموز جدید (دستی)',               sub: 'دکمه «➕ جدید» و ثبت پرونده دانش‌آموز جدید' },
         { key: 'stu_edit',           label: 'ویرایش مشخصات دانش‌آموزان',               sub: 'دکمه «✏️» برای تغییر نام، کد ملی، مدرسه و سایر فیلدها' },
-        { key: 'stu_import',         label: 'ورود گروهی / تکی از فایل (اکسل/ورد/PDF)',sub: 'دکمه «📥 ورود از فایل» و تکمیل خودکار فرم از فایل' },
+        { key: 'stu_import',         label: 'ورود گروهی / تکی از فایل (Excel / Word / PDF)',sub: 'دکمه «📥 ورود از فایل» و تکمیل خودکار فرم از فایل' },
         { key: 'stu_demo_seed',      label: 'افزودن دانش‌آموزان آزمایشی (+۱/+۵/+۵۰)',  sub: 'دکمه‌های تولید دانش‌آموز تستی در داشبورد و فهرست' },
         { key: 'stu_toggle_lock',    label: 'مسدود / فعال کردن کد ورود دانش‌آموز',     sub: 'دکمه قفل و باز کردن کد ملی دانش‌آموزان' },
         { key: 'stu_revoke_session', label: 'قطع فوری نشست فعال دانش‌آموز (⚡)',       sub: 'خروج اجباری تکی یک دانش‌آموز از دستگاه متصل' },
         { key: 'stu_toggle_modules', label: 'تغییر دسترسی سامانه‌ها (تکی و گروهی)',    sub: 'فعال/غیرفعال کردن سامانه‌ها روی هر دانش‌آموز و نوار گروهی' },
         { key: 'stu_delete_one',     label: 'حذف تکی پرونده دانش‌آموز',                sub: 'دکمه حذف در ردیف هر دانش‌آموز', danger: true },
         { key: 'stu_delete_all',     label: 'پاک کردن کل دانش‌آموزان (یکجا)',          sub: 'دکمه حساس «🗑️ پاک کردن همه» در داشبورد و فهرست', danger: true },
-        { key: 'stu_export_excel',   label: 'خروجی اکسل (Excel)',                      sub: 'دانلود فایل اکسل رنگی فهرست دانش‌آموزان' },
-        { key: 'stu_export_word',    label: 'خروجی ورد (Word)',                        sub: 'دانلود فایل Word فهرست کلی و پرونده فردی' },
-        { key: 'stu_export_pdf',     label: 'خروجی پی‌دی‌اف و چاپ (PDF / Print)',      sub: 'باز کردن پنجره پیش‌نمایش چاپ و ذخیره پی‌دی‌اف' }
+        { key: 'stu_export_excel',   label: 'خروجی Excel',                      sub: 'دانلود فایل اکسل رنگی فهرست دانش‌آموزان' },
+        { key: 'stu_export_word',    label: 'خروجی Word',                        sub: 'دانلود فایل Word فهرست کلی و پرونده فردی' },
+        { key: 'stu_export_pdf',     label: 'خروجی PDF / Print',      sub: 'باز کردن پنجره پیش‌نمایش چاپ و ذخیره پی‌دی‌اف' }
       ]
     },
     {
@@ -178,7 +178,7 @@
       ]
     },
     {
-      id: 'messages', icon: '💬', title: 'پیام‌ها و گزارش‌های کاربران (به‌صورت پیش‌فرض فقط مدیر مادر)', tabKey: 'tab_messages',
+      id: 'messages', icon: '💬', title: 'پیام‌ها و گزارش‌های دانش‌آموزان (قابل تنظیم برای هر مدیر)', tabKey: 'tab_messages',
       items: [
         { key: 'msg_reply',  label: 'پاسخ‌دهی به پیام‌ها (متن، صدا، عکس) و بستن گفتگو', sub: 'اگر غیرفعال باشد، این مدیر در صورت دیدن پیام‌ها فقط می‌تواند آن‌ها را بخواند' },
         { key: 'msg_delete', label: 'حذف پیام‌های کاربران',                               sub: 'امکان حذف دائم پیام‌های دانش‌آموزان از صندوق', danger: true }
@@ -235,6 +235,8 @@
     unreadMessagesCount: 0,
     stuMessages: [],
     admMessages: [],
+    admMsgStats: { total: 0, unread: 0, read: 0, urgent: 0, important: 0, open: 0, replied: 0, closed: 0, with_audio: 0, with_image: 0, master_only: 0 },
+    activeMsgQuickStat: 'all',
     stuMsgCategory: 'bug',
     draftMsgAudio: { stu: '', rep: '' },
     draftMsgImage: { stu: '', rep: '' },
@@ -1344,6 +1346,7 @@
     state.previewStudentId = 0;
     state.previewStudentObj = null;
     state.lastAdminTab = 'dashboard';
+    if ($('btnHeaderMessages')) $('btnHeaderMessages').classList.add('hidden');
     if ($('btnRoleViewSwitch')) $('btnRoleViewSwitch').classList.add('hidden');
     if ($('stuPreviewModeBar')) $('stuPreviewModeBar').classList.add('hidden');
     if (window.SMMsgMedia && window.SMMsgMedia.isRecording()) window.SMMsgMedia.cancelRecording();
@@ -2172,6 +2175,25 @@
     return Boolean(state.user && (state.user.role === 'student' || (state.user.role === 'admin' && state.adminStudentPreview === true)));
   }
 
+
+  function syncHeaderMessagesBadge() {
+    var btn = $('btnHeaderMessages');
+    var bdg = $('hdrMsgUnreadBadge');
+    if (!btn) return;
+    var showBtn = Boolean(state.user && state.user.role === 'admin' && !state.adminStudentPreview && hasAdmPerm('tab_messages'));
+    btn.classList.toggle('hidden', !showBtn);
+    var cnt = Number(state.unreadMessagesCount || 0);
+    btn.classList.toggle('has-unread', showBtn && cnt > 0);
+    if (bdg) {
+      if (cnt > 0) {
+        bdg.textContent = toFa(cnt > 99 ? '99+' : cnt);
+        bdg.classList.remove('hidden');
+      } else {
+        bdg.classList.add('hidden');
+      }
+    }
+  }
+
   function isSpecificStudentPreview() {
     return Boolean(state.user && state.user.role === 'admin' && state.adminStudentPreview === true && Number(state.previewStudentId || 0) > 0 && state.previewStudentObj);
   }
@@ -2321,6 +2343,7 @@
       expGrp.classList.toggle('perm-hidden', !isM && !hasAdmPerm('stu_export_excel') && !hasAdmPerm('stu_export_word') && !hasAdmPerm('stu_export_pdf'));
     }
 
+    syncHeaderMessagesBadge();
     // E2. Header Student-Preview Switcher button
     if ($('btnRoleViewSwitch')) {
       $('btnRoleViewSwitch').classList.toggle('hidden', !isM && !hasAdmPerm('dash_student_preview'));
@@ -2587,6 +2610,7 @@
     document.body.classList.toggle('role-admin', showAsAdmin);
     document.body.classList.toggle('role-student', !showAsAdmin);
 
+    syncHeaderMessagesBadge();
     // Header 1-Click Switcher Button (visible for Master & permitted Admins!)
     var swBtn = $('btnRoleViewSwitch');
     if (swBtn) {
@@ -3144,7 +3168,7 @@
   function openInAppPrintPreview(htmlContent, titleText, wordFilename) {
     state.lastPrintHtml = htmlContent;
     state.lastPrintFilename = wordFilename || 'Students_Report.doc';
-    $('printModalTitle').textContent = titleText || 'پیش‌نمایش چاپ / پی‌دی‌اف';
+    $('printModalTitle').textContent = titleText || 'Print / PDF Preview';
     $('printPreviewFrame').srcdoc = htmlContent;
     $('printPreviewModal').classList.remove('hidden');
   }
@@ -3243,7 +3267,7 @@
         win.document.open(); win.document.write(printable); win.document.close();
         win.focus();
       } else {
-        alert('لطفاً اجازه باز شدن پنجره جدید (Pop-up) را بدهید یا از دکمه «📘 ورد» استفاده کنید.');
+        alert('لطفاً اجازه باز شدن پنجره جدید (Pop-up) را بدهید یا از دکمه «📘 Word» استفاده کنید.');
       }
     },
 
@@ -4925,7 +4949,7 @@
         '<option value="login">🔐 صفحه ورود و کد ملی</option>' +
         '<option value="home">🏠 پیشخوان و منوی کاربری</option>' +
         '<option value="mobile">📱 نمایش و کارکرد در گوشی موبایل</option>' +
-        '<option value="export">🖨️ چاپ، پی‌دی‌اف و خروجی‌ها</option>' +
+        '<option value="export">🖨️ چاپ، PDF و خروجی‌ها</option>' +
         '<option value="other">📌 سایر بخش‌ها</option>';
       sel.innerHTML = html;
       if (preselectKey) {
@@ -5192,7 +5216,9 @@
         }
         state.admMessages = Array.isArray(res.messages) ? res.messages : [];
         state.unreadMessagesCount = Number(res.unread_count || 0);
-        if ($('admMsgUnreadPill')) $('admMsgUnreadPill').textContent = toFa(state.unreadMessagesCount) + ' خوانده‌نشده';
+        Portal.syncAdminMsgSchoolOptions();
+        Portal.updateAdminMsgStatsCards(res.stats || null);
+        syncHeaderMessagesBadge();
         Portal.renderAdminMessagesList();
         renderNav();
       });
@@ -5216,25 +5242,210 @@
       });
     },
 
-    renderAdminMessagesList: function () {
-      var box = $('admMsgListBox');
+    computeLocalAdminMsgStats: function () {
+      var list = state.admMessages || [];
+      var st = { total: list.length, unread: 0, read: 0, urgent: 0, important: 0, open: 0, replied: 0, closed: 0, with_audio: 0, with_image: 0, media: 0 };
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (m.unread_by_admin) st.unread++; else st.read++;
+        if (m.priority === 'urgent') st.urgent++;
+        else if (m.priority === 'important') st.important++;
+        if (m.status === 'closed') st.closed++;
+        else if (m.status === 'replied') st.replied++;
+        else st.open++;
+        if (m.has_audio) st.with_audio++;
+        if (m.has_image) st.with_image++;
+        if (m.has_audio || m.has_image) st.media++;
+      }
+      return st;
+    },
+
+    renderDashboardMessagesHub: function (stats, recentList) {
+      var s = stats || {};
+      if ($('dmStatTotal'))   $('dmStatTotal').textContent   = toFa(s.total || 0);
+      if ($('dmStatUnread'))  $('dmStatUnread').textContent  = toFa(s.unread || 0);
+      if ($('dmStatRead'))    $('dmStatRead').textContent    = toFa(s.read || 0);
+      if ($('dmStatUrgent'))  $('dmStatUrgent').textContent  = toFa(s.urgent || 0);
+      if ($('dmStatOpen'))    $('dmStatOpen').textContent    = toFa(s.open || 0);
+      if ($('dmStatReplied')) $('dmStatReplied').textContent = toFa(s.replied || 0);
+
+      var bdg = $('dashMsgUnreadBadge');
+      if (bdg) {
+        var u = Number(s.unread || 0);
+        bdg.textContent = toFa(u) + ' خوانده‌نشده';
+        bdg.className = u > 0 ? 'pill pill-rose' : 'pill pill-green';
+      }
+
+      var box = $('dashMsgRecentList');
       if (!box) return;
-      var q = ($('admMsgSearch') ? $('admMsgSearch').value : '').trim().toLowerCase();
+      var list = Array.isArray(recentList) ? recentList : [];
+      if (!list.length) {
+        box.innerHTML = '<div style="font-size:0.85em;color:var(--muted);padding:8px 4px">هنوز پیامی از طرف دانش‌آموزان ثبت نشده است.</div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        html +=
+          '<div class="dash-msg-recent-row' + (m.unread_by_admin ? ' is-unread' : '') + (m.priority === 'urgent' ? ' is-urgent' : '') + '" onclick="Portal.openMsgThread(\'' + escHtml(m.id) + '\')">' +
+            '<div style="min-width:0;flex:1">' +
+              '<div style="font-size:0.88em;font-weight:900;color:var(--text);display:flex;align-items:center;gap:5px;flex-wrap:wrap">' +
+                '<span>👤 ' + escHtml(m.student_name || m.student_nid) + '</span>' +
+                (m.unread_by_admin ? '<span class="pill pill-rose" style="font-size:0.78em">جدید</span>' : '') +
+                (m.priority === 'urgent' ? '<span class="pill pill-rose" style="font-size:0.78em">🔴 فوری</span>' : '') +
+                (m.has_audio ? '<span class="pill pill-amber" style="font-size:0.78em">🎙️</span>' : '') +
+                (m.has_image ? '<span class="pill pill-green" style="font-size:0.78em">🖼️</span>' : '') +
+              '</div>' +
+              '<div style="font-size:0.82em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px">' +
+                escHtml((m.subject ? (m.subject + ' — ') : '') + (m.text_preview || '')) +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0">' +
+              Portal.msgStatusPill(m.status) +
+              '<span style="font-size:0.72em;color:var(--muted)">' + escHtml(m.updated_at || m.created_at || '') + '</span>' +
+            '</div>' +
+          '</div>';
+      }
+      box.innerHTML = html;
+    },
+
+    openAdminMessagesWithFilter: function (quickStat) {
+      state.activeMsgQuickStat = quickStat || 'all';
+      Portal.showAdminTab('messages');
+      Portal.applyMsgQuickStatFilter(state.activeMsgQuickStat);
+    },
+
+    updateAdminMsgStatsCards: function (serverStats) {
+      var loc = Portal.computeLocalAdminMsgStats();
+      var s = serverStats ? extendObj(loc, serverStats) : loc;
+      s.media = loc.media;
+      state.admMsgStats = s;
+
+      if ($('admMsgUnreadPill')) $('admMsgUnreadPill').textContent = toFa(s.unread || 0) + ' خوانده‌نشده از ' + toFa(s.total || 0);
+      if ($('msStatTotal'))   $('msStatTotal').textContent   = toFa(s.total || 0);
+      if ($('msStatUnread'))  $('msStatUnread').textContent  = toFa(s.unread || 0);
+      if ($('msStatRead'))    $('msStatRead').textContent    = toFa(s.read || 0);
+      if ($('msStatUrgent'))  $('msStatUrgent').textContent  = toFa(s.urgent || 0);
+      if ($('msStatOpen'))    $('msStatOpen').textContent    = toFa(s.open || 0);
+      if ($('msStatReplied')) $('msStatReplied').textContent = toFa(s.replied || 0);
+      if ($('msStatClosed'))  $('msStatClosed').textContent  = toFa(s.closed || 0);
+      if ($('msStatMedia'))   $('msStatMedia').textContent   = toFa(s.media || 0);
+    },
+
+    syncAdminMsgSchoolOptions: function () {
+      var sel = $('admMsgFilterSchool');
+      if (!sel) return;
+      var prev = sel.value;
+      var scMap = {};
+      var schools = [];
+      for (var i = 0; i < state.admMessages.length; i++) {
+        var sc = String(state.admMessages[i].school_name || '').trim();
+        if (sc && !scMap[sc]) { scMap[sc] = true; schools.push(sc); }
+      }
+      schools.sort();
+      var html = '<option value="">🏫 همه مدارس</option>';
+      for (var j = 0; j < schools.length; j++) {
+        html += '<option value="' + escHtml(schools[j]) + '">🏫 ' + escHtml(schools[j]) + '</option>';
+      }
+      sel.innerHTML = html;
+      sel.value = prev;
+      if (sel.selectedIndex === -1) sel.selectedIndex = 0;
+    },
+
+    syncMsgQuickStatHighlight: function (statKey) {
+      state.activeMsgQuickStat = statKey || 'all';
+      var cards = document.querySelectorAll('#admMsgStatsGrid .msg-stat-card');
+      for (var i = 0; i < cards.length; i++) {
+        cards[i].classList.toggle('active', cards[i].getAttribute('data-mstat') === state.activeMsgQuickStat);
+      }
+    },
+
+    applyMsgQuickStatFilter: function (statKey) {
+      if ($('admMsgFilterStatus')) $('admMsgFilterStatus').value = '';
+      if ($('admMsgFilterPrio'))   $('admMsgFilterPrio').value   = '';
+      if ($('admMsgFilterMedia'))  $('admMsgFilterMedia').value  = '';
+
+      if (statKey === 'unread' || statKey === 'read' || statKey === 'open' || statKey === 'replied' || statKey === 'closed') {
+        if ($('admMsgFilterStatus')) $('admMsgFilterStatus').value = statKey;
+      } else if (statKey === 'urgent') {
+        if ($('admMsgFilterPrio')) $('admMsgFilterPrio').value = 'urgent';
+      } else if (statKey === 'media') {
+        if ($('admMsgFilterMedia')) $('admMsgFilterMedia').value = 'media';
+      }
+      Portal.syncMsgQuickStatHighlight(statKey || 'all');
+      Portal.renderAdminMessagesList();
+    },
+
+    onMsgFilterDropdownChange: function () {
       var stF = $('admMsgFilterStatus') ? $('admMsgFilterStatus').value : '';
-      var catF = $('admMsgFilterCat') ? $('admMsgFilterCat').value : '';
       var prF = $('admMsgFilterPrio') ? $('admMsgFilterPrio').value : '';
+      var mdF = $('admMsgFilterMedia') ? $('admMsgFilterMedia').value : '';
+      var k = 'all';
+      if (stF) k = stF;
+      else if (prF === 'urgent') k = 'urgent';
+      else if (mdF === 'media' || mdF === 'audio' || mdF === 'image') k = 'media';
+      Portal.syncMsgQuickStatHighlight(k);
+      Portal.renderAdminMessagesList();
+    },
+
+    resetAdminMsgFilters: function () {
+      if ($('admMsgSearch'))       $('admMsgSearch').value = '';
+      if ($('admMsgFilterStatus')) $('admMsgFilterStatus').value = '';
+      if ($('admMsgFilterCat'))    $('admMsgFilterCat').value = '';
+      if ($('admMsgFilterPrio'))   $('admMsgFilterPrio').value = '';
+      if ($('admMsgFilterSchool')) $('admMsgFilterSchool').value = '';
+      if ($('admMsgFilterMedia'))  $('admMsgFilterMedia').value = '';
+      if ($('admMsgSort'))         $('admMsgSort').value = 'newest';
+      Portal.syncMsgQuickStatHighlight('all');
+      Portal.renderAdminMessagesList();
+    },
+
+    getFilteredAdminMessages: function () {
+      var q    = ($('admMsgSearch') ? $('admMsgSearch').value : '').trim().toLowerCase();
+      var stF  = $('admMsgFilterStatus') ? $('admMsgFilterStatus').value : '';
+      var catF = $('admMsgFilterCat') ? $('admMsgFilterCat').value : '';
+      var prF  = $('admMsgFilterPrio') ? $('admMsgFilterPrio').value : '';
+      var scF  = $('admMsgFilterSchool') ? $('admMsgFilterSchool').value : '';
+      var mdF  = $('admMsgFilterMedia') ? $('admMsgFilterMedia').value : '';
+      var sortBy = $('admMsgSort') ? $('admMsgSort').value : 'newest';
 
       var rows = (state.admMessages || []).filter(function (m) {
         if (stF === 'unread' && !m.unread_by_admin) return false;
-        if (stF && stF !== 'unread' && m.status !== stF) return false;
+        if (stF === 'read' && m.unread_by_admin) return false;
+        if (stF && stF !== 'unread' && stF !== 'read' && m.status !== stF) return false;
         if (catF && m.category !== catF) return false;
         if (prF && m.priority !== prF) return false;
+        if (scF && String(m.school_name || '').trim() !== scF) return false;
+        if (mdF === 'media' && !m.has_audio && !m.has_image) return false;
+        if (mdF === 'audio' && !m.has_audio) return false;
+        if (mdF === 'image' && !m.has_image) return false;
+        if (mdF === 'text_only' && (m.has_audio || m.has_image)) return false;
         if (q) {
           var hay = ((m.student_name || '') + ' ' + (m.student_nid || '') + ' ' + (m.school_name || '') + ' ' + (m.subject || '') + ' ' + (m.text_preview || '') + ' ' + (m.section_label || '')).toLowerCase();
           if (hay.indexOf(q) === -1 && hay.indexOf(toEn(q)) === -1) return false;
         }
         return true;
       });
+
+      if (sortBy === 'oldest') {
+        rows = rows.slice().reverse();
+      } else if (sortBy === 'unread_first') {
+        rows = rows.slice().sort(function (a, b) {
+          return (b.unread_by_admin ? 1 : 0) - (a.unread_by_admin ? 1 : 0);
+        });
+      } else if (sortBy === 'urgent_first') {
+        var pw = { urgent: 3, important: 2, normal: 1 };
+        rows = rows.slice().sort(function (a, b) {
+          return (pw[b.priority] || 1) - (pw[a.priority] || 1);
+        });
+      }
+      return rows;
+    },
+
+    renderAdminMessagesList: function () {
+      var box = $('admMsgListBox');
+      if (!box) return;
+      var rows = Portal.getFilteredAdminMessages();
 
       if ($('admMsgCountInfo')) {
         $('admMsgCountInfo').textContent = 'نمایش ' + toFa(rows.length) + ' از ' + toFa(state.admMessages.length) + ' پیام';
@@ -5254,10 +5465,13 @@
               '<div class="msg-card-title">' +
                 '<span>👤 ' + escHtml(m.student_name || m.student_nid) + '</span>' +
                 '<code dir="ltr" style="font-size:0.84em">' + escHtml(toFa(m.student_nid || '')) + '</code>' +
-                (m.unread_by_admin ? '<span class="pill pill-rose">جدید</span>' : '') +
+                (m.unread_by_admin ? '<span class="pill pill-rose">🔔 خوانده‌نشده</span>' : '<span class="pill" style="background:var(--surface-2);color:var(--muted)">👁️ خوانده‌شده</span>') +
                 (m.master_only ? '<span class="pill pill-purple">🔒 فقط مدیر مادر</span>' : '') +
               '</div>' +
-              Portal.msgStatusPill(m.status) +
+              '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">' +
+                Portal.msgStatusPill(m.status) +
+                '<button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;min-height:26px;font-size:0.78em" onclick="event.stopPropagation();Portal.toggleSingleMsgRead(\'' + escHtml(m.id) + '\')" title="تغییر وضعیت خوانده‌شده / خوانده‌نشده">' + (m.unread_by_admin ? '✓ خواندم' : '📩 خوانده‌نشده') + '</button>' +
+              '</div>' +
             '</div>' +
             (m.subject ? ('<div style="font-weight:800;font-size:0.9em;color:var(--text)">' + escHtml(m.subject) + '</div>') : '') +
             '<div class="msg-card-preview">' + escHtml(m.text_preview || '—') + '</div>' +
@@ -5276,6 +5490,102 @@
           '</div>';
       }
       box.innerHTML = html;
+    },
+
+    markAllAdminMessagesRead: function () {
+      if (!hasAdmPerm('tab_messages')) return;
+      vaultCall('admin_msg_action', { sub_action: 'mark_all_read' }).then(function (res) {
+        if (!res || !res.ok) { showAlert('admMsgAlert', (res && res.error) || 'خطا', 'err'); return; }
+        showToast(res.message || 'همه پیام‌ها خوانده شدند.', 'ok', 2800);
+        Portal.loadAdminMessages();
+      });
+    },
+
+    toggleSingleMsgRead: function (msgId) {
+      if (!msgId || !hasAdmPerm('tab_messages')) return;
+      vaultCall('admin_msg_action', { msg_id: msgId, sub_action: 'toggle_read' }).then(function (res) {
+        if (!res || !res.ok) { showToast((res && res.error) || 'خطا', 'err', 2600); return; }
+        showToast(res.message || 'بروزرسانی شد.', 'ok', 2200);
+        Portal.loadAdminMessages();
+      });
+    },
+
+    toggleMsgThreadRead: function () {
+      var t = state.activeMsgThread;
+      if (!t || !hasAdmPerm('tab_messages')) return;
+      vaultCall('admin_msg_action', { msg_id: t.id, sub_action: 'toggle_read' }).then(function (res) {
+        if (!res || !res.ok) { showAlert('msgThreadAlert', (res && res.error) || 'خطا', 'err'); return; }
+        showToast(res.message || 'بروزرسانی شد.', 'ok', 2400);
+        Portal.loadAdminMessages();
+      });
+    },
+
+    previewMsgSenderStudent: function () {
+      var t = state.activeMsgThread;
+      if (!t || !t.student_uid || !hasAdmPerm('dash_student_preview')) return;
+      var stu = findStudent(t.student_uid);
+      if (!stu) {
+        showToast('در حال بارگذاری فهرست دانش‌آموزان...', 'ok', 2000);
+        Portal.loadAdminStudents(true);
+        setTimeout(function () {
+          var s2 = findStudent(t.student_uid);
+          if (s2) { Portal.closeMsgThreadModal(); Portal.previewSpecificStudent(s2.id); }
+          else showToast('پرونده این دانش‌آموز در فهرست فعلی یافت نشد (ممکن است پیام پیش‌نمایش باشد).', 'warn', 3200);
+        }, 750);
+        return;
+      }
+      Portal.closeMsgThreadModal();
+      Portal.previewSpecificStudent(stu.id);
+    },
+
+    exportMessages: function (format) {
+      var rows = Portal.getFilteredAdminMessages();
+      if (!rows.length) { showAlert('admMsgAlert', 'هیچ پیامی برای خروجی گرفتن وجود ندارد.', 'warn'); return; }
+      var appName = (state.appearance && state.appearance.app_name) || 'پلتفرم جامع هوشمند';
+      var title = 'گزارش پیام‌ها و گزارش‌های دانش‌آموزان';
+      var stMap = { open: 'در انتظار پاسخ', replied: 'پاسخ داده‌شده', closed: 'حل‌شده و بسته' };
+      var prMap = { urgent: 'فوری', important: 'مهم', normal: 'عادی' };
+
+      var trs = '';
+      for (var i = 0; i < rows.length; i++) {
+        var m = rows[i];
+        var bg = (i % 2 === 1) ? '#f8fafc' : '#ffffff';
+        trs += '<tr style="background:' + bg + '">' +
+          '<td style="text-align:center;font-weight:bold">' + toFa(i + 1) + '</td>' +
+          '<td style="font-weight:bold">' + escHtml(m.student_name || '—') + '</td>' +
+          '<td style="text-align:center;mso-number-format:\'\\@\'">' + escHtml(toFa(m.student_nid || '—')) + '</td>' +
+          '<td>' + escHtml(m.school_name || '—') + '</td>' +
+          '<td>' + escHtml(Portal.msgCatLabel(m.category)) + '</td>' +
+          '<td>' + escHtml(m.section_label || 'کلی') + '</td>' +
+          '<td style="text-align:center">' + escHtml(prMap[m.priority] || 'عادی') + '</td>' +
+          '<td style="text-align:center">' + (m.unread_by_admin ? 'خوانده‌نشده' : 'خوانده‌شده') + '</td>' +
+          '<td style="text-align:center">' + escHtml(stMap[m.status] || 'باز') + '</td>' +
+          '<td>' + escHtml((m.subject ? (m.subject + ' — ') : '') + (m.text_preview || '—')) + '</td>' +
+          '<td style="text-align:center">' + escHtml([m.has_audio ? 'ویس' : '', m.has_image ? 'عکس' : ''].filter(Boolean).join(' + ') || 'متنی') + '</td>' +
+          '<td style="text-align:center">' + toFa(m.reply_count || 0) + '</td>' +
+          '<td style="text-align:center;mso-number-format:\'\\@\'">' + escHtml(m.updated_at || m.created_at || '') + '</td>' +
+        '</tr>';
+      }
+
+      var docHtml = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:w="urn:schemas-microsoft-com:office:word" lang="fa" dir="rtl"><head><meta charset="UTF-8">' +
+        '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>پیام‌های کاربران</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/><x:FreezePanes/><x:FrozenNoSplit/><x:SplitHorizontal>3</x:SplitHorizontal><x:TopRowBottomPane>3</x:TopRowBottomPane></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->' +
+        '<title>' + escHtml(title) + '</title>' +
+        '<style>@page{size:A4 landscape;margin:10mm}html,body{color-scheme:light!important;background:#fff!important;color:#0f172a!important;direction:rtl;font-family:"B Nazanin","Vazirmatn",Tahoma,sans-serif;mso-font-charset:178;margin:0;padding:10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #94a3b8;padding:6px 7px;text-align:right;font-size:11pt;vertical-align:middle}th{background:#1e1b4b;color:#fff;font-weight:bold;text-align:center}.meta{background:#eef2ff;color:#312e81;font-weight:bold;text-align:center}</style></head><body>' +
+        '<table><thead>' +
+          '<tr><th colspan="13" style="font-size:14pt">' + escHtml(title + ' — ' + appName) + '</th></tr>' +
+          '<tr><th colspan="13" class="meta">تعداد پیام‌ها: ' + toFa(rows.length) + ' | تاریخ تهیه گزارش: ' + escHtml(state.todayIran || '') + '</th></tr>' +
+          '<tr><th>ردیف</th><th>دانش‌آموز</th><th>کد ملی</th><th>مدرسه</th><th>موضوع</th><th>بخش مرتبط</th><th>فوریت</th><th>خوانش</th><th>وضعیت</th><th>خلاصه پیام</th><th>پیوست</th><th>پاسخ‌ها</th><th>آخرین زمان</th></tr>' +
+        '</thead><tbody>' + trs + '</tbody></table></body></html>';
+
+      if (format === 'excel') {
+        downloadFile('Messages_Report.xls', docHtml, 'application/vnd.ms-excel;charset=utf-8');
+        showAlert('admMsgAlert', '✓ فایل Excel (.xls) گزارش پیام‌ها دانلود شد.', 'ok');
+      } else if (format === 'word') {
+        downloadFile('Messages_Report.doc', docHtml, 'application/msword;charset=utf-8');
+        showAlert('admMsgAlert', '✓ فایل Word (.doc) گزارش پیام‌ها دانلود شد.', 'ok');
+      } else {
+        openInAppPrintPreview(docHtml, 'Print / PDF — ' + title, 'Messages_Report.doc');
+      }
     },
 
     openMsgThread: function (msgId) {
@@ -5347,6 +5657,10 @@
           if ($('btnMsgMarkClosed')) $('btnMsgMarkClosed').classList.toggle('hidden', t.status === 'closed' || !hasAdmPerm('msg_reply'));
           if ($('btnMsgMarkOpen'))   $('btnMsgMarkOpen').classList.toggle('hidden', t.status !== 'closed' || !hasAdmPerm('msg_reply'));
           if ($('btnMsgDeleteThread')) $('btnMsgDeleteThread').classList.toggle('hidden', !hasAdmPerm('msg_delete'));
+          if ($('btnMsgPreviewStudent')) {
+            var isRealStuMsg = Boolean(t.student_uid && String(t.student_nid || '').indexOf('پیش‌نمایش-') !== 0);
+            $('btnMsgPreviewStudent').classList.toggle('hidden', !isRealStuMsg || !hasAdmPerm('dash_student_preview'));
+          }
         }
       }
 
@@ -6025,6 +6339,13 @@
         applyAdminPermissionsToUi();
         applyAllVisualOverrides();
 
+        if (res.msg_stats && typeof res.msg_stats === 'object') {
+          state.admMsgStats = extendObj(state.admMsgStats, res.msg_stats);
+          state.unreadMessagesCount = Number(res.msg_stats.unread || 0);
+          syncHeaderMessagesBadge();
+          renderNav();
+          Portal.renderDashboardMessagesHub(res.msg_stats, res.recent_messages || []);
+        }
         $('kpiStuTotal').textContent = toFa(res.kpis.total_students) + ' نفر';
         $('kpiStuActive').textContent = toFa(res.kpis.active_students) + ' کد';
         $('kpiModTotal').textContent = toFa(res.kpis.total_modules) + ' سامانه';
@@ -6231,8 +6552,8 @@
             (anyRowAct ? ('<td><div class="desk-act-wrap">' +
               (canPrevStu ? '<button type="button" class="btn btn-sky btn-sm" onclick="Portal.previewSpecificStudent(' + s.id + ')" title="مشاهده پنل این دانش‌آموز (فقط خواندنی)">👁️</button> ' : '') +
               (canEditStu ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')" title="ویرایش">✏️</button> ' : '') +
-              (canWordStu ? '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')" title="ورد">📘</button> ' : '') +
-              (canPdfStu  ? '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')" title="پی‌دی‌اف">📕</button> ' : '') +
+              (canWordStu ? '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')" title="Word">📘</button> ' : '') +
+              (canPdfStu  ? '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')" title="PDF">📕</button> ' : '') +
               (canRevStu  ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.adminStudentRevokeSession(' + s.id + ')" title="قطع فوری نشست فعال">⚡</button> ' : '') +
               (canLockStu ? '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.adminStudentToggle(' + s.id + ')">' + (s.is_active ? 'قفل' : 'باز') + '</button> ' : '') +
               (canDelStu  ? '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.adminStudentDelete(' + s.id + ')">حذف</button>' : '') +
@@ -6258,8 +6579,8 @@
             (anyRowAct ? ('<div class="smc-actions">' +
               (canPrevStu ? '<button type="button" class="btn btn-sky btn-sm" onclick="Portal.previewSpecificStudent(' + s.id + ')">👁️ نمای پنل</button>' : '') +
               (canEditStu ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')">✏️ ویرایش</button>' : '') +
-              (canWordStu ? '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')">📘 ورد</button>' : '') +
-              (canPdfStu  ? '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')">📕 چاپ</button>' : '') +
+              (canWordStu ? '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')">📘 Word</button>' : '') +
+              (canPdfStu  ? '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')">📕 PDF</button>' : '') +
               (canRevStu  ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.adminStudentRevokeSession(' + s.id + ')">⚡ نشست</button>' : '') +
               (canLockStu ? '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.adminStudentToggle(' + s.id + ')">' + (s.is_active ? '🔒 قفل' : '🔓 باز') + '</button>' : '') +
               (canDelStu  ? '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.adminStudentDelete(' + s.id + ')">🗑 حذف</button>' : '') +
@@ -6532,7 +6853,7 @@
     downloadSampleStudentsExcel: function () {
       if (!window.SMStudentImporter) return;
       downloadFile('Sample_Students_Import.xls', window.SMStudentImporter.buildSampleExcelHtml(), 'application/vnd.ms-excel;charset=utf-8');
-      showToast('فایل نمونه اکسل دانلود شد.', 'ok', 2800);
+      showToast('فایل نمونه Excel دانلود شد.', 'ok', 2800);
     },
 
     handleSingleModalImportFile: function (ev) {
@@ -6786,12 +7107,12 @@
       var title = 'فهرست مشخصات، کدهای ورود و آمار دانش‌آموزان';
       if (format === 'excel') {
         downloadFile('Students_List.xls', buildExcelExportHtml(rows, title), 'application/vnd.ms-excel;charset=utf-8');
-        showAlert('admStuAlert', '✓ فایل اکسل (.xls) دانلود شد.', 'ok');
+        showAlert('admStuAlert', '✓ فایل Excel (.xls) دانلود شد.', 'ok');
       } else if (format === 'word') {
         downloadFile('Students_List.doc', buildPrintAndWordListHtml(rows, title), 'application/msword;charset=utf-8');
-        showAlert('admStuAlert', '✓ فایل ورد (.doc) دانلود شد.', 'ok');
+        showAlert('admStuAlert', '✓ فایل Word (.doc) دانلود شد.', 'ok');
       } else if (format === 'pdf') {
-        openInAppPrintPreview(buildPrintAndWordListHtml(rows, title), 'پیش‌نمایش چاپ و پی‌دی‌اف فهرست دانش‌آموزان', 'Students_List.doc');
+        openInAppPrintPreview(buildPrintAndWordListHtml(rows, title), 'Print / PDF — فهرست دانش‌آموزان', 'Students_List.doc');
       }
     },
 
@@ -7299,7 +7620,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v9_9_2_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v9_9_3_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
