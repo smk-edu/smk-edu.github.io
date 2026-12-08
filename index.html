@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=9.6.2">
+  <link rel="stylesheet" href="assets/portal.css?v=9.8">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -137,6 +137,12 @@
               <h2 class="hero-title" id="stuHeroWelcome">خوش آمدید!</h2>
               <p class="hero-sub" id="stuHeroSub">سامانه مورد نظر خود را از منوی راست، نوار پایین یا کارت‌های زیر انتخاب کنید.</p>
             </div>
+            <div class="hero-actions" id="stuHeroMsgActions">
+              <button type="button" class="btn btn-glass btn-sm" onclick="Portal.showStudentMessages()">
+                💬 ارتباط با مدیر
+                <span id="stuHeroMsgBadge" class="nav-unread-badge hidden" style="margin-right:4px">۰</span>
+              </button>
+            </div>
           </div>
 
           <div class="card-header-row" style="margin-bottom:9px;padding:0 2px">
@@ -144,6 +150,109 @@
             <span id="stuModCountPill" class="pill pill-indigo">—</span>
           </div>
           <div id="stuDynamicModulesGrid" class="grid-2"></div>
+        </section>
+
+
+        <!-- STUDENT TAB: SMART MESSAGING & SUPPORT TO MASTER -->
+        <section id="secStuMessages" class="container hidden">
+          <div id="stuMsgAlert" class="alert hidden"></div>
+
+          <div class="msg-banner">
+            <div>
+              <div style="font-size:1.12em;font-weight:900;margin-bottom:3px">💬 ارتباط مستقیم با مدیر پلتفرم</div>
+              <div style="font-size:0.85em;opacity:0.92">پیام خود را به‌صورت متنی، صوتی (ویس) یا همراه با تصویر کم‌حجم و با مشخص کردن دقیق بخش یا سامانه مرتبط ارسال کنید.</div>
+            </div>
+            <button type="button" class="btn btn-glass btn-sm" onclick="Portal.showStudentHome()">🏠 بازگشت به پیشخوان</button>
+          </div>
+
+          <div id="stuMsgDisabledNotice" class="card hidden" style="text-align:center;padding:22px">
+            <div style="font-size:30px;margin-bottom:6px">🔕</div>
+            <div style="font-weight:900;margin-bottom:4px">ارسال پیام جدید موقتاً غیرفعال است</div>
+            <div style="font-size:0.86em;color:var(--muted)">مدیریت در حال حاضر ارسال پیام جدید را بسته است، اما همچنان می‌توانید پیام‌ها و پاسخ‌های قبلی خود را در پایین مشاهده کنید.</div>
+          </div>
+
+          <div id="stuMsgComposerCard" class="card">
+            <h3 class="card-title">✉️ ارسال پیام جدید (خلاصه، دقیق و سریع)</h3>
+            <p class="card-sub">ابتدا نوع پیام و بخش مرتبط را انتخاب کنید تا منظورتان خیلی دقیق و سریع به دست مدیر برسد.</p>
+
+            <form onsubmit="Portal.sendStudentMessage(event)">
+              <div class="msg-cat-grid" id="stuMsgCatGrid">
+                <button type="button" class="msg-cat-chip active" data-cat="bug" onclick="Portal.selectStuMsgCategory('bug')">🐛 گزارش مشکل فنی</button>
+                <button type="button" class="msg-cat-chip" data-cat="module" onclick="Portal.selectStuMsgCategory('module')">🧩 مشکل در یک سامانه</button>
+                <button type="button" class="msg-cat-chip" data-cat="study" onclick="Portal.selectStuMsgCategory('study')">📚 سوال درسی / مشاوره‌ای</button>
+                <button type="button" class="msg-cat-chip" data-cat="suggestion" onclick="Portal.selectStuMsgCategory('suggestion')">💡 پیشنهاد / درخواست</button>
+                <button type="button" class="msg-cat-chip" data-cat="other" onclick="Portal.selectStuMsgCategory('other')">📝 سایر موارد</button>
+              </div>
+
+              <div class="grid-3" style="margin-bottom:10px">
+                <div class="field">
+                  <label>بخش یا سامانه مرتبط</label>
+                  <select id="stuMsgSection"></select>
+                </div>
+                <div class="field">
+                  <label>میزان فوریت</label>
+                  <select id="stuMsgPriority">
+                    <option value="normal">🟢 عادی</option>
+                    <option value="important">🟡 مهم</option>
+                    <option value="urgent">🔴 فوری</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>عنوان خلاصه (اختیاری)</label>
+                  <input type="text" id="stuMsgSubject" maxlength="120" placeholder="مثلاً: باز نشدن کارنامه در گوشی...">
+                </div>
+              </div>
+
+              <div class="field" style="margin-bottom:10px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                  <label style="margin:0">متن پیام</label>
+                  <span id="stuMsgCharCount" style="font-size:0.76em;color:var(--muted)">۰ / ۱۸۰۰</span>
+                </div>
+                <textarea id="stuMsgText" rows="3" maxlength="1800" oninput="Portal.updateStuMsgCharCount()" placeholder="شرح کوتاه و دقیق موضوع یا مشکل را بنویسید (یا از ضبط صدا / پیوست عکس زیر استفاده کنید)..."></textarea>
+              </div>
+
+              <div class="msg-media-bar" id="stuMsgMediaBar">
+                <button type="button" id="btnStuRecVoice" class="btn btn-primary btn-sm" onclick="Portal.toggleVoiceRecord('stu')">🎙️ ضبط صدا (ویس)</button>
+                <span id="stuVoiceTimer" class="pill pill-rose hidden">۰۰:۰۰ / ۰۱:۰۰</span>
+                <input type="file" id="stuAudioFileInput" accept="audio/*" class="hidden" onchange="Portal.handleAudioFilePicked(event, 'stu')">
+                <button type="button" id="btnStuPickAudio" class="btn btn-soft btn-sm" onclick="document.getElementById('stuAudioFileInput').click()" title="انتخاب فایل صوتی کم‌حجم از دستگاه">📎 فایل صوتی</button>
+                <input type="file" id="stuImgFileInput" accept="image/*" class="hidden" onchange="Portal.handleImageFilePicked(event, 'stu')">
+                <button type="button" id="btnStuPickImg" class="btn btn-emerald btn-sm" onclick="document.getElementById('stuImgFileInput').click()" title="آپلود و فشرده‌سازی خودکار عکس">🖼️ پیوست عکس کم‌حجم</button>
+              </div>
+
+              <div class="msg-attach-previews">
+                <div id="stuVoicePreviewBox" class="msg-audio-preview hidden">
+                  <span id="stuVoiceMeta" style="font-size:0.8em;font-weight:800">🎙️ ویس آماده</span>
+                  <audio id="stuVoicePlayer" controls preload="none"></audio>
+                  <button type="button" class="btn btn-rose btn-sm" onclick="Portal.clearMsgAttachment('stu', 'audio')" title="حذف صدا">✕</button>
+                </div>
+                <div id="stuImgPreviewBox" class="msg-img-preview hidden">
+                  <img id="stuImgThumb" class="msg-img-thumb" src="" alt="پیش‌نمایش" onclick="Portal.openMsgLightbox(this.src)">
+                  <div style="font-size:0.8em">
+                    <div style="font-weight:800;color:var(--text)">تصویر فشرده‌شده</div>
+                    <div id="stuImgMeta" style="color:var(--muted)">—</div>
+                  </div>
+                  <button type="button" class="btn btn-rose btn-sm" onclick="Portal.clearMsgAttachment('stu', 'image')" title="حذف تصویر">✕</button>
+                </div>
+              </div>
+
+              <div class="inline-action-row" style="justify-content:space-between">
+                <span id="stuMsgInlineStatus" class="inline-status hidden"></span>
+                <button type="submit" id="btnStuSendMsg" class="btn btn-emerald btn-sm" style="margin-right:auto">📤 ارسال پیام به مدیر</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <h3 class="card-title">📬 پیام‌های ارسالی من و پاسخ‌های مدیر</h3>
+                <p class="card-sub" style="margin-bottom:0">روی هر پیام کلیک کنید تا پاسخ مدیر (متن، صدا یا تصویر) را ببینید یا ادامه گفتگو را ارسال کنید.</p>
+              </div>
+              <button type="button" class="btn btn-soft btn-sm" onclick="Portal.loadStudentMessages()">🔄 بروزرسانی</button>
+            </div>
+            <div id="stuMsgListBox" class="msg-list-stack"></div>
+          </div>
         </section>
 
         <!-- MODULE IFRAME HOST -->
@@ -154,6 +263,7 @@
               <span id="iframeSyncBadge" class="pill pill-green hide-xs">✓ ذخیره خودکار</span>
             </div>
             <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+              <button type="button" id="btnIframeReportMsg" class="btn btn-soft btn-sm hidden" onclick="Portal.openStudentMessagesForCurrentModule()" title="ارسال پیام یا گزارش مشکل در همین سامانه به مدیر">💬 <span class="hide-xs">گزارش / پیام</span></button>
               <button type="button" class="btn btn-soft btn-sm" onclick="Portal.forceModuleSync()" title="ذخیره فوری در فضای ابری">💾 <span class="hide-xs">ذخیره</span></button>
               <button type="button" class="btn btn-soft btn-sm" onclick="Portal.reloadCurrentModule()" title="تازه‌سازی">🔄</button>
               <button type="button" class="btn btn-amber btn-sm" onclick="Portal.goHome()">بازگشت</button>
@@ -852,6 +962,65 @@
           </div>
         </section>
 
+
+        <!-- ADMIN / MASTER TAB: USER MESSAGES & SUPPORT INBOX -->
+        <section id="secAdmMessages" class="container hidden">
+          <div id="admMsgAlert" class="alert hidden"></div>
+
+          <div class="msg-banner">
+            <div>
+              <div style="font-size:1.14em;font-weight:900;margin-bottom:3px">💬 صندوق پیام‌ها و گزارش‌های کاربران</div>
+              <div style="font-size:0.86em;opacity:0.92">پیام‌های متنی، صوتی و تصویری دانش‌آموزان به‌صورت مستقیم به مدیر ارشد ارسال می‌شوند (دسترسی سایر مدیران از بخش «👑 مدیران و دسترسی‌ها» قابل تنظیم است).</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+              <span id="admMsgUnreadPill" class="perm-count-badge">۰ خوانده‌نشده</span>
+              <button type="button" class="btn btn-glass btn-sm" onclick="Portal.loadAdminMessages()">🔄 بروزرسانی</button>
+            </div>
+          </div>
+
+          <div id="admMsgMasterConfigBar" class="msg-cfg-bar hidden">
+            <span style="font-size:0.84em;font-weight:900;color:var(--text-2);margin-left:4px">👑 تنظیمات ارسال پیام کاربران:</span>
+            <label class="toggle-chip" style="padding:5px 9px"><input type="checkbox" id="msgCfgEnabled" checked onchange="Portal.saveAdminMsgConfig()"><span>فعال بودن ارسال پیام</span></label>
+            <label class="toggle-chip" style="padding:5px 9px"><input type="checkbox" id="msgCfgVoice" checked onchange="Portal.saveAdminMsgConfig()"><span>اجازه ویس / صدا</span></label>
+            <label class="toggle-chip" style="padding:5px 9px"><input type="checkbox" id="msgCfgImage" checked onchange="Portal.saveAdminMsgConfig()"><span>اجازه آپلود عکس</span></label>
+          </div>
+
+          <div class="card">
+            <div class="students-toolbar" style="margin-bottom:11px">
+              <div class="grid-4">
+                <input type="text" id="admMsgSearch" class="filter-input" oninput="Portal.renderAdminMessagesList()" placeholder="🔍 جستجو نام، کد ملی، مدرسه، متن...">
+                <select id="admMsgFilterStatus" class="filter-input" onchange="Portal.renderAdminMessagesList()">
+                  <option value="">همه وضعیت‌ها</option>
+                  <option value="unread">🔔 فقط خوانده‌نشده‌ها</option>
+                  <option value="open">🟡 در انتظار پاسخ</option>
+                  <option value="replied">🔵 پاسخ داده‌شده</option>
+                  <option value="closed">🟢 حل‌شده و بسته</option>
+                </select>
+                <select id="admMsgFilterCat" class="filter-input" onchange="Portal.renderAdminMessagesList()">
+                  <option value="">همه موضوعات</option>
+                  <option value="bug">🐛 مشکل فنی</option>
+                  <option value="module">🧩 مشکل سامانه</option>
+                  <option value="study">📚 درسی / مشاوره‌ای</option>
+                  <option value="suggestion">💡 پیشنهاد / درخواست</option>
+                  <option value="other">📝 سایر</option>
+                </select>
+                <select id="admMsgFilterPrio" class="filter-input" onchange="Portal.renderAdminMessagesList()">
+                  <option value="">همه فوریت‌ها</option>
+                  <option value="urgent">🔴 فوری</option>
+                  <option value="important">🟡 مهم</option>
+                  <option value="normal">🟢 عادی</option>
+                </select>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:0.84em;color:var(--muted);font-weight:700">
+                <span id="admMsgCountInfo">—</span>
+                <span>روی هر پیام کلیک کنید تا متن کامل، صدا و تصویر را مشاهده و پاسخ دهید.</span>
+              </div>
+            </div>
+
+            <div id="admMsgListBox" class="msg-list-stack"></div>
+          </div>
+        </section>
+
         <!-- MASTER-ONLY TAB: MULTI-ADMIN DIRECTORY & GRANULAR PERMISSIONS CONTROL CENTER -->
         <section id="secAdmPermissions" class="container hidden">
           <div id="permAlert" class="alert hidden"></div>
@@ -1244,6 +1413,74 @@
     </div>
   </div>
 
+  <!-- MODAL: CONVERSATION THREAD & REPLY (STUDENT & ADMIN/MASTER) -->
+  <div id="msgThreadModal" class="modal-backdrop hidden" onclick="if(event.target===this) Portal.closeMsgThreadModal()">
+    <div class="modal-box modal-lg">
+      <div class="modal-hdr">
+        <h3 class="card-title" id="msgThreadTitle" style="margin:0">💬 مشاهده گفتگو</h3>
+        <button type="button" class="modal-close" onclick="Portal.closeMsgThreadModal()">✕</button>
+      </div>
+      <div id="msgThreadAlert" class="alert hidden"></div>
+
+      <div id="msgThreadMeta" class="msg-thread-meta-box"></div>
+
+      <div id="msgThreadAdminTools" class="hidden" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+        <button type="button" id="btnMsgToggleMasterOnly" class="btn btn-purple btn-sm hidden" onclick="Portal.toggleMsgMasterOnly()">🔒 محرمانه (فقط مدیر مادر)</button>
+        <button type="button" id="btnMsgMarkClosed" data-adm-perm="msg_reply" class="btn btn-soft btn-sm" onclick="Portal.setMsgThreadStatus('closed')">✅ بستن گفتگو</button>
+        <button type="button" id="btnMsgMarkOpen" data-adm-perm="msg_reply" class="btn btn-soft btn-sm" onclick="Portal.setMsgThreadStatus('open')">🔓 بازگشایی</button>
+        <button type="button" id="btnMsgDeleteThread" data-adm-perm="msg_delete" class="btn btn-rose btn-sm" style="margin-right:auto" onclick="Portal.deleteMsgThread()">🗑️ حذف پیام</button>
+      </div>
+
+      <div id="msgThreadBody" class="msg-thread-scroll"></div>
+
+      <form id="msgReplyBox" class="msg-reply-box" onsubmit="Portal.sendMsgReply(event)">
+        <div class="field" style="margin-bottom:8px">
+          <label id="msgReplyLabel">پاسخ شما</label>
+          <textarea id="msgReplyText" rows="2" maxlength="1800" placeholder="پاسخ خود را بنویسید یا ویس/تصویر پیوست کنید..."></textarea>
+        </div>
+        <div class="msg-media-bar" id="repMsgMediaBar" style="margin-bottom:8px;padding:7px 9px">
+          <button type="button" id="btnRepRecVoice" class="btn btn-primary btn-sm" onclick="Portal.toggleVoiceRecord('rep')">🎙️ ضبط پاسخ صوتی</button>
+          <span id="repVoiceTimer" class="pill pill-rose hidden">۰۰:۰۰ / ۰۱:۰۰</span>
+          <input type="file" id="repAudioFileInput" accept="audio/*" class="hidden" onchange="Portal.handleAudioFilePicked(event, 'rep')">
+          <button type="button" id="btnRepPickAudio" class="btn btn-soft btn-sm" onclick="document.getElementById('repAudioFileInput').click()">📎 صوت</button>
+          <input type="file" id="repImgFileInput" accept="image/*" class="hidden" onchange="Portal.handleImageFilePicked(event, 'rep')">
+          <button type="button" id="btnRepPickImg" class="btn btn-emerald btn-sm" onclick="document.getElementById('repImgFileInput').click()">🖼️ عکس</button>
+          <select id="msgReplyStatusSel" class="filter-input hidden" style="width:auto;min-width:130px;padding:4px 8px;min-height:0;margin-right:auto">
+            <option value="replied">🔵 پاسخ داده‌شده (باز)</option>
+            <option value="closed">🟢 حل‌شده و بسته</option>
+          </select>
+        </div>
+
+        <div class="msg-attach-previews" style="margin-bottom:8px">
+          <div id="repVoicePreviewBox" class="msg-audio-preview hidden">
+            <span id="repVoiceMeta" style="font-size:0.78em;font-weight:800">🎙️ ویس پاسخ</span>
+            <audio id="repVoicePlayer" controls preload="none"></audio>
+            <button type="button" class="btn btn-rose btn-sm" onclick="Portal.clearMsgAttachment('rep', 'audio')">✕</button>
+          </div>
+          <div id="repImgPreviewBox" class="msg-img-preview hidden">
+            <img id="repImgThumb" class="msg-img-thumb" src="" alt="" onclick="Portal.openMsgLightbox(this.src)">
+            <div style="font-size:0.78em"><div style="font-weight:800">تصویر پاسخ</div><div id="repImgMeta" style="color:var(--muted)">—</div></div>
+            <button type="button" class="btn btn-rose btn-sm" onclick="Portal.clearMsgAttachment('rep', 'image')">✕</button>
+          </div>
+        </div>
+
+        <div class="inline-action-row" style="justify-content:space-between">
+          <span id="msgReplyInlineStatus" class="inline-status hidden"></span>
+          <button type="submit" id="btnSendMsgReply" class="btn btn-emerald btn-sm" style="margin-right:auto">📤 ارسال پاسخ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN IMAGE LIGHTBOX -->
+  <div id="msgImgLightbox" class="msg-lightbox hidden" data-ve-ignore="1" onclick="if(event.target===this) Portal.closeMsgLightbox()">
+    <img id="msgLightboxImg" src="" alt="تصویر پیوست">
+    <div style="display:flex;gap:8px">
+      <a id="msgLightboxDownload" href="#" download="attachment.jpg" class="btn btn-emerald btn-sm">⬇️ دانلود تصویر</a>
+      <button type="button" class="btn btn-rose btn-sm" onclick="Portal.closeMsgLightbox()">✕ بستن</button>
+    </div>
+  </div>
+
   <!-- MODAL 3: PWA INSTALL HELPER -->
   <div id="pwaModal" class="modal-backdrop hidden" onclick="if(event.target===this) Portal.closePwaModal()">
     <div class="modal-box">
@@ -1260,48 +1497,83 @@
     </div>
   </div>
 
-  <!-- LIVE VISUAL STUDIO: FLOATING PILL, DOCK & NON-BLOCKING INSPECTOR -->
-  <div id="veFloatPill" class="ve-float-pill hidden" data-ve-ignore="1">✏️ کلیک برای ویرایش</div>
+  <!-- LIVE VISUAL STUDIO v9.7: FLOATING PILL, SMART CROSS-PAGE DOCK, 4-TAB DRAGGABLE INSPECTOR & EDITED MANAGER -->
+  <div id="veFloatPill" class="ve-float-pill hidden" data-ve-ignore="1">🎨 کلیک برای ویرایش</div>
 
   <div id="veVisualDock" class="ve-dock hidden" data-ve-ignore="1">
-    <div class="ve-dock-seg">
-      <button type="button" id="veBtnModePick" class="ve-seg-btn active" onclick="Portal.setVisualEditSubMode('pick')">🎨 انتخاب و ویرایش</button>
-      <button type="button" id="veBtnModeNav" class="ve-seg-btn" onclick="Portal.setVisualEditSubMode('nav')">🧭 جابه‌جایی</button>
+    <div class="ve-dock-seg" title="نحوه کلیک روی عناصر و منو">
+      <button type="button" id="veBtnModePick" class="ve-seg-btn active" onclick="Portal.setVisualEditSubMode('pick')" title="منوی راست و نوار پایین برای رفتن به صفحات دیگر آزاد است؛ روی هر بخش صفحه کلیک کنید تا ویرایش شود">✏️ ویرایش (منو آزاد)</button>
+      <button type="button" id="veBtnModeAll" class="ve-seg-btn" onclick="Portal.setVisualEditSubMode('all')" title="امکان کلیک و ویرایش مستقیم حتی روی آیتم‌های منوی راست، هدر و نوار پایین">🎯 همه‌چیز</button>
+      <button type="button" id="veBtnModeNav" class="ve-seg-btn" onclick="Portal.setVisualEditSubMode('nav')" title="کار عادی با دکمه‌ها و فرم‌ها بدون باز شدن ویرایشگر">🧭 کار عادی</button>
     </div>
-    <span class="ve-zone-sep"></span>
-    <button type="button" class="ve-dock-btn is-zone" onclick="Portal.visualEditQuickZone('header')" title="ویرایش مستقیم هدر بالا">هدر بالا</button>
-    <button type="button" class="ve-dock-btn is-zone" onclick="Portal.visualEditQuickZone('sidebar')" title="ویرایش مستقیم منوی سمت راست">منوی راست</button>
-    <button type="button" class="ve-dock-btn is-zone" onclick="Portal.visualEditQuickZone('bottomnav')" title="ویرایش مستقیم نوار پایین گوشی">نوار پایین</button>
-    <span class="ve-zone-sep"></span>
-    <button type="button" id="veBtnScrAuth" class="ve-dock-btn" onclick="Portal.visualEditPreviewScreen('auth')">ورود</button>
-    <button type="button" id="veBtnScrStu" class="ve-dock-btn" onclick="Portal.visualEditPreviewScreen('student')">دانش‌آموز</button>
-    <button type="button" id="veBtnScrAdm" class="ve-dock-btn is-active-scr" onclick="Portal.visualEditPreviewScreen('admin')">مدیریت</button>
-    <button type="button" id="veBtnUndo" class="ve-dock-btn is-undo" onclick="Portal.undoVisualEdit()" title="واگرد آخرین تغییر">⏪ واگرد</button>
+
+    <select id="veJumpSelect" class="ve-dock-select" onchange="Portal.visualEditJumpTo(this.value)" title="پرش سریع به هر صفحه، مودال یا ناحیه برای ویرایش زنده">
+      <option value="">📍 پرش به صفحه / بخش...</option>
+      <optgroup label="صفحات اصلی پلتفرم">
+        <option value="page:dashboard">📊 داشبورد مدیریت</option>
+        <option value="page:students">🎓 دانش‌آموزان و کدها</option>
+        <option value="page:modules">🧩 مدیریت سامانه‌ها</option>
+        <option value="page:appearance">🎨 پوسته و ظاهر</option>
+        <option value="page:hubupdate">☁️ فضای ابری و بکاپ</option>
+        <option value="page:security">🛡️ سپر امنیتی</option>
+        <option value="page:settings">⚙️ کد ورود و لاگ</option>
+        <option value="page:messages">💬 پیام‌های کاربران (مدیریت)</option>
+        <option value="page:permissions">👑 مدیران و دسترسی‌ها</option>
+        <option value="screen:student">🏠 پیشخوان دانش‌آموز</option>
+        <option value="screen:stu_messages">💬 ارسال پیام (نمای دانش‌آموز)</option>
+        <option value="screen:auth">🔐 صفحه ورود</option>
+      </optgroup>
+      <optgroup label="پنجره‌های بازشو (مودال‌ها)">
+        <option value="modal:student">➕ فرم ثبت دانش‌آموز</option>
+        <option value="modal:import">📥 پنجره ورود از فایل</option>
+        <option value="modal:admin_acc">👤 فرم افزودن مدیر جدید</option>
+        <option value="modal:pwa">📲 پنجره نصب وب‌اپ</option>
+      </optgroup>
+      <optgroup label="نواحی کلیدی صفحه">
+        <option value="zone:header">🔝 هدر بالا</option>
+        <option value="zone:sidebar">📑 منوی سمت راست</option>
+        <option value="zone:bottomnav">📱 نوار پایین گوشی</option>
+        <option value="zone:viewport">🖼️ پس‌زمینه کل صفحه</option>
+      </optgroup>
+    </select>
+
+    <button type="button" id="veBtnUndo" class="ve-dock-btn is-undo" onclick="Portal.undoVisualEdit()" title="واگرد آخرین تغییر (Ctrl+Z)">⏪</button>
+    <button type="button" id="veBtnRedo" class="ve-dock-btn is-redo" onclick="Portal.redoVisualEdit()" title="بازگشت به جلو (Ctrl+Y)">⏩</button>
+    <button type="button" id="veBtnEditedList" class="ve-dock-btn is-list" onclick="Portal.openVisualEditedList()" title="مشاهده و مدیریت تمام بخش‌های ویرایش‌شده">🗂️ تغییرات</button>
     <button type="button" class="ve-dock-btn is-save" onclick="Portal.saveAppearance(false)">💾 ذخیره</button>
     <button type="button" class="ve-dock-btn is-done" onclick="Portal.toggleVisualEditMode(false)">✕ اتمام</button>
   </div>
 
-  <!-- NON-BLOCKING LIVE VISUAL INSPECTOR DRAWER -->
+  <!-- NON-BLOCKING 4-TAB DRAGGABLE LIVE VISUAL INSPECTOR -->
   <div id="veInspectorDrawer" class="ve-inspector hidden" data-ve-ignore="1">
-    <div class="ve-insp-hdr">
+    <div id="veInspHeader" class="ve-insp-hdr" title="برای جابه‌جایی پنجره بکشید">
       <strong id="veInspTitle">🎨 ویرایشگر زنده عنصر</strong>
-      <button type="button" class="modal-close" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.3)" onclick="Portal.closeVisualInspector()">✕</button>
+      <div class="ve-insp-hdr-actions">
+        <button type="button" id="veBtnCopyStyle" class="ve-hdr-mini-btn" onclick="Portal.copyVisualStyle()" title="کپی استایل این عنصر">📋<span class="ve-hm-lbl"> کپی</span></button>
+        <button type="button" id="veBtnPasteStyle" class="ve-hdr-mini-btn" onclick="Portal.pasteVisualStyle()" title="اعمال استایل کپی‌شده روی این عنصر">📌<span class="ve-hm-lbl"> پیست</span></button>
+        <button type="button" class="ve-hdr-mini-btn" onclick="Portal.flipVisualInspectorSide()" title="جابه‌جایی پنل به چپ یا راست">⇄</button>
+        <button type="button" class="ve-hdr-mini-btn" onclick="Portal.closeVisualInspector()" title="بستن">✕</button>
+      </div>
     </div>
 
     <!-- Parent / Child Scope Breadcrumb Switcher -->
     <div id="veBreadcrumbBar" class="ve-insp-crumb"></div>
 
-    <!-- 3 Live Inspector Tabs -->
-    <div class="ve-insp-tabs">
-      <button type="button" id="veTabBtn_text" class="ve-tab-btn active" onclick="Portal.switchVisualInspectorTab('text')">📝 متن و فونت</button>
-      <button type="button" id="veTabBtn_style" class="ve-tab-btn" onclick="Portal.switchVisualInspectorTab('style')">🎨 کادر و فضا</button>
-      <button type="button" id="veTabBtn_logo" class="ve-tab-btn" onclick="Portal.switchVisualInspectorTab('logo')">🖼️ لوگو و آیکون</button>
+    <!-- 4 Pro Inspector Tabs -->
+    <div class="ve-insp-tabs ve-tabs-4">
+      <button type="button" id="veTabBtn_text" class="ve-tab-btn active" onclick="Portal.switchVisualInspectorTab('text')">📝 متن/فونت</button>
+      <button type="button" id="veTabBtn_style" class="ve-tab-btn" onclick="Portal.switchVisualInspectorTab('style')">🎨 رنگ/کادر</button>
+      <button type="button" id="veTabBtn_layout" class="ve-tab-btn" onclick="Portal.switchVisualInspectorTab('layout')">📐 ابعاد/چیدمان</button>
+      <button type="button" id="veTabBtn_logo" class="ve-tab-btn" onclick="Portal.switchVisualInspectorTab('logo')">🖼️ لوگو/تصویر</button>
     </div>
 
     <div class="ve-insp-body">
       <!-- TAB 1: TEXT & TYPOGRAPHY -->
       <div id="vePane_text" style="display:flex;flex-direction:column;gap:8px">
         <div id="veOrigPreview" class="ve-orig-box" style="margin-bottom:0"></div>
+        <div id="veStyleOnlyNotice" class="ve-style-only-note hidden">
+          ℹ️ این بخش مقدار عددی یا داده زنده سرور را نمایش می‌دهد؛ متن آن خودکار به‌روز می‌شود اما می‌توانید رنگ، فونت، سایز و کادرش را کاملاً تغییر دهید.
+        </div>
         <div id="veTextRow" class="field">
           <label id="veInputLabel">متن زنده</label>
           <textarea id="veTextInput" rows="2" oninput="Portal.applyLiveInspectorText()" placeholder="متن دلخواه..."></textarea>
@@ -1310,10 +1582,24 @@
           <label>متن راهنمای داخل فیلد (Placeholder)</label>
           <input type="text" id="vePhInput" oninput="Portal.applyLiveInspectorPlaceholder()" placeholder="متن راهنمای داخل کادر...">
         </div>
+        <div class="field">
+          <label>متن راهنمای هاور (Tooltip اختیاری)</label>
+          <input type="text" id="veTitleAttrInput" oninput="Portal.applyLiveInspectorTooltip()" placeholder="متنی که هنگام رفتن ماوس روی این بخش نمایش داده می‌شود...">
+        </div>
+
+        <div class="ve-sec-lbl">تایپوگرافی اختصاصی این عنصر</div>
         <div class="ve-mini-grid-2">
-          <div class="range-box" style="padding:6px 8px">
-            <div class="range-top" style="margin-bottom:2px"><span>سایز فونت</span><span class="range-val" id="ve_fs_val">خودکار</span></div>
-            <input type="range" id="ve_fontSize" min="9" max="36" step="1" oninput="Portal.applyLiveInspectorStyle()">
+          <div class="field">
+            <label>فونت اختصاصی</label>
+            <select id="ve_fontFamily" onchange="Portal.applyLiveInspectorStyle()">
+              <option value="">فونت پیش‌فرض سایت</option>
+              <option value="Vazirmatn">وزیرمتن</option>
+              <option value="Sahel">ساحل</option>
+              <option value="Shabnam">شبنم</option>
+              <option value="Tanha">تنها</option>
+              <option value="Estedad">استعداد</option>
+              <option value="Tahoma">تاهوما</option>
+            </select>
           </div>
           <div class="field">
             <label>ضخامت متن</label>
@@ -1326,7 +1612,28 @@
               <option value="900">فوق‌ضخیم</option>
             </select>
           </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>سایز فونت</span><span class="range-val" id="ve_fs_val">خودکار</span></div>
+            <input type="range" id="ve_fontSize" min="9" max="44" step="1" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>فاصله خطوط</span><span class="range-val" id="ve_lh_val">خودکار</span></div>
+            <input type="range" id="ve_lineHeight" min="1.1" max="2.4" step="0.05" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>فاصله حروف</span><span class="range-val" id="ve_ls_val">خودکار</span></div>
+            <input type="range" id="ve_letterSpacing" min="-1" max="5" step="0.5" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="field">
+            <label>تزئین متن</label>
+            <select id="ve_textDecoration" onchange="Portal.applyLiveInspectorStyle()">
+              <option value="">عادی</option>
+              <option value="underline">زیرخط‌دار</option>
+              <option value="line-through">خط‌خورده</option>
+            </select>
+          </div>
         </div>
+
         <div class="ve-mini-grid-2">
           <div class="ve-color-mini">
             <span>رنگ متن</span>
@@ -1344,9 +1651,13 @@
             </div>
           </div>
         </div>
+        <label class="toggle-chip" style="padding:5px 9px">
+          <input type="checkbox" id="ve_italic" onchange="Portal.applyLiveInspectorStyle()">
+          <span>متن کج / مورب (Italic)</span>
+        </label>
       </div>
 
-      <!-- TAB 2: BOX, COLORS, SPACING, SIZE & VISIBILITY -->
+      <!-- TAB 2: COLORS, GRADIENT, BORDER, SHADOW & HOVER EFFECTS -->
       <div id="vePane_style" class="hidden" style="display:flex;flex-direction:column;gap:8px">
         <div class="ve-mini-grid-2">
           <div class="ve-color-mini">
@@ -1364,6 +1675,18 @@
               <button type="button" class="btn btn-soft btn-sm" style="padding:2px 5px;min-height:0" onclick="Portal.clearStyleProp('bg2')" title="حذف گرادیان">✕</button>
             </div>
           </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>زاویه گرادیان</span><span class="range-val" id="ve_bga_val">125°</span></div>
+            <input type="range" id="ve_bgAngle" min="0" max="360" step="5" value="125" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>شیشه‌ای تار (Blur)</span><span class="range-val" id="ve_blur_val">خودکار</span></div>
+            <input type="range" id="ve_backdropBlur" min="0" max="20" step="1" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+        </div>
+
+        <div class="ve-sec-lbl">حاشیه، گردی گوشه و سایه</div>
+        <div class="ve-mini-grid-2">
           <div class="ve-color-mini">
             <span>رنگ حاشیه</span>
             <div style="display:flex;align-items:center;gap:3px">
@@ -1372,36 +1695,33 @@
             </div>
           </div>
           <div class="field">
+            <label>نوع خط حاشیه</label>
+            <select id="ve_borderStyle" onchange="Portal.applyLiveInspectorStyle()">
+              <option value="">پیش‌فرض</option>
+              <option value="solid">ممتد (Solid)</option>
+              <option value="dashed">خط‌چین (Dashed)</option>
+              <option value="dotted">نقطه‌چین (Dotted)</option>
+              <option value="double">دوخطه (Double)</option>
+            </select>
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>ضخامت حاشیه</span><span class="range-val" id="ve_bw_val">خودکار</span></div>
+            <input type="range" id="ve_borderWidth" min="0" max="8" step="1" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>گردی گوشه</span><span class="range-val" id="ve_rad_val">خودکار</span></div>
+            <input type="range" id="ve_radius" min="0" max="48" step="1" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="field">
             <label>سایه کادر</label>
             <select id="ve_shadow" onchange="Portal.applyLiveInspectorStyle()">
               <option value="">پیش‌فرض</option>
               <option value="none">بدون سایه</option>
               <option value="soft">سایه نرم</option>
+              <option value="medium">سایه متوسط</option>
               <option value="elevated">سایه برجسته</option>
+              <option value="glow">درخشش رنگی (Glow)</option>
             </select>
-          </div>
-        </div>
-
-        <div class="ve-mini-grid-2">
-          <div class="range-box" style="padding:6px 8px">
-            <div class="range-top" style="margin-bottom:2px"><span>ضخامت حاشیه</span><span class="range-val" id="ve_bw_val">خودکار</span></div>
-            <input type="range" id="ve_borderWidth" min="0" max="6" step="1" oninput="Portal.applyLiveInspectorStyle()">
-          </div>
-          <div class="range-box" style="padding:6px 8px">
-            <div class="range-top" style="margin-bottom:2px"><span>گردی گوشه</span><span class="range-val" id="ve_rad_val">خودکار</span></div>
-            <input type="range" id="ve_radius" min="0" max="40" step="1" oninput="Portal.applyLiveInspectorStyle()">
-          </div>
-          <div class="range-box" style="padding:6px 8px">
-            <div class="range-top" style="margin-bottom:2px"><span>فاصله عمودی (Padding)</span><span class="range-val" id="ve_py_val">خودکار</span></div>
-            <input type="range" id="ve_padY" min="0" max="40" step="1" oninput="Portal.applyLiveInspectorStyle()">
-          </div>
-          <div class="range-box" style="padding:6px 8px">
-            <div class="range-top" style="margin-bottom:2px"><span>فاصله افقی (Padding)</span><span class="range-val" id="ve_px_val">خودکار</span></div>
-            <input type="range" id="ve_padX" min="0" max="48" step="1" oninput="Portal.applyLiveInspectorStyle()">
-          </div>
-          <div class="range-box" style="padding:6px 8px">
-            <div class="range-top" style="margin-bottom:2px"><span>حداقل ارتفاع</span><span class="range-val" id="ve_mh_val">خودکار</span></div>
-            <input type="range" id="ve_minHeight" min="24" max="240" step="2" oninput="Portal.applyLiveInspectorStyle()">
           </div>
           <div class="range-box" style="padding:6px 8px">
             <div class="range-top" style="margin-bottom:2px"><span>شفافیت (Opacity)</span><span class="range-val" id="ve_op_val">100%</span></div>
@@ -1409,41 +1729,127 @@
           </div>
         </div>
 
-        <div class="range-box" style="padding:6px 8px">
-          <div class="range-top" style="margin-bottom:2px"><span>عرض اختصاصی (مثلاً منوی راست یا دکمه)</span><span class="range-val" id="ve_wd_val">خودکار</span></div>
-          <input type="range" id="ve_width" min="60" max="420" step="4" oninput="Portal.applyLiveInspectorStyle()">
+        <div class="ve-sec-lbl">جلوه هنگام رفتن ماوس روی بخش (Hover)</div>
+        <div class="ve-mini-grid-2">
+          <div class="ve-color-mini">
+            <span>پس‌زمینه هاور</span>
+            <div style="display:flex;align-items:center;gap:3px">
+              <input type="color" id="ve_hoverBg" oninput="Portal.markStyleColor('hoverBg', this.value)">
+              <button type="button" class="btn btn-soft btn-sm" style="padding:2px 5px;min-height:0" onclick="Portal.clearStyleProp('hoverBg')" title="حذف">✕</button>
+            </div>
+          </div>
+          <div class="ve-color-mini">
+            <span>رنگ متن هاور</span>
+            <div style="display:flex;align-items:center;gap:3px">
+              <input type="color" id="ve_hoverColor" oninput="Portal.markStyleColor('hoverColor', this.value)">
+              <button type="button" class="btn btn-soft btn-sm" style="padding:2px 5px;min-height:0" onclick="Portal.clearStyleProp('hoverColor')" title="حذف">✕</button>
+            </div>
+          </div>
         </div>
-
-        <label class="toggle-chip" style="border-color:rgba(244,63,94,0.4)">
-          <input type="checkbox" id="ve_hidden" onchange="Portal.applyLiveInspectorStyle()">
-          <span>👁️‍🗨️ مخفی کردن این بخش / دکمه برای کاربران</span>
-        </label>
       </div>
 
-      <!-- TAB 3: LOGO, IMAGE & ICON EDITOR -->
-      <div id="vePane_logo" class="hidden" style="display:flex;flex-direction:column;gap:9px">
-        <div id="veLogoNotice" class="ve-orig-box" style="margin-bottom:0">
-          می‌توانید برای لوگوها، آواتارها و آیکون‌های هر بخش تصویر دلخواه آپلود کنید یا آیکون/ایموجی جدید بگذارید.
-        </div>
-        <div class="logo-studio-row" style="margin-bottom:0;padding:8px">
-          <div id="veLogoPreviewBox" class="logo-preview-frame" style="width:52px;height:52px;font-size:22px">🖼️</div>
-          <div style="flex:1;min-width:120px;display:flex;flex-direction:column;gap:6px">
-            <input type="file" id="veLogoFileInput" accept="image/*" class="hidden" onchange="Portal.handleVisualLogoUpload(event)">
-            <div style="display:flex;flex-wrap:wrap;gap:5px">
-              <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('veLogoFileInput').click()">🖼️ آپلود تصویر/لوگو</button>
-              <button type="button" class="btn btn-soft btn-sm" onclick="Portal.clearVisualElementLogo()">بازگردانی</button>
-            </div>
-            <input type="text" id="veIconEmojiInput" class="filter-input" style="padding:4px 8px;min-height:0" placeholder="یا ایموجی دلخواه (مثلاً 🎓، ⭐، 🏫)..." oninput="Portal.applyVisualIconEmoji(this.value)">
-          </div>
-        </div>
+      <!-- TAB 3: DIMENSIONS, SPACING, ORDER & RESPONSIVE VISIBILITY -->
+      <div id="vePane_layout" class="hidden" style="display:flex;flex-direction:column;gap:8px">
         <div class="ve-mini-grid-2">
           <div class="range-box" style="padding:6px 8px">
-            <div class="range-top" style="margin-bottom:2px"><span>اندازه لوگو/آیکون</span><span class="range-val" id="ve_lsz_val">خودکار</span></div>
-            <input type="range" id="ve_logoSize" min="18" max="80" step="2" oninput="Portal.applyVisualIconSizing()">
+            <div class="range-top" style="margin-bottom:2px"><span>فاصله داخلی عمودی</span><span class="range-val" id="ve_py_val">خودکار</span></div>
+            <input type="range" id="ve_padY" min="0" max="48" step="1" oninput="Portal.applyLiveInspectorStyle()">
           </div>
           <div class="range-box" style="padding:6px 8px">
-            <div class="range-top" style="margin-bottom:2px"><span>گردی قاب لوگو</span><span class="range-val" id="ve_lrd_val">خودکار</span></div>
-            <input type="range" id="ve_logoRadius" min="0" max="50" step="2" oninput="Portal.applyVisualIconSizing()">
+            <div class="range-top" style="margin-bottom:2px"><span>فاصله داخلی افقی</span><span class="range-val" id="ve_px_val">خودکار</span></div>
+            <input type="range" id="ve_padX" min="0" max="56" step="1" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>فاصله بیرونی بالا</span><span class="range-val" id="ve_mt_val">خودکار</span></div>
+            <input type="range" id="ve_marginTop" min="0" max="44" step="1" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>فاصله بیرونی پایین</span><span class="range-val" id="ve_mb_val">خودکار</span></div>
+            <input type="range" id="ve_marginBottom" min="0" max="44" step="1" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>حداقل ارتفاع</span><span class="range-val" id="ve_mh_val">خودکار</span></div>
+            <input type="range" id="ve_minHeight" min="20" max="260" step="2" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>عرض اختصاصی</span><span class="range-val" id="ve_wd_val">خودکار</span></div>
+            <input type="range" id="ve_width" min="60" max="520" step="4" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>ترتیب نمایش (Order)</span><span class="range-val" id="ve_ord_val">خودکار</span></div>
+            <input type="range" id="ve_flexOrder" min="-5" max="12" step="1" value="0" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+          <div class="range-box" style="padding:6px 8px">
+            <div class="range-top" style="margin-bottom:2px"><span>بزرگ‌نمایی (Scale)</span><span class="range-val" id="ve_sc_val">100%</span></div>
+            <input type="range" id="ve_scale" min="80" max="120" step="2" value="100" oninput="Portal.applyLiveInspectorStyle()">
+          </div>
+        </div>
+
+        <label class="toggle-chip" style="padding:5px 9px">
+          <input type="checkbox" id="ve_fullWidth" onchange="Portal.applyLiveInspectorStyle()">
+          <span>↔️ کشیدن عرض این عنصر به ۱۰۰٪ (تمام‌عرض)</span>
+        </label>
+
+        <div class="ve-sec-lbl">کنترل نمایش و مخفی‌سازی</div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <label class="toggle-chip" style="border-color:rgba(244,63,94,0.42);padding:5px 9px">
+            <input type="checkbox" id="ve_hidden" onchange="Portal.applyLiveInspectorStyle()">
+            <span>👁️‍🗨️ مخفی کردن کامل این بخش برای همه کاربران</span>
+          </label>
+          <label class="toggle-chip" style="padding:5px 9px">
+            <input type="checkbox" id="ve_hideMobile" onchange="Portal.applyLiveInspectorStyle()">
+            <span>📱 مخفی کردن فقط در گوشی موبایل</span>
+          </label>
+          <label class="toggle-chip" style="padding:5px 9px">
+            <input type="checkbox" id="ve_hideDesktop" onchange="Portal.applyLiveInspectorStyle()">
+            <span>💻 مخفی کردن فقط در کامپیوتر (دسکتاپ)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- TAB 4: LOGO, ICON & BACKGROUND IMAGE EDITOR -->
+      <div id="vePane_logo" class="hidden" style="display:flex;flex-direction:column;gap:9px">
+        <div id="veLogoNotice" class="ve-orig-box" style="margin-bottom:0">
+          می‌توانید برای لوگوها و آیکون‌ها تصویر یا ایموجی دلخواه بگذارید، و برای هر کارت، هدر، منو یا پس‌زمینه صفحه تصویر پس‌زمینه آپلود کنید.
+        </div>
+
+        <div id="veIconEditorSubBox">
+          <div class="logo-studio-row" style="margin-bottom:8px;padding:8px">
+            <div id="veLogoPreviewBox" class="logo-preview-frame" style="width:52px;height:52px;font-size:22px">🖼️</div>
+            <div style="flex:1;min-width:120px;display:flex;flex-direction:column;gap:6px">
+              <input type="file" id="veLogoFileInput" accept="image/*" class="hidden" onchange="Portal.handleVisualLogoUpload(event)">
+              <div style="display:flex;flex-wrap:wrap;gap:5px">
+                <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('veLogoFileInput').click()">🖼️ آپلود لوگو/آیکون</button>
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.clearVisualElementLogo()">بازگردانی</button>
+              </div>
+              <input type="text" id="veIconEmojiInput" class="filter-input" style="padding:4px 8px;min-height:0" placeholder="یا ایموجی دلخواه (مثلاً 🎓، ⭐، 🏫)..." oninput="Portal.applyVisualIconEmoji(this.value)">
+            </div>
+          </div>
+          <div class="ve-mini-grid-2">
+            <div class="range-box" style="padding:6px 8px">
+              <div class="range-top" style="margin-bottom:2px"><span>اندازه لوگو/آیکون</span><span class="range-val" id="ve_lsz_val">خودکار</span></div>
+              <input type="range" id="ve_logoSize" min="18" max="96" step="2" oninput="Portal.applyVisualIconSizing()">
+            </div>
+            <div class="range-box" style="padding:6px 8px">
+              <div class="range-top" style="margin-bottom:2px"><span>گردی قاب لوگو</span><span class="range-val" id="ve_lrd_val">خودکار</span></div>
+              <input type="range" id="ve_logoRadius" min="0" max="50" step="2" oninput="Portal.applyVisualIconSizing()">
+            </div>
+          </div>
+        </div>
+
+        <div class="ve-sec-lbl">تصویر پس‌زمینه این بخش / هدر / منو / صفحه</div>
+        <div class="logo-studio-row" style="margin-bottom:0;padding:8px">
+          <div id="veBgImgPreviewBox" class="logo-preview-frame" style="width:52px;height:52px;font-size:20px">🌄</div>
+          <div style="flex:1;min-width:120px;display:flex;flex-direction:column;gap:6px">
+            <input type="file" id="veBgImgFileInput" accept="image/*" class="hidden" onchange="Portal.handleVisualBgImageUpload(event)">
+            <div style="display:flex;flex-wrap:wrap;gap:5px">
+              <button type="button" class="btn btn-emerald btn-sm" onclick="document.getElementById('veBgImgFileInput').click()">🌄 آپلود تصویر پس‌زمینه</button>
+              <button type="button" class="btn btn-soft btn-sm" onclick="Portal.clearVisualBgImage()">حذف تصویر</button>
+            </div>
+            <select id="ve_bgSize" class="filter-input" style="padding:4px 8px;min-height:0" onchange="Portal.applyLiveInspectorStyle()">
+              <option value="cover">پر کردن کامل کادر (Cover)</option>
+              <option value="contain">نمایش کامل تصویر (Contain)</option>
+            </select>
           </div>
         </div>
       </div>
@@ -1458,9 +1864,25 @@
     </div>
   </div>
 
-  <script src="config.js?v=9.6.2"></script>
-  <script src="assets/security-shield.js?v=9.6.2"></script>
-  <script src="assets/student-importer.js?v=9.6.2"></script>
-  <script src="assets/portal.js?v=9.6.2"></script>
+  <!-- MODAL: EDITED VISUAL ELEMENTS & TEXTS MANAGER -->
+  <div id="veEditedModal" class="modal-backdrop hidden" data-ve-ignore="1" onclick="if(event.target===this) Portal.closeVisualEditedList()">
+    <div class="modal-box" data-ve-ignore="1">
+      <div class="modal-hdr">
+        <h3 class="card-title" style="margin:0">🗂️ فهرست تمام تغییرات بصری و نوشتاری پلتفرم</h3>
+        <button type="button" class="modal-close" onclick="Portal.closeVisualEditedList()">✕</button>
+      </div>
+      <div id="veEditedListBody" class="ve-edited-list"></div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-top:10px;padding-top:9px;border-top:1px solid var(--border)">
+        <button type="button" class="btn btn-rose btn-sm" onclick="Portal.resetAllVisualStyles()">🗑️ پاک کردن همه استایل‌ها</button>
+        <button type="button" class="btn btn-soft btn-sm" onclick="Portal.closeVisualEditedList()">بستن</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js?v=9.8"></script>
+  <script src="assets/security-shield.js?v=9.8"></script>
+  <script src="assets/student-importer.js?v=9.8"></script>
+  <script src="assets/msg-center.js?v=9.8"></script>
+  <script src="assets/portal.js?v=9.8"></script>
 </body>
 </html>

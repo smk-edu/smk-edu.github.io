@@ -1,9 +1,9 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '9.6.2';
+  var HUB_FRONTEND_VERSION = '9.8.0';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
-  var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_1';
+  var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
   var FONT_CDN_MAP = {
     Vazirmatn: '',
@@ -65,6 +65,7 @@
     admin_hero_sub: 'مدیریت سریع دانش‌آموزان، دسترسی سامانه‌ها، فضای ابری، پوسته و آمار ورود و خروج.',
     sidebar_modules_label: 'سامانه‌ها',
     custom_texts: {},
+    custom_titles: {},
     custom_styles: {},
     custom_icons: {}
   };
@@ -96,6 +97,7 @@
     tab_hubupdate: true, hub_live_patch: true, hub_backup_export: true, hub_backup_restore: true,
     tab_security: true, sec_edit_policy: true, sec_revoke_all: true, sec_view_alerts: true,
     tab_settings: true, set_change_admin_code: true, set_change_vault_pass: true, set_view_audit: true,
+    tab_messages: false, msg_reply: false, msg_delete: false,
     allowed_admin_modules: {},
     allowed_schools: []
   };
@@ -173,6 +175,13 @@
         { key: 'set_change_vault_pass', label: 'تغییر رمز اختصاصی گاوصندوق',           sub: 'امکان تغییر رمز گاوصندوق از داخل پنل', danger: true },
         { key: 'set_view_audit',        label: 'مشاهده تاریخچه امنیتی (Audit Log)',    sub: 'نمایش جدول کامل تاریخچه ورود، خروج و عملیات سیستم' }
       ]
+    },
+    {
+      id: 'messages', icon: '💬', title: 'پیام‌ها و گزارش‌های کاربران (به‌صورت پیش‌فرض فقط مدیر مادر)', tabKey: 'tab_messages',
+      items: [
+        { key: 'msg_reply',  label: 'پاسخ‌دهی به پیام‌ها (متن، صدا، عکس) و بستن گفتگو', sub: 'اگر غیرفعال باشد، این مدیر در صورت دیدن پیام‌ها فقط می‌تواند آن‌ها را بخواند' },
+        { key: 'msg_delete', label: 'حذف پیام‌های کاربران',                               sub: 'امکان حذف دائم پیام‌های دانش‌آموزان از صندوق', danger: true }
+      ]
     }
   ];
 
@@ -212,12 +221,24 @@
     veSelectedEl: null,
     veActiveTab: 'text',
     veUndoStack: [],
+    veRedoStack: [],
+    veCopiedStyle: null,
+    veInspectorSide: 'left',
     masterCodeConfigured: false,
     adminPermissions: extendObj(DEFAULT_ADMIN_PERMISSIONS, {}),
     adminAccounts: [],
     allKnownSchools: [],
     selectedPermAdminId: 'primary',
     editingAdminPerms: extendObj(DEFAULT_ADMIN_PERMISSIONS, {}),
+    msgConfig: { enabled: true, allow_voice: true, allow_image: true, max_voice_sec: 60 },
+    unreadMessagesCount: 0,
+    stuMessages: [],
+    admMessages: [],
+    stuMsgCategory: 'bug',
+    draftMsgAudio: { stu: '', rep: '' },
+    draftMsgImage: { stu: '', rep: '' },
+    activeMsgThread: null,
+    activeRecScope: '',
     importedCandidates: [],
     adminAuditLogs: [],
     auditShowLimit: 25,
@@ -1107,6 +1128,7 @@
       $('stuHeroWelcome').textContent = tpl.replace(/\{name\}/g, state.user.display_name || '');
     }
     ap.custom_texts = (ap.custom_texts && typeof ap.custom_texts === 'object') ? extendObj({}, ap.custom_texts) : {};
+    ap.custom_titles = (ap.custom_titles && typeof ap.custom_titles === 'object') ? extendObj({}, ap.custom_titles) : {};
     ap.custom_styles = (ap.custom_styles && typeof ap.custom_styles === 'object') ? cloneDeepSafe(ap.custom_styles) : {};
     ap.custom_icons = (ap.custom_icons && typeof ap.custom_icons === 'object') ? cloneDeepSafe(ap.custom_icons) : {};
     state.appearance = ap;
@@ -1235,6 +1257,7 @@
       admin_hero_sub: $('ap_admin_hero_sub').value.trim(),
       sidebar_modules_label: $('ap_sidebar_modules_label').value.trim() || 'سامانه‌ها',
       custom_texts: extendObj({}, (state.appearance && state.appearance.custom_texts) || {}),
+      custom_titles: extendObj({}, (state.appearance && state.appearance.custom_titles) || {}),
       custom_styles: cloneDeepSafe((state.appearance && state.appearance.custom_styles) || {}),
       custom_icons: cloneDeepSafe((state.appearance && state.appearance.custom_icons) || {}),
       standard_mobile_v81: true
@@ -1309,6 +1332,10 @@
     state.allKnownSchools = [];
     state.selectedPermAdminId = 'primary';
     state.editingAdminPerms = extendObj(DEFAULT_ADMIN_PERMISSIONS, {});
+    state.admMessages = [];
+    state.stuMessages = [];
+    state.unreadMessagesCount = 0;
+    if (window.SMMsgMedia && window.SMMsgMedia.isRecording()) window.SMMsgMedia.cancelRecording();
     var ph = document.querySelectorAll('.perm-hidden');
     for (var i = 0; i < ph.length; i++) ph[i].classList.remove('perm-hidden');
   }
@@ -1332,26 +1359,40 @@
 
 
   // =================================================================
-  // V9.1 FULL-PLATFORM GLOBAL CMS + LIVE VISUAL ELEMENT, LAYOUT & LOGO STUDIO
+  // V9.7 PRO CROSS-PAGE LIVE VISUAL STUDIO ENGINE (ALL PAGES, MODALS & ELEMENTS)
   // =================================================================
   function cloneDeepSafe(obj) {
     try { return JSON.parse(JSON.stringify(obj || {})); } catch (e) { return {}; }
   }
 
+  var loadedExtraFonts = {};
+  function ensureExtraFontLoaded(fontName) {
+    if (!fontName || fontName === 'Vazirmatn' || fontName === 'Tahoma' || loadedExtraFonts[fontName]) return;
+    var href = FONT_CDN_MAP[fontName];
+    if (!href) return;
+    loadedExtraFonts[fontName] = true;
+    var lnk = document.createElement('link');
+    lnk.rel = 'stylesheet';
+    lnk.href = href;
+    document.head.appendChild(lnk);
+  }
+
   var CMS_CATEGORIES = [
-    { id: 'all',        label: 'همه بخش‌ها' },
-    { id: 'edited',     label: '⭐ ویرایش‌شده‌ها' },
-    { id: 'auth',       label: 'صفحه ورود' },
-    { id: 'shell',      label: 'هدر و منو' },
-    { id: 'student',    label: 'پیشخوان دانش‌آموز' },
-    { id: 'dashboard',  label: 'داشبورد مدیریت' },
-    { id: 'students',   label: 'دانش‌آموزان' },
-    { id: 'modules',    label: 'مدیریت سامانه‌ها' },
-    { id: 'appearance', label: 'پوسته و ظاهر' },
-    { id: 'cloud',      label: 'فضای ابری و بکاپ' },
-    { id: 'security',   label: 'سپر امنیتی' },
-    { id: 'settings',   label: 'کد ورود و لاگ' },
-    { id: 'modals',     label: 'پنجره‌ها (مودال)' }
+    { id: 'all',         label: 'همه بخش‌ها' },
+    { id: 'edited',      label: '⭐ ویرایش‌شده‌ها' },
+    { id: 'auth',        label: 'صفحه ورود' },
+    { id: 'shell',       label: 'هدر و منو' },
+    { id: 'student',     label: 'پیشخوان دانش‌آموز' },
+    { id: 'dashboard',   label: 'داشبورد مدیریت' },
+    { id: 'students',    label: 'دانش‌آموزان' },
+    { id: 'modules',     label: 'مدیریت سامانه‌ها' },
+    { id: 'appearance',  label: 'پوسته و ظاهر' },
+    { id: 'cloud',       label: 'فضای ابری و بکاپ' },
+    { id: 'security',    label: 'سپر امنیتی' },
+    { id: 'settings',    label: 'کد ورود و لاگ' },
+    { id: 'messages',    label: 'پیام‌های کاربران' },
+    { id: 'permissions', label: 'مدیران و دسترسی‌ها' },
+    { id: 'modals',      label: 'پنجره‌ها (مودال)' }
   ];
 
   var CMS_CAT_LABEL_MAP = {};
@@ -1374,27 +1415,27 @@
     admHeroSub:     { apKey: 'admin_hero_sub',        inpId: 'ap_admin_hero_sub' }
   };
 
-  var DYNAMIC_SKIP_IDS = {
-    admStudentsTbody: 1, admStudentsMobCards: 1, admAuditTbody: 1, admAuditMobCards: 1,
-    admModulesManagerList: 1, admModulesLaunchGrid: 1, stuDynamicModulesGrid: 1,
-    secAlertsList: 1, vaultRestorePointsList: 1, admSchoolDist: 1, admGradeDist: 1,
-    admMajorDist: 1, admSecuritySummary: 1, smToastStack: 1, moduleIframe: 1,
-    printPreviewFrame: 1, jalaliPickerPop: 1, cmsFieldsList: 1, cmsCatBar: 1,
-    apPresetsGrid: 1, sm_modulesAccessBox: 1, admStudentsPager: 1, admAuditPager: 1,
-    veVisualDock: 1, veInspectorDrawer: 1, veFloatPill: 1, viewBoot: 1
+  // ONLY skip Visual Studio's own UI, iframes, toast stack & boot splash — NEVER block platform cards/grids!
+  var VE_INTERNAL_SKIP_IDS = {
+    smToastStack: 1, moduleIframe: 1, printPreviewFrame: 1, jalaliPickerPop: 1,
+    cmsFieldsList: 1, cmsCatBar: 1, apPresetsGrid: 1,
+    veVisualDock: 1, veInspectorDrawer: 1, veFloatPill: 1, veEditedModal: 1, msgImgLightbox: 1, viewBoot: 1
   };
 
+  // Dynamic live-data nodes: their STYLE/FONT/COLOR/PADDING is 100% editable, while their live text stays protected!
   var DYNAMIC_VALUE_IDS = {
     kpiStuTotal: 1, kpiStuActive: 1, kpiModTotal: 1, kpiIoTotal: 1,
     cmModKb: 1, cmRecInfo: 1, cmRpCnt: 1, cmPingMs: 1, cmLastSync: 1,
     hubVerFront: 1, hubVerApi: 1, hubCloudTotalKb: 1, hubVerPatch: 1,
     stuHeroDate: 1, admHeroDate: 1, stuModCountPill: 1, sbUserName: 1, sbUserMeta: 1,
-    admStuCountInfo: 1, secScoreBadge: 1, iframeTitle: 1, iframeSyncBadge: 1,
-    cloudAutoSaveBadge: 1, ap_base_font_val: 1, ap_mobile_scale_val: 1, ap_hdr_h_val: 1,
+    admStuCountInfo: 1, secScoreBadge: 1, permCountBadge: 1, adminsTotalBadge: 1,
+    iframeTitle: 1, iframeSyncBadge: 1, cloudAutoSaveBadge: 1,
+    ap_base_font_val: 1, ap_mobile_scale_val: 1, ap_hdr_h_val: 1,
     ap_sb_w_val: 1, ap_mob_h_val: 1, ap_logo_sz_val: 1, ap_logo_rad_val: 1,
     cmsEditedCountPill: 1, cmsStatsBadge: 1, newModAutoInspectBox: 1,
     newModInlineStatus: 1, upModInlineStatus: 1, hpInlineStatus: 1, bakInlineStatus: 1,
-    passInlineStatus: 1, emInlineStatus: 1, idleWarnText: 1
+    passInlineStatus: 1, emInlineStatus: 1, permInlineStatus: 1, aaInlineStatus: 1,
+    impInlineStatus: 1, idleWarnText: 1
   };
 
   function hashTextKey(str) {
@@ -1409,8 +1450,31 @@
     var cur = el;
     while (cur && cur.nodeType === 1) {
       if (cur.getAttribute && cur.getAttribute('data-ve-ignore') === '1') return true;
-      if (cur.id && DYNAMIC_SKIP_IDS[cur.id]) return true;
-      if (cur.classList && (cur.classList.contains('alert') || cur.classList.contains('inline-status') || cur.classList.contains('toast-item') || cur.classList.contains('pw-eye') || cur.classList.contains('code-eye-btn') || cur.classList.contains('date-cal-btn') || cur.classList.contains('modal-close'))) {
+      if (cur.id && VE_INTERNAL_SKIP_IDS[cur.id]) return true;
+      if (cur.classList && (cur.classList.contains('alert') || cur.classList.contains('inline-status') || cur.classList.contains('toast-item') || cur.classList.contains('pw-eye') || cur.classList.contains('code-eye-btn') || cur.classList.contains('date-cal-btn'))) {
+        return true;
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function isInsideNavigationChrome(el) {
+    var cur = el;
+    while (cur && cur.nodeType === 1) {
+      if (cur.id === 'sidebarNav' || cur.id === 'mobileNav' || cur.id === 'btnMobileDrawer') return true;
+      if (cur.classList && cur.classList.contains('sb-profile-close')) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function isStyleOnlyDynamicEl(el) {
+    if (!el) return false;
+    if (el.id && DYNAMIC_VALUE_IDS[el.id]) return true;
+    var cur = el;
+    while (cur && cur.nodeType === 1) {
+      if (cur.id === 'admStudentsTbody' || cur.id === 'admStudentsMobCards' || cur.id === 'admAuditTbody' || cur.id === 'admAuditMobCards' || cur.id === 'secAlertsList' || cur.id === 'vaultRestorePointsList' || cur.id === 'admSchoolDist' || cur.id === 'admGradeDist' || cur.id === 'admMajorDist' || cur.id === 'admSecuritySummary' || cur.id === 'adminsListGrid' || cur.id === 'permGroupsGrid' || cur.id === 'admModulesLaunchGrid' || cur.id === 'admModulesManagerList' || cur.id === 'stuDynamicModulesGrid' || cur.id === 'impPreviewList') {
         return true;
       }
       cur = cur.parentElement;
@@ -1431,8 +1495,10 @@
       if (id === 'secAdmHubUpdate') return 'cloud';
       if (id === 'secAdmSecurity') return 'security';
       if (id === 'secAdmSettings') return 'settings';
-      if (id === 'studentModal' || id === 'moduleEditModal' || id === 'printPreviewModal' || id === 'pwaModal') return 'modals';
-      if (id === 'rightSidebar' || id === 'mobileNav' || id === 'mainTopHeader' || cur.tagName === 'HEADER') return 'shell';
+      if (id === 'secAdmMessages' || id === 'secStuMessages') return 'messages';
+      if (id === 'secAdmPermissions' || id === 'secAdmNoPerm') return 'permissions';
+      if (id === 'studentModal' || id === 'adminAccountModal' || id === 'importStudentsModal' || id === 'moduleEditModal' || id === 'printPreviewModal' || id === 'pwaModal' || id === 'msgThreadModal') return 'modals';
+      if (id === 'rightSidebar' || id === 'mobileNav' || id === 'mainTopHeader' || id === 'mainViewport' || cur.tagName === 'HEADER') return 'shell';
       cur = cur.parentElement;
     }
     return 'shell';
@@ -1442,15 +1508,27 @@
     if (!el || el.nodeType !== 1) return false;
     var id = el.id || '';
     if (id === 'hdrLogoWrap' || id === 'authLogoWrap' || id === 'sbAvatar') return true;
-    if (el.classList && (el.classList.contains('nav-ico') || el.classList.contains('mob-ico') || el.classList.contains('kpi-icon') || el.classList.contains('mod-icon-box'))) return true;
+    if (el.classList && (el.classList.contains('nav-ico') || el.classList.contains('mob-ico') || el.classList.contains('kpi-icon') || el.classList.contains('mod-icon-box') || el.classList.contains('admin-acc-ava'))) return true;
     return false;
   }
 
   function isZoneOrBoxElement(el) {
     if (!el || el.nodeType !== 1) return false;
     var id = el.id || '';
-    if (id === 'mainTopHeader' || id === 'rightSidebar' || id === 'mobileNav') return true;
-    if (el.classList && (el.classList.contains('card') || el.classList.contains('hero-banner') || el.classList.contains('kpi') || el.classList.contains('cloud-card') || el.classList.contains('sec-score-banner') || el.classList.contains('sb-profile') || el.classList.contains('auth-card') || el.classList.contains('auth-hdr') || el.classList.contains('field') || el.classList.contains('toggle-chip') || el.classList.contains('students-toolbar'))) {
+    if (id === 'mainTopHeader' || id === 'rightSidebar' || id === 'mobileNav' || id === 'mainViewport') return true;
+    if (el.classList && (
+      el.classList.contains('card') || el.classList.contains('hero-banner') || el.classList.contains('kpi') ||
+      el.classList.contains('cloud-card') || el.classList.contains('cloud-metric-box') ||
+      el.classList.contains('sec-score-banner') || el.classList.contains('perm-banner') ||
+      el.classList.contains('perm-card') || el.classList.contains('perm-row') || el.classList.contains('perm-presets-bar') ||
+      el.classList.contains('perm-target-strip') || el.classList.contains('school-scope-box') ||
+      el.classList.contains('admin-acc-card') || el.classList.contains('mod-card') ||
+      el.classList.contains('sb-profile') || el.classList.contains('auth-card') || el.classList.contains('auth-hdr') ||
+      el.classList.contains('field') || el.classList.contains('toggle-chip') || el.classList.contains('switch-pill') ||
+      el.classList.contains('students-toolbar') || el.classList.contains('bulk-mod-bar') ||
+      el.classList.contains('modal-box') || el.classList.contains('modal-hdr') || el.classList.contains('iframe-toolbar') ||
+      el.classList.contains('desktop-table-wrap') || el.classList.contains('stu-mob-card') || el.classList.contains('smart-file-box')
+    )) {
       return true;
     }
     return false;
@@ -1462,21 +1540,33 @@
     if (id === 'mainTopHeader') return 'هدر بالا';
     if (id === 'rightSidebar') return 'منوی سمت راست';
     if (id === 'mobileNav') return 'نوار پایین گوشی';
+    if (id === 'mainViewport') return 'پس‌زمینه کل صفحه';
     if (id === 'hdrLogoWrap' || id === 'authLogoWrap') return 'لوگوی اصلی';
     if (id === 'sbAvatar') return 'آواتار پروفایل';
     if (el.classList) {
       if (el.classList.contains('sb-profile')) return 'کادر پروفایل منو';
-      if (el.classList.contains('hero-banner')) return 'بنر خوشامدگویی';
+      if (el.classList.contains('hero-banner')) return 'بنر اصلی';
       if (el.classList.contains('kpi')) return 'کارت آماری';
       if (el.classList.contains('kpi-icon')) return 'آیکون کارت آماری';
       if (el.classList.contains('cloud-card')) return 'کارت فضای ابری';
+      if (el.classList.contains('cloud-metric-box')) return 'کادر متریک ابری';
       if (el.classList.contains('sec-score-banner')) return 'بنر امتیاز امنیتی';
+      if (el.classList.contains('perm-banner')) return 'بنر مدیریت مدیران';
+      if (el.classList.contains('perm-card')) return 'کارت مجوز دسترسی';
+      if (el.classList.contains('perm-row')) return 'ردیف کلید دسترسی';
+      if (el.classList.contains('admin-acc-card')) return 'کارت مدیر';
+      if (el.classList.contains('mod-card')) return 'کارت سامانه';
+      if (el.classList.contains('modal-box')) return 'پنجره بازشو (مودال)';
+      if (el.classList.contains('modal-hdr')) return 'هدر پنجره بازشو';
+      if (el.classList.contains('iframe-toolbar')) return 'نوار بالای سامانه';
       if (el.classList.contains('card')) return 'کارت / بخش';
       if (el.classList.contains('field')) return 'کادر فیلد';
       if (el.classList.contains('nav-ico') || el.classList.contains('mob-ico')) return 'آیکون منو';
       if (el.classList.contains('nav-item') || el.classList.contains('mob-btn')) return 'دکمه منو';
       if (el.classList.contains('auth-card')) return 'کارت صفحه ورود';
       if (el.classList.contains('auth-hdr')) return 'هدر صفحه ورود';
+      if (el.classList.contains('desktop-table-wrap')) return 'کادر جدول';
+      if (el.classList.contains('stu-mob-card')) return 'کارت دانش‌آموز';
     }
     var tag = (el.tagName || '').toUpperCase();
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return 'فیلد ورودی';
@@ -1540,7 +1630,6 @@
     } else if (el.parentElement && el.parentElement.getAttribute && el.parentElement.getAttribute('data-nav-key')) {
       key = (isIcon ? 'navico:' : 'nav:') + el.parentElement.getAttribute('data-nav-key');
     } else {
-      // Deterministic path-based key for boxes/cards/fields/icons without an ID
       var parentEl = el.parentElement;
       var sibIdx = 0;
       if (parentEl) {
@@ -1555,13 +1644,13 @@
 
     el.dataset.htKey = key;
     if (el.dataset.htOrig === undefined) el.dataset.htOrig = orig;
+    if (el.dataset.htOrigTitle === undefined) el.dataset.htOrigTitle = String(el.getAttribute('title') || '');
     if (isIcon && el.dataset.htOrigHtml === undefined) el.dataset.htOrigHtml = el.innerHTML;
     el.dataset.htKind = isPh ? 'placeholder' : (isIcon ? 'icon' : (isBox ? 'box' : 'text'));
     el.dataset.htCat = cat;
     return key;
   }
 
-  // Enhanced target resolver: supports Texts, Inputs/Selects, Logos/Icons, Buttons, Cards, Header, Sidebar & Bottom Nav!
   function resolveEditableTarget(rawEl, allowBoxes) {
     if (!rawEl || rawEl.nodeType !== 1) return null;
     if (isIgnoredForCms(rawEl)) return null;
@@ -1581,7 +1670,7 @@
     }
 
     var steps = 0;
-    while (cur && cur.nodeType === 1 && steps < 4) {
+    while (cur && cur.nodeType === 1 && steps < 5) {
       if (isIgnoredForCms(cur)) return null;
       if (isIconOrLogoElement(cur)) return cur;
       var t = (cur.tagName || '').toUpperCase();
@@ -1598,9 +1687,12 @@
         if (lblSp) return lblSp;
       }
       if (t === 'LABEL' && cur.querySelector('input[type="checkbox"]')) {
+        if (allowBoxes && cur.classList && (cur.classList.contains('perm-row') || cur.classList.contains('switch-pill') || cur.classList.contains('toggle-chip'))) {
+          return cur;
+        }
         var spans = cur.querySelectorAll('span');
         for (var si = spans.length - 1; si >= 0; si--) {
-          if (!spans[si].classList.contains('switch-track') && !spans[si].classList.contains('req') && spans[si].textContent.trim()) {
+          if (!spans[si].classList.contains('switch-track') && !spans[si].classList.contains('perm-switch') && !spans[si].classList.contains('req') && spans[si].textContent.trim()) {
             return spans[si];
           }
         }
@@ -1611,7 +1703,7 @@
       }
       if ((t === 'SPAN' || t === 'DIV') && cur.children.length === 0) {
         var txt = (cur.textContent || '').trim();
-        if (txt.length >= 2 && !/^[۰-۹0-9%+\-\s.:/—]+$/.test(txt)) return cur;
+        if (txt.length >= 1 && (allowBoxes || !/^[۰-۹0-9%+\-\s.:/—]+$/.test(txt))) return cur;
       }
       if (allowBoxes && isZoneOrBoxElement(cur)) return cur;
       cur = cur.parentElement;
@@ -1626,13 +1718,13 @@
     ensureElementCmsKey(el);
     chain.push(el);
     var cur = el.parentElement;
-    while (cur && cur.nodeType === 1 && chain.length < 4) {
+    while (cur && cur.nodeType === 1 && chain.length < 5) {
       if (isIgnoredForCms(cur)) break;
       if (isZoneOrBoxElement(cur) || (cur.classList && (cur.classList.contains('nav-item') || cur.classList.contains('mob-btn') || cur.classList.contains('hdr-btn')))) {
         ensureElementCmsKey(cur);
         chain.push(cur);
       }
-      if (cur.id === 'mainTopHeader' || cur.id === 'rightSidebar' || cur.id === 'mobileNav' || cur.id === 'viewAuth') break;
+      if (cur.id === 'mainTopHeader' || cur.id === 'rightSidebar' || cur.id === 'mobileNav' || cur.id === 'mainViewport' || cur.id === 'viewAuth') break;
       cur = cur.parentElement;
     }
     return chain;
@@ -1654,7 +1746,7 @@
     for (var i = 0; i < rawList.length; i++) {
       var cand = resolveEditableTarget(rawList[i], false);
       if (!cand || seenEls.indexOf(cand) !== -1) continue;
-      if (cand.id && DYNAMIC_VALUE_IDS[cand.id]) continue;
+      if (isStyleOnlyDynamicEl(cand)) continue;
       if (cand.id === 'btnThemeToggle' || cand.id === 'btnAuthTheme') continue;
       if (isIconOrLogoElement(cand)) continue;
       var key = ensureElementCmsKey(cand);
@@ -1668,7 +1760,7 @@
   }
 
   function ensureAllLandmarksKeyed() {
-    var q = '#mainTopHeader, #rightSidebar, #mobileNav, #hdrLogoWrap, #authLogoWrap, #sbAvatar, .sb-profile, .hero-banner, .card, .kpi, .kpi-icon, .cloud-card, .sec-score-banner, .field, .nav-item, .nav-ico, .mob-btn, .mob-ico, .hdr-btn, .auth-card, .auth-hdr, .students-toolbar, .toggle-chip';
+    var q = '#mainTopHeader, #rightSidebar, #mobileNav, #mainViewport, #hdrLogoWrap, #authLogoWrap, #sbAvatar, .sb-profile, .hero-banner, .card, .kpi, .kpi-icon, .cloud-card, .cloud-metric-box, .sec-score-banner, .perm-banner, .perm-card, .perm-row, .perm-presets-bar, .perm-target-strip, .school-scope-box, .admin-acc-card, .admin-acc-ava, .mod-card, .mod-icon-box, .field, .nav-item, .nav-ico, .mob-btn, .mob-ico, .hdr-btn, .auth-card, .auth-hdr, .students-toolbar, .bulk-mod-bar, .toggle-chip, .switch-pill, .modal-box, .modal-hdr, .iframe-toolbar, .desktop-table-wrap, .stu-mob-card, .smart-file-box';
     var list = document.querySelectorAll(q);
     for (var i = 0; i < list.length; i++) {
       if (!isIgnoredForCms(list[i])) ensureElementCmsKey(list[i]);
@@ -1677,31 +1769,43 @@
 
   function applyAllCustomTexts() {
     var ct = (state.appearance && state.appearance.custom_texts) ? state.appearance.custom_texts : {};
+    var ctit = (state.appearance && state.appearance.custom_titles) ? state.appearance.custom_titles : {};
     var els = collectAllEditableDomElements();
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
       var key = el.dataset.htKey;
       if (!key) continue;
-      if (el.id && CORE_ID_TO_AP_KEY[el.id]) continue;
-      if (Object.prototype.hasOwnProperty.call(ct, key) && ct[key] !== undefined && ct[key] !== '') {
-        setDirectVisibleText(el, ct[key]);
-      } else if (el.dataset.htOrig !== undefined) {
-        if (getDirectVisibleText(el) !== el.dataset.htOrig) setDirectVisibleText(el, el.dataset.htOrig);
+      if (!(el.id && CORE_ID_TO_AP_KEY[el.id])) {
+        if (Object.prototype.hasOwnProperty.call(ct, key) && ct[key] !== undefined && ct[key] !== '') {
+          setDirectVisibleText(el, ct[key]);
+        } else if (el.dataset.htOrig !== undefined) {
+          if (getDirectVisibleText(el) !== el.dataset.htOrig) setDirectVisibleText(el, el.dataset.htOrig);
+        }
+      }
+    }
+    // Apply custom hover tooltips
+    var allKeyed = document.querySelectorAll('[data-ht-key]');
+    for (var j = 0; j < allKeyed.length; j++) {
+      var kel = allKeyed[j];
+      var kk = kel.dataset.htKey;
+      if (kk && Object.prototype.hasOwnProperty.call(ctit, kk) && ctit[kk]) {
+        kel.setAttribute('title', ctit[kk]);
+      } else if (kel.dataset.htOrigTitle !== undefined && kel.getAttribute('title') !== kel.dataset.htOrigTitle) {
+        if (kel.dataset.htOrigTitle) kel.setAttribute('title', kel.dataset.htOrigTitle);
+        else kel.removeAttribute('title');
       }
     }
   }
 
-  // Generate dynamic CSS rules for custom_styles + apply custom_icons live!
   function applyAllVisualOverrides() {
     ensureAllLandmarksKeyed();
     var stylesMap = (state.appearance && state.appearance.custom_styles) ? state.appearance.custom_styles : {};
     var iconsMap  = (state.appearance && state.appearance.custom_icons)  ? state.appearance.custom_icons  : {};
 
-    // 1. Build clean scoped CSS rules into #hubVisualStylesTag
     var cssLines = [];
     var allKeyed = document.querySelectorAll('[data-ht-key]');
     for (var k = 0; k < allKeyed.length; k++) {
-      allKeyed[k].classList.remove('ve-user-hidden');
+      allKeyed[k].classList.remove('ve-user-hidden', 've-user-hide-mobile', 've-user-hide-desktop');
     }
 
     for (var sk in stylesMap) {
@@ -1711,17 +1815,37 @@
       var sel = '[data-ht-key="' + sk.replace(/"/g, '') + '"]';
       var props = [];
 
-      if (st.bg && st.bg2) props.push('background: linear-gradient(125deg, ' + st.bg + ', ' + st.bg2 + ') !important');
-      else if (st.bg === 'transparent') props.push('background: transparent !important');
-      else if (st.bg) props.push('background: ' + st.bg + ' !important');
+      // Background: Image > Gradient > Solid > Transparent
+      var ang = (st.bgAngle !== undefined && st.bgAngle !== '') ? Number(st.bgAngle) : 125;
+      if (st.bgImage && isValidLogoDataUrl(st.bgImage)) {
+        var szMode = st.bgSize === 'contain' ? 'contain' : 'cover';
+        props.push('background-image: url("' + st.bgImage.replace(/"/g, '') + '") !important');
+        props.push('background-size: ' + szMode + ' !important');
+        props.push('background-position: center !important');
+        props.push('background-repeat: no-repeat !important');
+        if (st.bg && st.bg !== 'transparent') props.push('background-color: ' + st.bg + ' !important');
+      } else if (st.bg && st.bg2) {
+        props.push('background: linear-gradient(' + ang + 'deg, ' + st.bg + ', ' + st.bg2 + ') !important');
+      } else if (st.bg === 'transparent') {
+        props.push('background: transparent !important');
+      } else if (st.bg) {
+        props.push('background: ' + st.bg + ' !important');
+      }
+
+      if (st.backdropBlur !== undefined && st.backdropBlur !== '' && Number(st.backdropBlur) > 0) {
+        props.push('-webkit-backdrop-filter: blur(' + st.backdropBlur + 'px) !important');
+        props.push('backdrop-filter: blur(' + st.backdropBlur + 'px) !important');
+      }
 
       if (st.color) props.push('color: ' + st.color + ' !important');
       if (st.borderColor) props.push('border-color: ' + st.borderColor + ' !important');
       if (st.borderWidth !== undefined && st.borderWidth !== '') {
         props.push('border-width: ' + st.borderWidth + 'px !important');
-        if (Number(st.borderWidth) > 0) props.push('border-style: solid !important');
+        if (Number(st.borderWidth) > 0 && !st.borderStyle) props.push('border-style: solid !important');
       }
+      if (st.borderStyle) props.push('border-style: ' + st.borderStyle + ' !important');
       if (st.radius !== undefined && st.radius !== '') props.push('border-radius: ' + st.radius + 'px !important');
+
       if (st.padY !== undefined && st.padY !== '') {
         props.push('padding-top: ' + st.padY + 'px !important');
         props.push('padding-bottom: ' + st.padY + 'px !important');
@@ -1730,28 +1854,62 @@
         props.push('padding-right: ' + st.padX + 'px !important');
         props.push('padding-left: ' + st.padX + 'px !important');
       }
+      if (st.marginTop !== undefined && st.marginTop !== '') props.push('margin-top: ' + st.marginTop + 'px !important');
+      if (st.marginBottom !== undefined && st.marginBottom !== '') props.push('margin-bottom: ' + st.marginBottom + 'px !important');
+
+      if (st.fontFamily) {
+        ensureExtraFontLoaded(st.fontFamily);
+        var fStack = st.fontFamily === 'Tahoma' ? "Tahoma, sans-serif" : ("'" + st.fontFamily + "', 'Vazirmatn', Tahoma, sans-serif");
+        props.push('font-family: ' + fStack + ' !important');
+      }
       if (st.fontSize !== undefined && st.fontSize !== '') props.push('font-size: ' + st.fontSize + 'px !important');
       if (st.fontWeight) props.push('font-weight: ' + st.fontWeight + ' !important');
+      if (st.lineHeight !== undefined && st.lineHeight !== '') props.push('line-height: ' + st.lineHeight + ' !important');
+      if (st.letterSpacing !== undefined && st.letterSpacing !== '') props.push('letter-spacing: ' + st.letterSpacing + 'px !important');
+      if (st.fontStyle) props.push('font-style: ' + st.fontStyle + ' !important');
+      if (st.textDecoration) props.push('text-decoration: ' + st.textDecoration + ' !important');
       if (st.textAlign) props.push('text-align: ' + st.textAlign + ' !important');
+
       if (st.minHeight !== undefined && st.minHeight !== '') props.push('min-height: ' + st.minHeight + 'px !important');
-      if (st.width !== undefined && st.width !== '') {
+      if (st.fullWidth === true) {
+        props.push('width: 100% !important');
+      } else if (st.width !== undefined && st.width !== '') {
         props.push('width: ' + st.width + 'px !important');
         if (sk === 'id:rightSidebar') props.push('flex-basis: ' + st.width + 'px !important');
       }
+      if (st.maxWidth !== undefined && st.maxWidth !== '') props.push('max-width: ' + st.maxWidth + 'px !important');
+      if (st.flexOrder !== undefined && st.flexOrder !== '') props.push('order: ' + st.flexOrder + ' !important');
+      if (st.scale !== undefined && st.scale !== '' && Number(st.scale) !== 100) {
+        props.push('transform: scale(' + (Number(st.scale) / 100) + ') !important');
+      }
       if (st.opacity !== undefined && st.opacity !== '') props.push('opacity: ' + (Number(st.opacity) / 100) + ' !important');
+
       if (st.shadow === 'none') props.push('box-shadow: none !important');
       else if (st.shadow === 'soft') props.push('box-shadow: 0 6px 18px -6px rgba(15,23,42,0.16) !important');
-      else if (st.shadow === 'elevated') props.push('box-shadow: 0 18px 40px -10px rgba(15,23,42,0.34) !important');
+      else if (st.shadow === 'medium') props.push('box-shadow: 0 12px 28px -8px rgba(15,23,42,0.26) !important');
+      else if (st.shadow === 'elevated') props.push('box-shadow: 0 20px 44px -10px rgba(15,23,42,0.38) !important');
+      else if (st.shadow === 'glow') props.push('box-shadow: 0 0 24px rgba(var(--accent-rgb), 0.48) !important');
 
       if (props.length) cssLines.push(sel + ' { ' + props.join('; ') + '; }');
 
-      if (st.hidden === true) {
+      // Hover rules!
+      var hProps = [];
+      if (st.hoverBg) hProps.push('background: ' + st.hoverBg + ' !important');
+      if (st.hoverColor) hProps.push('color: ' + st.hoverColor + ' !important');
+      if (hProps.length) cssLines.push(sel + ':hover { ' + hProps.join('; ') + '; }');
+
+      // Visibility flags
+      if (st.hidden === true || st.hideMobile === true || st.hideDesktop === true) {
         var hEls = document.querySelectorAll(sel);
-        for (var hi = 0; hi < hEls.length; hi++) hEls[hi].classList.add('ve-user-hidden');
+        for (var hi = 0; hi < hEls.length; hi++) {
+          if (st.hidden === true) hEls[hi].classList.add('ve-user-hidden');
+          if (st.hideMobile === true) hEls[hi].classList.add('ve-user-hide-mobile');
+          if (st.hideDesktop === true) hEls[hi].classList.add('ve-user-hide-desktop');
+        }
       }
     }
 
-    // 2. Apply custom_icons & logo sizing
+    // Apply custom_icons & logo sizing
     var iconEls = document.querySelectorAll('[data-ht-kind="icon"]');
     for (var ii = 0; ii < iconEls.length; ii++) {
       var ie = iconEls[ii];
@@ -1789,14 +1947,19 @@
 
   function updateCmsEditedBadge() {
     var ct = (state.appearance && state.appearance.custom_texts)  ? Object.keys(state.appearance.custom_texts).length  : 0;
+    var cti = (state.appearance && state.appearance.custom_titles) ? Object.keys(state.appearance.custom_titles).length : 0;
     var cs = (state.appearance && state.appearance.custom_styles) ? Object.keys(state.appearance.custom_styles).length : 0;
     var ci = (state.appearance && state.appearance.custom_icons)  ? Object.keys(state.appearance.custom_icons).length  : 0;
-    var total = ct + cs + ci;
+    var total = ct + cti + cs + ci;
     var pill = $('cmsEditedCountPill');
     if (pill) {
-      pill.textContent = toFa(total) + ' تغییر سفارشی (' + toFa(ct) + ' متن • ' + toFa(cs + ci) + ' استایل/لوگو)';
+      pill.textContent = toFa(total) + ' تغییر سفارشی (' + toFa(ct + cti) + ' متن • ' + toFa(cs + ci) + ' استایل/لوگو)';
       pill.className = total > 0 ? 'pill pill-green' : 'pill pill-indigo';
     }
+    var btnLst = $('veBtnEditedList');
+    if (btnLst) btnLst.textContent = '🗂️ تغییرات (' + toFa(total) + ')';
+    if ($('veBtnUndo')) $('veBtnUndo').disabled = !state.veUndoStack || state.veUndoStack.length === 0;
+    if ($('veBtnRedo')) $('veBtnRedo').disabled = !state.veRedoStack || state.veRedoStack.length === 0;
   }
 
   function renderCmsCategoriesBar() {
@@ -1810,13 +1973,20 @@
     bar.innerHTML = html;
   }
 
-  function pushVeUndoSnapshot() {
-    state.veUndoStack.push({
+  function captureVeSnapshot() {
+    return {
       custom_texts: cloneDeepSafe(state.appearance.custom_texts || {}),
+      custom_titles: cloneDeepSafe(state.appearance.custom_titles || {}),
       custom_styles: cloneDeepSafe(state.appearance.custom_styles || {}),
       custom_icons: cloneDeepSafe(state.appearance.custom_icons || {})
-    });
-    if (state.veUndoStack.length > 25) state.veUndoStack.shift();
+    };
+  }
+
+  function pushVeUndoSnapshot() {
+    state.veUndoStack.push(captureVeSnapshot());
+    if (state.veUndoStack.length > 30) state.veUndoStack.shift();
+    state.veRedoStack = [];
+    updateCmsEditedBadge();
   }
 
   function triggerCmsAutoSave() {
@@ -1830,7 +2000,17 @@
     }
   }
 
-  // Visual Hover & Click Capture Handlers
+  function syncVeJumpDropdown(val) {
+    var sel = $('veJumpSelect');
+    if (!sel) return;
+    if (val) {
+      sel.value = val;
+      if (sel.selectedIndex === -1) sel.selectedIndex = 0;
+    } else {
+      sel.selectedIndex = 0;
+    }
+  }
+
   function clearVeHover() {
     if (state.veHoverEl) {
       state.veHoverEl.classList.remove('ve-hover-target');
@@ -1853,7 +2033,7 @@
     var rect = el.getBoundingClientRect();
     if (rect.width === 0 && rect.height === 0) { pill.classList.add('hidden'); return; }
     var top = Math.max(26, rect.top - 4);
-    var left = Math.min(window.innerWidth - 140, Math.max(8, rect.left + (rect.width / 2) - 65));
+    var left = Math.min(window.innerWidth - 150, Math.max(8, rect.left + (rect.width / 2) - 68));
     pill.style.top = top + 'px';
     pill.style.left = left + 'px';
     pill.textContent = '🎨 ویرایش ' + describeElementFa(el);
@@ -1861,7 +2041,11 @@
   }
 
   function onVeMouseOver(ev) {
-    if (!state.veActive || state.veSubMode !== 'pick') return;
+    if (!state.veActive || state.veSubMode === 'nav') return;
+    if (state.veSubMode === 'pick' && isInsideNavigationChrome(ev.target)) {
+      clearVeHover();
+      return;
+    }
     var target = resolveEditableTarget(ev.target, true);
     if (!target) { clearVeHover(); return; }
     ensureElementCmsKey(target);
@@ -1874,8 +2058,13 @@
   }
 
   function onVeClickCapture(ev) {
-    if (!state.veActive || state.veSubMode !== 'pick') return;
+    if (!state.veActive || state.veSubMode === 'nav') return;
+    // Holding Alt lets any button/link perform its normal action even in edit mode!
+    if (ev.altKey) return;
     if (isIgnoredForCms(ev.target)) return;
+    // In 'pick' mode (DEFAULT), sidebar & mobile navigation ALWAYS work freely so user can roam across ALL pages!
+    if (state.veSubMode === 'pick' && isInsideNavigationChrome(ev.target)) return;
+
     var target = resolveEditableTarget(ev.target, true);
     if (!target) return;
     ensureElementCmsKey(target);
@@ -1887,11 +2076,42 @@
   }
 
   var veEventsBound = false;
+  var veDragBound = false;
   function bindVeListenersOnce() {
-    if (veEventsBound) return;
-    veEventsBound = true;
-    document.addEventListener('mouseover', onVeMouseOver, true);
-    document.addEventListener('click', onVeClickCapture, true);
+    if (!veEventsBound) {
+      veEventsBound = true;
+      document.addEventListener('mouseover', onVeMouseOver, true);
+      document.addEventListener('click', onVeClickCapture, true);
+    }
+    if (!veDragBound) {
+      veDragBound = true;
+      var hdr = $('veInspHeader');
+      var box = $('veInspectorDrawer');
+      if (hdr && box) {
+        var dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+        hdr.addEventListener('mousedown', function (e) {
+          if (window.innerWidth <= 768) return;
+          if (e.target && e.target.closest && e.target.closest('button')) return;
+          dragging = true;
+          var r = box.getBoundingClientRect();
+          startX = e.clientX; startY = e.clientY;
+          origLeft = r.left; origTop = r.top;
+          box.classList.remove('is-right');
+          box.style.right = 'auto';
+          box.style.left = origLeft + 'px';
+          box.style.top = origTop + 'px';
+          e.preventDefault();
+        });
+        document.addEventListener('mousemove', function (e) {
+          if (!dragging) return;
+          var nl = Math.min(window.innerWidth - 120, Math.max(6, origLeft + (e.clientX - startX)));
+          var nt = Math.min(window.innerHeight - 80, Math.max(6, origTop + (e.clientY - startY)));
+          box.style.left = nl + 'px';
+          box.style.top = nt + 'px';
+        });
+        document.addEventListener('mouseup', function () { dragging = false; });
+      }
+    }
   }
 
   function applyHubRuntimePatch() {
@@ -1916,7 +2136,7 @@
   }
 
   function hideAllSections() {
-    var ids = ['secStuHome', 'secModuleHost', 'secAdmDashboard', 'secAdmStudents', 'secAdmAppearance', 'secAdmModules', 'secAdmHubUpdate', 'secAdmSecurity', 'secAdmSettings', 'secAdmPermissions', 'secAdmNoPerm'];
+    var ids = ['secStuHome', 'secStuMessages', 'secModuleHost', 'secAdmDashboard', 'secAdmStudents', 'secAdmAppearance', 'secAdmModules', 'secAdmHubUpdate', 'secAdmSecurity', 'secAdmSettings', 'secAdmMessages', 'secAdmPermissions', 'secAdmNoPerm'];
     for (var i = 0; i < ids.length; i++) {
       var el = $(ids[i]);
       if (el) el.classList.add('hidden');
@@ -1950,6 +2170,7 @@
     if (permKey.indexOf('hub_') === 0 && p.tab_hubupdate === false) return false;
     if (permKey.indexOf('sec_') === 0 && p.tab_security === false) return false;
     if (permKey.indexOf('set_') === 0 && p.tab_settings === false) return false;
+    if (permKey.indexOf('msg_') === 0 && p.tab_messages === false) return false;
     return true;
   }
 
@@ -1974,6 +2195,7 @@
       ['appearance', 'tab_appearance'],
       ['hubupdate',  'tab_hubupdate'],
       ['security',   'tab_security'],
+      ['messages',   'tab_messages'],
       ['settings',   'tab_settings']
     ];
     for (var i = 0; i < order.length; i++) {
@@ -2146,20 +2368,23 @@
     var mobItems = [];
     var modsLbl = (state.appearance && state.appearance.sidebar_modules_label) || 'سامانه‌ها';
 
-    function pushSb(id, icon, label, fullTitle, fn, logoUrl) {
+    function pushSb(id, icon, label, fullTitle, fn, logoUrl, badgeNum) {
       var isAct = (state.activeSection === id);
       var hasLg = isValidLogoDataUrl(logoUrl);
       var icoHtml = hasLg
         ? '<span class="nav-ico has-logo"><img src="' + escHtml(logoUrl) + '" alt=""></span>'
         : '<span class="nav-ico">' + escHtml(icon) + '</span>';
+      var bNum = Number(badgeNum || 0);
+      var badgeHtml = bNum > 0 ? ('<span class="nav-unread-badge">' + toFa(bNum > 99 ? '99+' : bNum) + '</span>') : '';
       sbHtml += '<button type="button" data-nav-key="sb_' + escHtml(id) + '" class="nav-item' + (isAct ? ' active' : '') + '" onclick="Portal.closeMobileDrawer();' + fn + '" title="' + escHtml(fullTitle || label) + '">' +
-        icoHtml + '<span class="nav-txt">' + escHtml(label) + '</span></button>';
+        icoHtml + '<span class="nav-txt">' + escHtml(label) + '</span>' + badgeHtml + '</button>';
     }
 
     if (state.user.role === 'admin') {
       var coreTabDefs = [
         { id: 'adm_dashboard',  perm: 'tab_dashboard',  icon: '📊', label: 'داشبورد',          mobLbl: 'داشبورد',    full: 'داشبورد مرکزی',           fn: "Portal.showAdminTab('dashboard')" },
         { id: 'adm_students',   perm: 'tab_students',   icon: '🎓', label: 'دانش‌آموزان',       mobLbl: 'دانش‌آموزان', full: 'دانش‌آموزان و کدها',      fn: "Portal.showAdminTab('students')" },
+        { id: 'adm_messages',   perm: 'tab_messages',   icon: '💬', label: 'پیام‌های کاربران',  mobLbl: 'پیام‌ها',     full: 'صندوق پیام‌ها و گزارش‌های کاربران', fn: "Portal.showAdminTab('messages')", badge: true },
         { id: 'adm_modules',    perm: 'tab_modules',    icon: '🧩', label: 'مدیریت سامانه‌ها',  mobLbl: shortModuleTitle(modsLbl, true), full: 'مدیریت و آپدیت سامانه‌ها', fn: "Portal.showAdminTab('modules')" },
         { id: 'adm_appearance', perm: 'tab_appearance', icon: '🎨', label: 'پوسته و ظاهر',      mobLbl: 'پوسته',      full: 'استودیوی پوسته و ظاهر',   fn: "Portal.showAdminTab('appearance')" },
         { id: 'adm_hubupdate',  perm: 'tab_hubupdate',  icon: '☁️', label: 'فضای ابری و بکاپ',  mobLbl: 'ابری',       full: 'فضای ابری، آپدیت و بکاپ', fn: "Portal.showAdminTab('hubupdate')" },
@@ -2176,7 +2401,7 @@
         sbHtml += '<div class="sb-section-lbl">مدیریت مرکزی</div>';
         for (var at = 0; at < allowedTabs.length; at++) {
           var td = allowedTabs[at];
-          pushSb(td.id, td.icon, td.label, td.full, td.fn);
+          pushSb(td.id, td.icon, td.label, td.full, td.fn, '', td.badge ? state.unreadMessagesCount : 0);
         }
         if (isMasterUser()) {
           pushSb('adm_permissions', '👑', 'مدیران و دسترسی‌ها', 'تعریف چند مدیر مجزا و کنترل دسترسی‌ها (ویژه رمز مادر)', "Portal.showAdminTab('permissions')");
@@ -2204,7 +2429,18 @@
       mobItems.push({ id: '__drawer__', icon: '☰', label: 'منو', fn: "Portal.toggleMobileDrawer()" });
     } else {
       pushSb('stu_home', '🏠', 'پیشخوان', 'پیشخوان اصلی', "Portal.showStudentHome()");
+      pushSb('stu_messages', '💬', 'ارتباط با مدیر', 'ارسال پیام متنی، صوتی یا تصویری به مدیر', "Portal.showStudentMessages()", '', state.unreadMessagesCount);
       mobItems.push({ id: 'stu_home', icon: '🏠', label: 'پیشخوان', fn: "Portal.showStudentHome()" });
+
+      var stuBadge = $('stuHeroMsgBadge');
+      if (stuBadge) {
+        if (state.unreadMessagesCount > 0) {
+          stuBadge.textContent = toFa(state.unreadMessagesCount > 99 ? '99+' : state.unreadMessagesCount);
+          stuBadge.classList.remove('hidden');
+        } else {
+          stuBadge.classList.add('hidden');
+        }
+      }
 
       var activeMods = state.modules.filter(function (m) { return m.enabled; });
       sbHtml += '<div class="sb-section-lbl">' + escHtml(modsLbl) + '</div>';
@@ -2213,10 +2449,16 @@
         pushSb('mod_' + mod.module_key, mod.icon || '📦', shortModuleTitle(mod.title, false), mod.title, "Portal.openModule('" + escHtml(mod.module_key) + "', false)", mod.logo_data_url);
       }
 
-      if (activeMods.length <= 4) {
+      if (activeMods.length <= 3) {
         for (var k = 0; k < activeMods.length; k++) {
           var sm = activeMods[k];
           mobItems.push({ id: 'mod_' + sm.module_key, icon: sm.icon || '📦', logo: sm.logo_data_url || '', label: shortModuleTitle(sm.title, true), fn: "Portal.openModule('" + escHtml(sm.module_key) + "', false)" });
+        }
+        mobItems.push({ id: 'stu_messages', icon: '💬', label: 'پیام', fn: "Portal.showStudentMessages()" });
+      } else if (activeMods.length === 4) {
+        for (var k4 = 0; k4 < activeMods.length; k4++) {
+          var sm4 = activeMods[k4];
+          mobItems.push({ id: 'mod_' + sm4.module_key, icon: sm4.icon || '📦', logo: sm4.logo_data_url || '', label: shortModuleTitle(sm4.title, true), fn: "Portal.openModule('" + escHtml(sm4.module_key) + "', false)" });
         }
       } else {
         for (var k2 = 0; k2 < 3; k2++) {
@@ -2359,6 +2601,8 @@
       state.hubPatch = res.hub_patch || {};
       state.securityPolicy = extendObj(DEFAULT_SECURITY_POLICY, res.hub_security || {});
       state.adminPermissions = extendObj(DEFAULT_ADMIN_PERMISSIONS, res.admin_permissions || {});
+      if (res.msg_config && typeof res.msg_config === 'object') state.msgConfig = extendObj(state.msgConfig, res.msg_config);
+      state.unreadMessagesCount = Number(res.unread_messages_count || 0);
       state.hubApiVersion = res.hub_api_version || '—';
       state.hubSchemaVersion = res.hub_schema_version || '—';
       state.todayIran = res.today_iran || '';
@@ -2489,7 +2733,18 @@
   });
 
   document.addEventListener('keydown', function (ev) {
+    if (state.veActive && (ev.ctrlKey || ev.metaKey)) {
+      var aeTag = document.activeElement ? (document.activeElement.tagName || '').toUpperCase() : '';
+      if (aeTag !== 'INPUT' && aeTag !== 'TEXTAREA') {
+        var k = String(ev.key || '').toLowerCase();
+        if (k === 'z' && !ev.shiftKey) { ev.preventDefault(); Portal.undoVisualEdit(); return; }
+        if (k === 'y' || (k === 'z' && ev.shiftKey)) { ev.preventDefault(); Portal.redoVisualEdit(); return; }
+      }
+    }
     if (ev.key === 'Escape' || ev.keyCode === 27) {
+      if ($('msgImgLightbox') && !$('msgImgLightbox').classList.contains('hidden')) { Portal.closeMsgLightbox(); return; }
+      if ($('msgThreadModal') && !$('msgThreadModal').classList.contains('hidden')) { Portal.closeMsgThreadModal(); return; }
+      if ($('veEditedModal') && !$('veEditedModal').classList.contains('hidden')) { Portal.closeVisualEditedList(); return; }
       if ($('veInspectorDrawer') && !$('veInspectorDrawer').classList.contains('hidden')) { Portal.closeVisualInspector(); return; }
       if ($('printPreviewModal') && !$('printPreviewModal').classList.contains('hidden')) { Portal.closePrintModal(); return; }
       if ($('moduleEditModal') && !$('moduleEditModal').classList.contains('hidden')) { Portal.closeModuleEditModal(); return; }
@@ -2976,6 +3231,7 @@
 
       $('mainViewport').classList.add('iframe-mode');
       $('secModuleHost').classList.remove('hidden');
+      if ($('btnIframeReportMsg')) $('btnIframeReportMsg').classList.toggle('hidden', !!asAdmin || !state.msgConfig || state.msgConfig.enabled === false);
 
       var mName = mod ? shortModuleTitle(mod.title, false) : moduleKey;
       var mGfx = mod ? renderModuleMiniHtml(mod) : '📦';
@@ -3038,6 +3294,7 @@
         appearance: 'tab_appearance',
         hubupdate: 'tab_hubupdate',
         security: 'tab_security',
+        messages: 'tab_messages',
         settings: 'tab_settings'
       };
 
@@ -3052,6 +3309,11 @@
       renderNav();
       applyAdminPermissionsToUi();
 
+      if (state.veActive) {
+        Portal.closeVisualInspector();
+        state.vePreviewScreen = 'admin';
+        syncVeJumpDropdown('page:' + tab);
+      }
       if (tab === '__none__') {
         if ($('secAdmNoPerm')) $('secAdmNoPerm').classList.remove('hidden');
       } else if (tab === 'permissions') {
@@ -3080,6 +3342,9 @@
         $('secAdmSecurity').classList.remove('hidden');
         Portal.populateSecurityForm();
         if (hasAdmPerm('sec_view_alerts')) Portal.loadSecurityAlerts();
+      } else if (tab === 'messages') {
+        if ($('secAdmMessages')) $('secAdmMessages').classList.remove('hidden');
+        Portal.loadAdminMessages();
       } else if (tab === 'settings') {
         $('secAdmSettings').classList.remove('hidden');
         Portal.updatePassFormHints();
@@ -3216,7 +3481,7 @@
     },
 
     // =================================================================
-    // V9.1 PUBLIC CMS & FULL LIVE VISUAL ELEMENT / LAYOUT / LOGO STUDIO
+    // V9.7 PRO CROSS-PAGE VISUAL STUDIO PUBLIC CONTROLLERS
     // =================================================================
     setCmsCategory: function (catId) {
       state.cmsActiveCat = catId || 'all';
@@ -3312,10 +3577,12 @@
 
     resetAllCustomTexts: function () {
       var ct = (state.appearance && state.appearance.custom_texts) ? state.appearance.custom_texts : {};
-      if (!Object.keys(ct).length) { showAlert('apAlert', 'هیچ نوشته سفارشی ثبت نشده است.', 'warn'); return; }
-      if (!confirm('تمام نوشته‌های سفارشی‌شده به متن اصلی پیش‌فرض برگردند؟')) return;
+      var cti = (state.appearance && state.appearance.custom_titles) ? state.appearance.custom_titles : {};
+      if (!Object.keys(ct).length && !Object.keys(cti).length) { showAlert('apAlert', 'هیچ نوشته سفارشی ثبت نشده است.', 'warn'); return; }
+      if (!confirm('تمام نوشته‌ها و راهنماهای سفارشی‌شده به متن اصلی پیش‌فرض برگردند؟')) return;
       pushVeUndoSnapshot();
       state.appearance.custom_texts = {};
+      state.appearance.custom_titles = {};
       applyAllCustomTexts();
       Portal.renderCmsTextCatalog();
       triggerCmsAutoSave();
@@ -3326,11 +3593,12 @@
       var cs = (state.appearance && state.appearance.custom_styles) ? Object.keys(state.appearance.custom_styles).length : 0;
       var ci = (state.appearance && state.appearance.custom_icons)  ? Object.keys(state.appearance.custom_icons).length  : 0;
       if (!cs && !ci) { showAlert('apAlert', 'هیچ استایل یا لوگوی سفارشی بصری ثبت نشده است.', 'warn'); return; }
-      if (!confirm('تمام استایل‌ها، رنگ‌ها، ابعاد و لوگوهای سفارشیِ ویرایش بصری به حالت پیش‌فرض برگردند؟')) return;
+      if (!confirm('تمام استایل‌ها، رنگ‌ها، ابعاد، تصاویر و لوگوهای سفارشی به حالت پیش‌فرض برگردند؟')) return;
       pushVeUndoSnapshot();
       state.appearance.custom_styles = {};
       state.appearance.custom_icons = {};
       applyAllVisualOverrides();
+      if ($('veEditedModal') && !$('veEditedModal').classList.contains('hidden')) Portal.renderVisualEditedList();
       triggerCmsAutoSave();
       showAlert('apAlert', 'تمام استایل‌ها و لوگوهای بصری به حالت پیش‌فرض بازگشتند.', 'ok');
     },
@@ -3373,46 +3641,105 @@
         bindVeListenersOnce();
         ensureAllLandmarksKeyed();
         collectAllEditableDomElements();
-        state.veSubMode = 'pick';
         state.vePreviewScreen = 'admin';
-        document.body.classList.add('ve-pick-active');
         if (dock) dock.classList.remove('hidden');
+        // Default to 'pick' mode where Sidebar & Bottom Nav stay FREE to jump to ANY page!
         Portal.setVisualEditSubMode('pick');
-        showToast('استودیوی ویرایش زنده فعال شد: روی هر بخش، نوشته، فیلد یا لوگو کلیک کنید.', 'ok', 4200);
+        updateCmsEditedBadge();
+        showToast('ویرایش زنده فعال شد: از منوی راست یا لیست پرش به هر صفحه‌ای بروید و روی هر عنصر کلیک کنید.', 'ok', 4800);
       } else {
         clearVeHover();
         Portal.closeVisualInspector();
-        document.body.classList.remove('ve-pick-active');
+        Portal.closeVisualEditedList();
+        document.body.classList.remove('ve-pick-active', 've-nav-free');
         if (dock) dock.classList.add('hidden');
         if (state.vePreviewScreen !== 'admin') Portal.visualEditPreviewScreen('admin');
       }
     },
 
     setVisualEditSubMode: function (mode) {
-      state.veSubMode = (mode === 'nav') ? 'nav' : 'pick';
-      document.body.classList.toggle('ve-pick-active', state.veActive && state.veSubMode === 'pick');
-      if (state.veSubMode !== 'pick') clearVeHover();
+      state.veSubMode = (mode === 'all' || mode === 'nav') ? mode : 'pick';
+      document.body.classList.toggle('ve-pick-active', state.veActive && state.veSubMode !== 'nav');
+      document.body.classList.toggle('ve-nav-free', state.veActive && state.veSubMode === 'pick');
+      if (state.veSubMode === 'nav') clearVeHover();
       if ($('veBtnModePick')) $('veBtnModePick').classList.toggle('active', state.veSubMode === 'pick');
-      if ($('veBtnModeNav')) $('veBtnModeNav').classList.toggle('active', state.veSubMode === 'nav');
+      if ($('veBtnModeAll'))  $('veBtnModeAll').classList.toggle('active', state.veSubMode === 'all');
+      if ($('veBtnModeNav'))  $('veBtnModeNav').classList.toggle('active', state.veSubMode === 'nav');
+    },
+
+    // Direct 1-click jump to ANY page, modal, or landmark zone while keeping Live Visual Edit active!
+    visualEditJumpTo: function (val) {
+      if (!val) return;
+      clearVeHover();
+      Portal.closeVisualInspector();
+
+      // Close any open modal before jumping
+      ['studentModal', 'importStudentsModal', 'adminAccountModal', 'moduleEditModal', 'printPreviewModal', 'pwaModal'].forEach(function (mid) {
+        if ($(mid)) $(mid).classList.add('hidden');
+      });
+
+      if (val.indexOf('page:') === 0) {
+        var tab = val.slice(5);
+        if (tab === 'permissions' && !isMasterUser()) {
+          showToast('صفحه «مدیران و دسترسی‌ها» مخصوص ورود با رمز مادر است.', 'warn', 3200);
+          return;
+        }
+        $('viewAuth').classList.add('hidden');
+        $('viewShell').classList.remove('hidden');
+        state.vePreviewScreen = 'admin';
+        Portal.showAdminTab(tab);
+        applyAllCustomTexts();
+        applyAllVisualOverrides();
+      } else if (val === 'screen:auth') {
+        Portal.visualEditPreviewScreen('auth');
+      } else if (val === 'screen:student') {
+        Portal.visualEditPreviewScreen('student');
+      } else if (val === 'screen:stu_messages') {
+        $('viewAuth').classList.add('hidden');
+        $('viewShell').classList.remove('hidden');
+        hideAllSections();
+        $('secStuMessages').classList.remove('hidden');
+        Portal.populateStuMsgSections();
+        applyAllCustomTexts(); applyAllVisualOverrides();
+      } else if (val.indexOf('modal:') === 0) {
+        var mKey = val.slice(6);
+        $('viewAuth').classList.add('hidden');
+        $('viewShell').classList.remove('hidden');
+        state.vePreviewScreen = 'admin';
+        if (mKey === 'student') Portal.openStudentModal(null);
+        else if (mKey === 'import') Portal.openImportStudentsModal();
+        else if (mKey === 'admin_acc') {
+          if (isMasterUser()) Portal.openAdminAccountModal(null);
+          else showToast('فرم افزودن مدیر مخصوص ورود با رمز مادر است.', 'warn', 3000);
+        } else if (mKey === 'pwa') {
+          if ($('pwaModal')) $('pwaModal').classList.remove('hidden');
+        }
+        setTimeout(function () {
+          ensureAllLandmarksKeyed();
+          applyAllCustomTexts();
+          applyAllVisualOverrides();
+        }, 60);
+      } else if (val.indexOf('zone:') === 0) {
+        Portal.visualEditQuickZone(val.slice(5));
+        syncVeJumpDropdown('');
+      }
     },
 
     visualEditPreviewScreen: function (scr) {
       state.vePreviewScreen = scr || 'admin';
       clearVeHover();
       Portal.closeVisualInspector();
-      if ($('veBtnScrAuth')) $('veBtnScrAuth').classList.toggle('is-active-scr', scr === 'auth');
-      if ($('veBtnScrStu')) $('veBtnScrStu').classList.toggle('is-active-scr', scr === 'student');
-      if ($('veBtnScrAdm')) $('veBtnScrAdm').classList.toggle('is-active-scr', scr === 'admin');
-
       if (scr === 'auth') {
         $('viewShell').classList.add('hidden');
         $('viewAuth').classList.remove('hidden');
+        syncVeJumpDropdown('screen:auth');
       } else if (scr === 'student') {
         $('viewAuth').classList.add('hidden');
         $('viewShell').classList.remove('hidden');
         hideAllSections();
         $('secStuHome').classList.remove('hidden');
         renderStudentModulesGrid();
+        syncVeJumpDropdown('screen:student');
       } else {
         $('viewAuth').classList.add('hidden');
         $('viewShell').classList.remove('hidden');
@@ -3426,6 +3753,7 @@
       if (state.vePreviewScreen === 'auth') Portal.visualEditPreviewScreen('admin');
       var el = null;
       if (zone === 'header') el = $('mainTopHeader');
+      else if (zone === 'viewport') el = $('mainViewport');
       else if (zone === 'sidebar') {
         el = $('rightSidebar');
         if (window.innerWidth <= 900 && el) {
@@ -3435,7 +3763,7 @@
       } else if (zone === 'bottomnav') {
         el = $('mobileNav');
         if (window.innerWidth > 900) {
-          showToast('نوار پایین مخصوص نمای موبایل است؛ تغییرات استایل آن ذخیره شده و روی گوشی اعمال می‌شود.', 'ok', 3600);
+          showToast('نوار پایین مخصوص موبایل است؛ استایل انتخابی ذخیره شده و روی گوشی نمایش داده می‌شود.', 'ok', 3600);
         }
       }
       if (el) {
@@ -3444,9 +3772,19 @@
       }
     },
 
+    flipVisualInspectorSide: function () {
+      var box = $('veInspectorDrawer');
+      if (!box) return;
+      state.veInspectorSide = (state.veInspectorSide === 'left') ? 'right' : 'left';
+      box.style.left = '';
+      box.style.right = '';
+      box.style.top = '';
+      box.classList.toggle('is-right', state.veInspectorSide === 'right');
+    },
+
     switchVisualInspectorTab: function (tab) {
       state.veActiveTab = tab || 'text';
-      var tabs = ['text', 'style', 'logo'];
+      var tabs = ['text', 'style', 'layout', 'logo'];
       for (var i = 0; i < tabs.length; i++) {
         var t = tabs[i];
         if ($('veTabBtn_' + t)) $('veTabBtn_' + t).classList.toggle('active', t === state.veActiveTab);
@@ -3466,10 +3804,11 @@
       var kind = el.dataset.htKind || 'text';
       var catName = CMS_CAT_LABEL_MAP[el.dataset.htCat] || 'پلتفرم';
       var desc = describeElementFa(el);
+      var styleOnly = isStyleOnlyDynamicEl(el);
 
-      $('veInspTitle').textContent = '🎨 ویرایش زنده: ' + desc;
+      $('veInspTitle').textContent = '🎨 ' + desc;
 
-      // Render Breadcrumb Chain (allows 1-click jump from text -> field/button -> card -> header/sidebar!)
+      // Breadcrumb Chain (up to 5 parent containers!)
       var chain = collectBreadcrumbChain(el);
       var bHtml = '';
       for (var c = 0; c < chain.length; c++) {
@@ -3480,7 +3819,7 @@
       }
       $('veBreadcrumbBar').innerHTML = bHtml;
 
-      // Populate Tab 1: Text & Typography
+      // --- Populate TAB 1: Text & Typography ---
       var orig = el.dataset.htOrig || '';
       var curText = getDirectVisibleText(el);
       var coreMap = (el.id && CORE_ID_TO_AP_KEY[el.id]) ? CORE_ID_TO_AP_KEY[el.id] : null;
@@ -3489,17 +3828,23 @@
         orig = DEFAULT_APPEARANCE[coreMap.apKey] || orig;
       }
 
-      var hasText = (kind === 'text' || kind === 'placeholder') && !isIconOrLogoElement(el);
-      $('veOrigPreview').innerHTML = '<b>بخش:</b> ' + escHtml(catName) + ' • <b>نوع:</b> ' + escHtml(desc) + (hasText && orig ? ('<br><b>اصلی:</b> ' + escHtml(orig)) : '');
-      $('veTextRow').classList.toggle('hidden', !hasText);
-      if (hasText) {
+      var hasEditableText = !styleOnly && (kind === 'text' || kind === 'placeholder') && !isIconOrLogoElement(el);
+      $('veOrigPreview').innerHTML = '<b>بخش:</b> ' + escHtml(catName) + ' • <b>عنصر:</b> ' + escHtml(desc) + (hasEditableText && orig ? ('<br><b>متن اصلی:</b> ' + escHtml(orig)) : '');
+      if ($('veStyleOnlyNotice')) $('veStyleOnlyNotice').classList.toggle('hidden', !styleOnly);
+      $('veTextRow').classList.toggle('hidden', !hasEditableText);
+      if (hasEditableText) {
         $('veInputLabel').textContent = kind === 'placeholder' ? 'متن راهنمای داخل فیلد (Placeholder)' : 'متن زنده';
         $('veTextInput').value = curText;
       }
 
+      var ctit = (state.appearance && state.appearance.custom_titles) ? state.appearance.custom_titles : {};
+      if ($('veTitleAttrInput')) {
+        $('veTitleAttrInput').value = ctit[key] !== undefined ? ctit[key] : (el.getAttribute('title') || '');
+      }
+
       var phRow = $('vePhRow');
       var siblingInput = null;
-      if (kind === 'text' && el.tagName === 'LABEL' && el.parentElement) {
+      if (hasEditableText && kind === 'text' && el.tagName === 'LABEL' && el.parentElement) {
         siblingInput = el.parentElement.querySelector('input[placeholder], textarea[placeholder]');
         if (siblingInput && isIgnoredForCms(siblingInput)) siblingInput = null;
       }
@@ -3513,11 +3858,19 @@
         phRow.classList.add('hidden');
       }
 
-      // Populate Tab 2: Style, Colors, Spacing & Dimensions
+      // --- Populate TAB 2 & TAB 3: Colors, Borders, Hover, Spacing & Layout ---
       var st = (state.appearance.custom_styles && state.appearance.custom_styles[key]) ? state.appearance.custom_styles[key] : {};
+
+      $('ve_fontFamily').value = st.fontFamily || '';
+      $('ve_fontWeight').value = st.fontWeight || '';
       $('ve_fontSize').value = st.fontSize || 14;
       $('ve_fs_val').textContent = st.fontSize ? (st.fontSize + 'px') : 'خودکار';
-      $('ve_fontWeight').value = st.fontWeight || '';
+      $('ve_lineHeight').value = st.lineHeight || 1.65;
+      $('ve_lh_val').textContent = st.lineHeight ? String(st.lineHeight) : 'خودکار';
+      $('ve_letterSpacing').value = (st.letterSpacing !== undefined && st.letterSpacing !== '') ? st.letterSpacing : 0;
+      $('ve_ls_val').textContent = (st.letterSpacing !== undefined && st.letterSpacing !== '') ? (st.letterSpacing + 'px') : 'خودکار';
+      $('ve_textDecoration').value = st.textDecoration || '';
+      $('ve_italic').checked = (st.fontStyle === 'italic');
       $('ve_textColor').value = (st.color && /^#/.test(st.color)) ? st.color : '#0f172a';
       ['right', 'center', 'left'].forEach(function (al) {
         if ($('veAl_' + al)) $('veAl_' + al).classList.toggle('active', st.textAlign === al);
@@ -3525,38 +3878,58 @@
 
       $('ve_bg').value = (st.bg && /^#/.test(st.bg)) ? st.bg : '#ffffff';
       $('ve_bg2').value = (st.bg2 && /^#/.test(st.bg2)) ? st.bg2 : '#4f46e5';
+      $('ve_bgAngle').value = (st.bgAngle !== undefined && st.bgAngle !== '') ? st.bgAngle : 125;
+      $('ve_bga_val').textContent = ((st.bgAngle !== undefined && st.bgAngle !== '') ? st.bgAngle : 125) + '°';
+      $('ve_backdropBlur').value = (st.backdropBlur !== undefined && st.backdropBlur !== '') ? st.backdropBlur : 0;
+      $('ve_blur_val').textContent = (st.backdropBlur !== undefined && st.backdropBlur !== '') ? (st.backdropBlur + 'px') : 'خودکار';
       $('ve_borderColor').value = (st.borderColor && /^#/.test(st.borderColor)) ? st.borderColor : '#cbd5e1';
-      $('ve_shadow').value = st.shadow || '';
+      $('ve_borderStyle').value = st.borderStyle || '';
       $('ve_borderWidth').value = (st.borderWidth !== undefined && st.borderWidth !== '') ? st.borderWidth : 1;
       $('ve_bw_val').textContent = (st.borderWidth !== undefined && st.borderWidth !== '') ? (st.borderWidth + 'px') : 'خودکار';
       $('ve_radius').value = (st.radius !== undefined && st.radius !== '') ? st.radius : 12;
       $('ve_rad_val').textContent = (st.radius !== undefined && st.radius !== '') ? (st.radius + 'px') : 'خودکار';
+      $('ve_shadow').value = st.shadow || '';
+      $('ve_opacity').value = (st.opacity !== undefined && st.opacity !== '') ? st.opacity : 100;
+      $('ve_op_val').textContent = ((st.opacity !== undefined && st.opacity !== '') ? st.opacity : 100) + '%';
+      $('ve_hoverBg').value = (st.hoverBg && /^#/.test(st.hoverBg)) ? st.hoverBg : '#4f46e5';
+      $('ve_hoverColor').value = (st.hoverColor && /^#/.test(st.hoverColor)) ? st.hoverColor : '#ffffff';
+
       $('ve_padY').value = (st.padY !== undefined && st.padY !== '') ? st.padY : 10;
       $('ve_py_val').textContent = (st.padY !== undefined && st.padY !== '') ? (st.padY + 'px') : 'خودکار';
       $('ve_padX').value = (st.padX !== undefined && st.padX !== '') ? st.padX : 12;
       $('ve_px_val').textContent = (st.padX !== undefined && st.padX !== '') ? (st.padX + 'px') : 'خودکار';
+      $('ve_marginTop').value = (st.marginTop !== undefined && st.marginTop !== '') ? st.marginTop : 0;
+      $('ve_mt_val').textContent = (st.marginTop !== undefined && st.marginTop !== '') ? (st.marginTop + 'px') : 'خودکار';
+      $('ve_marginBottom').value = (st.marginBottom !== undefined && st.marginBottom !== '') ? st.marginBottom : 0;
+      $('ve_mb_val').textContent = (st.marginBottom !== undefined && st.marginBottom !== '') ? (st.marginBottom + 'px') : 'خودکار';
       $('ve_minHeight').value = (st.minHeight !== undefined && st.minHeight !== '') ? st.minHeight : 44;
       $('ve_mh_val').textContent = (st.minHeight !== undefined && st.minHeight !== '') ? (st.minHeight + 'px') : 'خودکار';
-      $('ve_opacity').value = (st.opacity !== undefined && st.opacity !== '') ? st.opacity : 100;
-      $('ve_op_val').textContent = ((st.opacity !== undefined && st.opacity !== '') ? st.opacity : 100) + '%';
       $('ve_width').value = (st.width !== undefined && st.width !== '') ? st.width : 220;
       $('ve_wd_val').textContent = (st.width !== undefined && st.width !== '') ? (st.width + 'px') : 'خودکار';
+      $('ve_flexOrder').value = (st.flexOrder !== undefined && st.flexOrder !== '') ? st.flexOrder : 0;
+      $('ve_ord_val').textContent = (st.flexOrder !== undefined && st.flexOrder !== '') ? String(st.flexOrder) : 'خودکار';
+      $('ve_scale').value = (st.scale !== undefined && st.scale !== '') ? st.scale : 100;
+      $('ve_sc_val').textContent = ((st.scale !== undefined && st.scale !== '') ? st.scale : 100) + '%';
+      $('ve_fullWidth').checked = !!st.fullWidth;
       $('ve_hidden').checked = !!st.hidden;
+      $('ve_hideMobile').checked = !!st.hideMobile;
+      $('ve_hideDesktop').checked = !!st.hideDesktop;
 
-      // Mark which range inputs have been touched for this element
-      ['ve_fontSize', 've_borderWidth', 've_radius', 've_padY', 've_padX', 've_minHeight', 've_opacity', 've_width'].forEach(function (rid) {
-        var rEl = $(rid);
-        if (!rEl) return;
-        var propName = rid.replace('ve_', '');
+      var allRanges = ['ve_fontSize', 've_lineHeight', 've_letterSpacing', 've_bgAngle', 've_backdropBlur', 've_borderWidth', 've_radius', 've_opacity', 've_padY', 've_padX', 've_marginTop', 've_marginBottom', 've_minHeight', 've_width', 've_flexOrder', 've_scale'];
+      for (var ri = 0; ri < allRanges.length; ri++) {
+        var rEl = $(allRanges[ri]);
+        if (!rEl) continue;
+        var propName = allRanges[ri].replace('ve_', '');
         rEl.dataset.touched = (st[propName] !== undefined && st[propName] !== '') ? '1' : '';
-      });
+      }
 
-      // Populate Tab 3: Logo & Icon Editor
+      // --- Populate TAB 4: Logo, Icon & Background Image ---
       var isLogoTarget = isIconOrLogoElement(el);
       var icCfg = (state.appearance.custom_icons && state.appearance.custom_icons[key]) ? state.appearance.custom_icons[key] : {};
       var prevBox = $('veLogoPreviewBox');
+      if ($('veIconEditorSubBox')) $('veIconEditorSubBox').classList.toggle('hidden', !isLogoTarget);
       if (isLogoTarget) {
-        $('veLogoNotice').textContent = 'در حال ویرایش زنده لوگو / آیکون «' + desc + '». می‌توانید تصویر جدید آپلود یا سایز و گردی آن را تنظیم کنید.';
+        $('veLogoNotice').textContent = 'در حال ویرایش لوگو / آیکون «' + desc + '». می‌توانید تصویر جدید آپلود یا سایز و گردی آن را تنظیم کنید.';
         if (el.id === 'hdrLogoWrap' || el.id === 'authLogoWrap') {
           prevBox.innerHTML = '<img src="' + escHtml(state.appearance.logo_data_url || 'assets/icon.svg') + '" alt="">';
           $('veIconEmojiInput').value = '';
@@ -3577,13 +3950,20 @@
           $('ve_lrd_val').textContent = (icCfg.radius !== undefined && icCfg.radius !== '') ? (icCfg.radius + '%') : 'خودکار';
         }
       } else {
-        $('veLogoNotice').textContent = 'برای تغییر لوگو یا آیکون، مستقیماً روی لوگوی هدر، آواتار پروفایل، آیکون‌های منو یا آیکون کارت‌ها کلیک کنید.';
-        prevBox.textContent = '🖼️';
-        $('veIconEmojiInput').value = '';
+        $('veLogoNotice').textContent = 'می‌توانید برای این بخش («' + desc + '») تصویر پس‌زمینه اختصاصی آپلود کنید. (برای تغییر لوگوها کافی است مستقیم روی خود لوگو یا آیکون کلیک کنید.)';
       }
 
-      // Auto-choose the smartest tab based on what user clicked!
-      var targetTab = forcedTab || (isLogoTarget ? 'logo' : (hasText ? 'text' : 'style'));
+      var bgPrev = $('veBgImgPreviewBox');
+      if (bgPrev) {
+        if (st.bgImage && isValidLogoDataUrl(st.bgImage)) {
+          bgPrev.innerHTML = '<img src="' + escHtml(st.bgImage) + '" alt="">';
+        } else {
+          bgPrev.textContent = '🌄';
+        }
+      }
+      if ($('ve_bgSize')) $('ve_bgSize').value = st.bgSize || 'cover';
+
+      var targetTab = forcedTab || (isLogoTarget ? 'logo' : (hasEditableText ? 'text' : 'style'));
       Portal.switchVisualInspectorTab(targetTab);
       $('veInspectorDrawer').classList.remove('hidden');
     },
@@ -3600,9 +3980,44 @@
       if ($('veInspectorDrawer')) $('veInspectorDrawer').classList.add('hidden');
     },
 
+    copyVisualStyle: function () {
+      var el = state.veEditTarget;
+      if (!el || !el.dataset.htKey) return;
+      var key = el.dataset.htKey;
+      var st = (state.appearance.custom_styles && state.appearance.custom_styles[key]) ? cloneDeepSafe(state.appearance.custom_styles[key]) : null;
+      if (!st || !Object.keys(st).length) {
+        showToast('این عنصر هنوز استایل سفارشی ندارد که کپی شود.', 'warn', 2600);
+        return;
+      }
+      delete st.hidden;
+      state.veCopiedStyle = st;
+      if ($('veBtnCopyStyle')) {
+        $('veBtnCopyStyle').classList.add('is-copied');
+        setTimeout(function () { if ($('veBtnCopyStyle')) $('veBtnCopyStyle').classList.remove('is-copied'); }, 1200);
+      }
+      showToast('استایل کپی شد — روی هر عنصر دیگر کلیک کرده و «📌 پیست» را بزنید.', 'ok', 2800);
+    },
+
+    pasteVisualStyle: function () {
+      var el = state.veEditTarget;
+      if (!el || !el.dataset.htKey) return;
+      if (!state.veCopiedStyle) {
+        showToast('ابتدا استایل یک عنصر را با دکمه «📋 کپی» کپی کنید.', 'warn', 2600);
+        return;
+      }
+      pushVeUndoSnapshot();
+      var key = el.dataset.htKey;
+      if (!state.appearance.custom_styles) state.appearance.custom_styles = {};
+      state.appearance.custom_styles[key] = cloneDeepSafe(state.veCopiedStyle);
+      applyAllVisualOverrides();
+      Portal.openVisualInspector(el, state.veActiveTab);
+      triggerCmsAutoSave();
+      showToast('استایل کپی‌شده روی این بخش اعمال شد.', 'ok', 2400);
+    },
+
     applyLiveInspectorText: function () {
       var el = state.veEditTarget;
-      if (!el) return;
+      if (!el || isStyleOnlyDynamicEl(el)) return;
       var newVal = ($('veTextInput').value || '').trim();
       var coreMap = (el.id && CORE_ID_TO_AP_KEY[el.id]) ? CORE_ID_TO_AP_KEY[el.id] : null;
       if (coreMap) {
@@ -3643,6 +4058,23 @@
       triggerCmsAutoSave();
     },
 
+    applyLiveInspectorTooltip: function () {
+      var el = state.veEditTarget;
+      if (!el || !el.dataset.htKey) return;
+      var key = el.dataset.htKey;
+      var val = ($('veTitleAttrInput').value || '').trim();
+      if (!state.appearance.custom_titles) state.appearance.custom_titles = {};
+      if (!val || val === (el.dataset.htOrigTitle || '')) {
+        delete state.appearance.custom_titles[key];
+        if (el.dataset.htOrigTitle) el.setAttribute('title', el.dataset.htOrigTitle);
+        else el.removeAttribute('title');
+      } else {
+        state.appearance.custom_titles[key] = val;
+        el.setAttribute('title', val);
+      }
+      triggerCmsAutoSave();
+    },
+
     markStyleColor: function (prop, val) {
       var el = state.veEditTarget;
       if (!el) return;
@@ -3665,7 +4097,7 @@
       if (!key || !state.appearance.custom_styles || !state.appearance.custom_styles[key]) return;
       pushVeUndoSnapshot();
       delete state.appearance.custom_styles[key][prop];
-      if (prop === 'bg') delete state.appearance.custom_styles[key].bg2;
+      if (prop === 'bg') { delete state.appearance.custom_styles[key].bg2; delete state.appearance.custom_styles[key].bgAngle; }
       if (Object.keys(state.appearance.custom_styles[key]).length === 0) delete state.appearance.custom_styles[key];
       applyAllVisualOverrides();
       triggerCmsAutoSave();
@@ -3696,7 +4128,6 @@
       var key = el.dataset.htKey;
       if (!key) return;
 
-      // Mark the actively dragged input as touched
       var ae = document.activeElement;
       if (ae && ae.id && ae.id.indexOf('ve_') === 0) ae.dataset.touched = '1';
 
@@ -3704,14 +4135,22 @@
       var cur = extendObj({}, state.appearance.custom_styles[key] || {});
 
       var rangeSpecs = [
-        ['ve_fontSize',    'fontSize',    've_fs_val',  'px'],
-        ['ve_borderWidth', 'borderWidth', 've_bw_val',  'px'],
-        ['ve_radius',      'radius',      've_rad_val', 'px'],
-        ['ve_padY',        'padY',        've_py_val',  'px'],
-        ['ve_padX',        'padX',        've_px_val',  'px'],
-        ['ve_minHeight',   'minHeight',   've_mh_val',  'px'],
-        ['ve_opacity',     'opacity',     've_op_val',  '%'],
-        ['ve_width',       'width',       've_wd_val',  'px']
+        ['ve_fontSize',      'fontSize',      've_fs_val',   'px'],
+        ['ve_lineHeight',    'lineHeight',    've_lh_val',   ''],
+        ['ve_letterSpacing', 'letterSpacing', 've_ls_val',   'px'],
+        ['ve_bgAngle',       'bgAngle',       've_bga_val',  '°'],
+        ['ve_backdropBlur',  'backdropBlur',  've_blur_val', 'px'],
+        ['ve_borderWidth',   'borderWidth',   've_bw_val',   'px'],
+        ['ve_radius',        'radius',        've_rad_val',  'px'],
+        ['ve_opacity',       'opacity',       've_op_val',   '%'],
+        ['ve_padY',          'padY',          've_py_val',   'px'],
+        ['ve_padX',          'padX',          've_px_val',   'px'],
+        ['ve_marginTop',     'marginTop',     've_mt_val',   'px'],
+        ['ve_marginBottom',  'marginBottom',  've_mb_val',   'px'],
+        ['ve_minHeight',     'minHeight',     've_mh_val',   'px'],
+        ['ve_width',         'width',         've_wd_val',   'px'],
+        ['ve_flexOrder',     'flexOrder',     've_ord_val',  ''],
+        ['ve_scale',         'scale',         've_sc_val',   '%']
       ];
       for (var i = 0; i < rangeSpecs.length; i++) {
         var rEl = $(rangeSpecs[i][0]);
@@ -3721,11 +4160,22 @@
         }
       }
 
-      var fw = $('ve_fontWeight').value;
+      var ff = $('ve_fontFamily') ? $('ve_fontFamily').value : '';
+      if (ff) cur.fontFamily = ff; else delete cur.fontFamily;
+      var fw = $('ve_fontWeight') ? $('ve_fontWeight').value : '';
       if (fw) cur.fontWeight = fw; else delete cur.fontWeight;
-      var sh = $('ve_shadow').value;
+      var td = $('ve_textDecoration') ? $('ve_textDecoration').value : '';
+      if (td) cur.textDecoration = td; else delete cur.textDecoration;
+      if ($('ve_italic') && $('ve_italic').checked) cur.fontStyle = 'italic'; else delete cur.fontStyle;
+      var bs = $('ve_borderStyle') ? $('ve_borderStyle').value : '';
+      if (bs) cur.borderStyle = bs; else delete cur.borderStyle;
+      var sh = $('ve_shadow') ? $('ve_shadow').value : '';
       if (sh) cur.shadow = sh; else delete cur.shadow;
-      if ($('ve_hidden').checked) cur.hidden = true; else delete cur.hidden;
+      if (cur.bgImage && $('ve_bgSize')) cur.bgSize = $('ve_bgSize').value;
+      if ($('ve_fullWidth') && $('ve_fullWidth').checked) cur.fullWidth = true; else delete cur.fullWidth;
+      if ($('ve_hidden') && $('ve_hidden').checked) cur.hidden = true; else delete cur.hidden;
+      if ($('ve_hideMobile') && $('ve_hideMobile').checked) cur.hideMobile = true; else delete cur.hideMobile;
+      if ($('ve_hideDesktop') && $('ve_hideDesktop').checked) cur.hideDesktop = true; else delete cur.hideDesktop;
 
       if (Object.keys(cur).length) state.appearance.custom_styles[key] = cur;
       else delete state.appearance.custom_styles[key];
@@ -3763,6 +4213,57 @@
         });
       };
       reader.readAsDataURL(file);
+    },
+
+    handleVisualBgImageUpload: function (ev) {
+      var el = state.veEditTarget;
+      var file = ev.target && ev.target.files && ev.target.files[0];
+      if (!el || !file) return;
+      var reader = new FileReader();
+      reader.onload = function (e) {
+        var img = new Image();
+        img.onload = function () {
+          var maxW = 640;
+          var ratio = Math.min(maxW / img.width, 1);
+          var w = Math.max(1, Math.round(img.width * ratio));
+          var h = Math.max(1, Math.round(img.height * ratio));
+          var canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          var outUrl = canvas.toDataURL('image/jpeg', 0.72);
+          if (outUrl.length > 118000) outUrl = canvas.toDataURL('image/jpeg', 0.50);
+          pushVeUndoSnapshot();
+          var key = ensureElementCmsKey(el);
+          if (!state.appearance.custom_styles) state.appearance.custom_styles = {};
+          var cur = extendObj({}, state.appearance.custom_styles[key] || {});
+          cur.bgImage = outUrl;
+          cur.bgSize = $('ve_bgSize') ? $('ve_bgSize').value : 'cover';
+          state.appearance.custom_styles[key] = cur;
+          applyAllVisualOverrides();
+          if ($('veBgImgPreviewBox')) $('veBgImgPreviewBox').innerHTML = '<img src="' + escHtml(outUrl) + '" alt="">';
+          if ($('veBgImgFileInput')) $('veBgImgFileInput').value = '';
+          triggerCmsAutoSave();
+          showToast('تصویر پس‌زمینه اعمال شد.', 'ok', 2600);
+        };
+        img.src = String(e.target.result || '');
+      };
+      reader.readAsDataURL(file);
+    },
+
+    clearVisualBgImage: function () {
+      var el = state.veEditTarget;
+      if (!el || !el.dataset.htKey) return;
+      var key = el.dataset.htKey;
+      if (state.appearance.custom_styles && state.appearance.custom_styles[key]) {
+        pushVeUndoSnapshot();
+        delete state.appearance.custom_styles[key].bgImage;
+        delete state.appearance.custom_styles[key].bgSize;
+        if (Object.keys(state.appearance.custom_styles[key]).length === 0) delete state.appearance.custom_styles[key];
+        applyAllVisualOverrides();
+        if ($('veBgImgPreviewBox')) $('veBgImgPreviewBox').textContent = '🌄';
+        triggerCmsAutoSave();
+        showToast('تصویر پس‌زمینه حذف شد.', 'ok', 2200);
+      }
     },
 
     applyVisualIconEmoji: function (val) {
@@ -3845,6 +4346,7 @@
       }
       if (key) {
         if (state.appearance.custom_texts) delete state.appearance.custom_texts[key];
+        if (state.appearance.custom_titles) delete state.appearance.custom_titles[key];
         if (state.appearance.custom_styles) delete state.appearance.custom_styles[key];
         if (state.appearance.custom_icons) delete state.appearance.custom_icons[key];
       }
@@ -3857,18 +4359,105 @@
 
     undoVisualEdit: function () {
       if (!state.veUndoStack || !state.veUndoStack.length) {
-        showToast('تغییری برای واگرد وجود ندارد.', 'warn', 2400);
+        showToast('تغییری برای واگرد وجود ندارد.', 'warn', 2200);
         return;
       }
+      state.veRedoStack.push(captureVeSnapshot());
       var snap = state.veUndoStack.pop();
       state.appearance.custom_texts = snap.custom_texts || {};
+      state.appearance.custom_titles = snap.custom_titles || {};
       state.appearance.custom_styles = snap.custom_styles || {};
       state.appearance.custom_icons = snap.custom_icons || {};
       applyAppearance(state.appearance, true);
       if (state.veEditTarget) Portal.openVisualInspector(state.veEditTarget, state.veActiveTab);
       Portal.renderCmsTextCatalog();
       triggerCmsAutoSave();
-      showToast('آخرین تغییر واگرد شد.', 'ok', 2200);
+      showToast('آخرین تغییر واگرد شد.', 'ok', 2000);
+    },
+
+    redoVisualEdit: function () {
+      if (!state.veRedoStack || !state.veRedoStack.length) {
+        showToast('تغییری برای بازگشت به جلو وجود ندارد.', 'warn', 2200);
+        return;
+      }
+      state.veUndoStack.push(captureVeSnapshot());
+      var snap = state.veRedoStack.pop();
+      state.appearance.custom_texts = snap.custom_texts || {};
+      state.appearance.custom_titles = snap.custom_titles || {};
+      state.appearance.custom_styles = snap.custom_styles || {};
+      state.appearance.custom_icons = snap.custom_icons || {};
+      applyAppearance(state.appearance, true);
+      if (state.veEditTarget) Portal.openVisualInspector(state.veEditTarget, state.veActiveTab);
+      Portal.renderCmsTextCatalog();
+      triggerCmsAutoSave();
+      showToast('تغییر بازگردانی شد.', 'ok', 2000);
+    },
+
+    openVisualEditedList: function () {
+      Portal.renderVisualEditedList();
+      if ($('veEditedModal')) $('veEditedModal').classList.remove('hidden');
+    },
+
+    closeVisualEditedList: function () {
+      if ($('veEditedModal')) $('veEditedModal').classList.add('hidden');
+    },
+
+    renderVisualEditedList: function () {
+      var box = $('veEditedListBody');
+      if (!box) return;
+      var ct = (state.appearance && state.appearance.custom_texts) || {};
+      var cti = (state.appearance && state.appearance.custom_titles) || {};
+      var cs = (state.appearance && state.appearance.custom_styles) || {};
+      var ci = (state.appearance && state.appearance.custom_icons) || {};
+      var allKeys = {};
+      var k;
+      for (k in ct) if (Object.prototype.hasOwnProperty.call(ct, k)) allKeys[k] = true;
+      for (k in cti) if (Object.prototype.hasOwnProperty.call(cti, k)) allKeys[k] = true;
+      for (k in cs) if (Object.prototype.hasOwnProperty.call(cs, k)) allKeys[k] = true;
+      for (k in ci) if (Object.prototype.hasOwnProperty.call(ci, k)) allKeys[k] = true;
+
+      var keys = Object.keys(allKeys);
+      if (!keys.length) {
+        box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px">هنوز هیچ تغییری ثبت نشده است. روی هر بخش صفحه کلیک کنید تا ویرایش شود.</div>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < keys.length; i++) {
+        var ek = keys[i];
+        var el = document.querySelector('[data-ht-key="' + ek.replace(/"/g, '\\"') + '"]');
+        var title = el ? (describeElementFa(el) + ' (' + (CMS_CAT_LABEL_MAP[el.dataset.htCat] || 'صفحه') + ')') : ek;
+        var tags = [];
+        if (ct[ek]) tags.push('متن: «' + ct[ek].slice(0, 26) + '»');
+        if (cti[ek]) tags.push('راهنما');
+        if (cs[ek]) tags.push('استایل (' + toFa(Object.keys(cs[ek]).length) + ' مورد)');
+        if (ci[ek]) tags.push('لوگو/آیکون');
+
+        html += '<div class="ve-edited-row">' +
+          '<div class="ve-edited-info">' +
+            '<div class="ve-edited-title">' + escHtml(title) + '</div>' +
+            '<div class="ve-edited-sub">' + escHtml(tags.join(' • ')) + '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:4px;flex-shrink:0">' +
+            (el ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.closeVisualEditedList();Portal.selectVisualByKey(\'' + escHtml(ek) + '\')">✏️ ویرایش</button>' : '') +
+            '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.removeSingleVisualKey(\'' + escHtml(ek) + '\')" title="حذف تغییر">✕</button>' +
+          '</div>' +
+        '</div>';
+      }
+      box.innerHTML = html;
+    },
+
+    removeSingleVisualKey: function (key) {
+      if (!key) return;
+      pushVeUndoSnapshot();
+      if (state.appearance.custom_texts) delete state.appearance.custom_texts[key];
+      if (state.appearance.custom_titles) delete state.appearance.custom_titles[key];
+      if (state.appearance.custom_styles) delete state.appearance.custom_styles[key];
+      if (state.appearance.custom_icons) delete state.appearance.custom_icons[key];
+      applyAppearance(state.appearance, true);
+      Portal.renderVisualEditedList();
+      Portal.renderCmsTextCatalog();
+      triggerCmsAutoSave();
     },
 
     // =================================================================
@@ -4005,6 +4594,638 @@
     },
 
     // =================================================================
+    // V9.8 SMART USER-TO-MASTER MESSAGING CENTER (TEXT / VOICE / IMAGE)
+    // =================================================================
+    msgCatLabel: function (cat) {
+      var map = {
+        bug: '🐛 مشکل فنی',
+        module: '🧩 مشکل سامانه',
+        study: '📚 درسی / مشاوره',
+        suggestion: '💡 پیشنهاد / درخواست',
+        other: '📝 سایر'
+      };
+      return map[cat] || '📝 پیام';
+    },
+
+    msgPrioPill: function (prio) {
+      if (prio === 'urgent') return '<span class="pill pill-rose">🔴 فوری</span>';
+      if (prio === 'important') return '<span class="pill pill-amber">🟡 مهم</span>';
+      return '<span class="pill pill-green">🟢 عادی</span>';
+    },
+
+    msgStatusPill: function (st) {
+      if (st === 'closed') return '<span class="pill pill-green">🟢 حل‌شده و بسته</span>';
+      if (st === 'replied') return '<span class="pill pill-indigo">🔵 پاسخ داده‌شده</span>';
+      return '<span class="pill pill-amber">🟡 در انتظار بررسی</span>';
+    },
+
+    showStudentMessages: function (preselectModKey, preselectCat) {
+      Portal.closeMobileDrawer();
+      hideAllSections();
+      state.activeSection = 'stu_messages';
+      $('secStuMessages').classList.remove('hidden');
+      renderNav();
+      Portal.populateStuMsgSections(preselectModKey || '');
+      if (preselectCat) Portal.selectStuMsgCategory(preselectCat);
+      Portal.syncStudentMsgComposerConfig();
+      Portal.loadStudentMessages();
+    },
+
+    openStudentMessagesForCurrentModule: function () {
+      var mk = state.currentModuleKey || '';
+      Portal.showStudentMessages(mk ? ('mod:' + mk) : '', mk ? 'module' : 'bug');
+    },
+
+    selectStuMsgCategory: function (cat) {
+      state.stuMsgCategory = cat || 'bug';
+      var chips = document.querySelectorAll('#stuMsgCatGrid .msg-cat-chip');
+      for (var i = 0; i < chips.length; i++) {
+        chips[i].classList.toggle('active', chips[i].getAttribute('data-cat') === state.stuMsgCategory);
+      }
+    },
+
+    populateStuMsgSections: function (preselectKey) {
+      var sel = $('stuMsgSection');
+      if (!sel) return;
+      var html = '<option value="general">🌐 کلی / کل پلتفرم</option>';
+      var mods = (state.modules || []).filter(function (m) { return m.enabled; });
+      for (var i = 0; i < mods.length; i++) {
+        html += '<option value="mod:' + escHtml(mods[i].module_key) + '">🧩 سامانه: ' + escHtml(mods[i].title) + '</option>';
+      }
+      html +=
+        '<option value="login">🔐 صفحه ورود و کد ملی</option>' +
+        '<option value="home">🏠 پیشخوان و منوی کاربری</option>' +
+        '<option value="mobile">📱 نمایش و کارکرد در گوشی موبایل</option>' +
+        '<option value="export">🖨️ چاپ، پی‌دی‌اف و خروجی‌ها</option>' +
+        '<option value="other">📌 سایر بخش‌ها</option>';
+      sel.innerHTML = html;
+      if (preselectKey) {
+        sel.value = preselectKey;
+        if (sel.selectedIndex === -1) sel.selectedIndex = 0;
+      }
+    },
+
+    syncStudentMsgComposerConfig: function () {
+      var cfg = state.msgConfig || { enabled: true, allow_voice: true, allow_image: true, max_voice_sec: 60 };
+      if ($('stuMsgDisabledNotice')) $('stuMsgDisabledNotice').classList.toggle('hidden', cfg.enabled !== false);
+      if ($('stuMsgComposerCard')) $('stuMsgComposerCard').classList.toggle('hidden', cfg.enabled === false);
+      if ($('btnStuRecVoice')) $('btnStuRecVoice').classList.toggle('hidden', cfg.allow_voice === false);
+      if ($('btnStuPickAudio')) $('btnStuPickAudio').classList.toggle('hidden', cfg.allow_voice === false);
+      if ($('btnStuPickImg')) $('btnStuPickImg').classList.toggle('hidden', cfg.allow_image === false);
+      if ($('stuMsgMediaBar')) $('stuMsgMediaBar').classList.toggle('hidden', cfg.allow_voice === false && cfg.allow_image === false);
+    },
+
+    updateStuMsgCharCount: function () {
+      var ta = $('stuMsgText');
+      var cnt = $('stuMsgCharCount');
+      if (ta && cnt) cnt.textContent = toFa(ta.value.length) + ' / ۱۸۰۰';
+    },
+
+    toggleVoiceRecord: function (scope) {
+      if (!window.SMMsgMedia) return;
+      var btnId = scope === 'rep' ? 'btnRepRecVoice' : 'btnStuRecVoice';
+      var timerId = scope === 'rep' ? 'repVoiceTimer' : 'stuVoiceTimer';
+      var statusId = scope === 'rep' ? 'msgReplyInlineStatus' : 'stuMsgInlineStatus';
+
+      if (window.SMMsgMedia.isRecording()) {
+        window.SMMsgMedia.stopRecording();
+        if ($(btnId)) {
+          $(btnId).classList.remove('btn-rec-active');
+          $(btnId).textContent = scope === 'rep' ? '🎙️ ضبط پاسخ صوتی' : '🎙️ ضبط صدا (ویس)';
+        }
+        if ($(timerId)) $(timerId).classList.add('hidden');
+        state.activeRecScope = '';
+        return;
+      }
+
+      state.activeRecScope = scope;
+      var maxS = (state.msgConfig && state.msgConfig.max_voice_sec) ? state.msgConfig.max_voice_sec : 60;
+      setInlineStatus(statusId, '', '');
+
+      window.SMMsgMedia.startRecording(
+        maxS,
+        function (elapsed, lim) {
+          if ($(btnId)) {
+            $(btnId).classList.add('btn-rec-active');
+            $(btnId).textContent = '⏹️ توقف ضبط';
+          }
+          if ($(timerId)) {
+            $(timerId).textContent = toFa(window.SMMsgMedia.formatSec(elapsed)) + ' / ' + toFa(window.SMMsgMedia.formatSec(lim));
+            $(timerId).classList.remove('hidden');
+          }
+        },
+        function (res) {
+          state.activeRecScope = '';
+          if ($(btnId)) {
+            $(btnId).classList.remove('btn-rec-active');
+            $(btnId).textContent = scope === 'rep' ? '🎙️ ضبط مجدد صدا' : '🎙️ ضبط مجدد ویس';
+          }
+          if ($(timerId)) $(timerId).classList.add('hidden');
+          state.draftMsgAudio[scope] = res.dataUrl;
+          var pBox = $(scope === 'rep' ? 'repVoicePreviewBox' : 'stuVoicePreviewBox');
+          var player = $(scope === 'rep' ? 'repVoicePlayer' : 'stuVoicePlayer');
+          var meta = $(scope === 'rep' ? 'repVoiceMeta' : 'stuVoiceMeta');
+          if (player) player.src = res.dataUrl;
+          if (meta) meta.textContent = '🎙️ ویس (' + toFa(res.durationSec) + ' ثانیه • ' + toFa(res.sizeKb) + ' KB)';
+          if (pBox) pBox.classList.remove('hidden');
+          setInlineStatus(statusId, 'ok', 'صدا ضبط و آماده ارسال شد.');
+        },
+        function (errMsg) {
+          state.activeRecScope = '';
+          if ($(btnId)) {
+            $(btnId).classList.remove('btn-rec-active');
+            $(btnId).textContent = scope === 'rep' ? '🎙️ ضبط پاسخ صوتی' : '🎙️ ضبط صدا (ویس)';
+          }
+          if ($(timerId)) $(timerId).classList.add('hidden');
+          setInlineStatus(statusId, 'err', errMsg || 'خطا در ضبط صدا.');
+        }
+      );
+    },
+
+    handleAudioFilePicked: function (ev, scope) {
+      var file = ev.target && ev.target.files && ev.target.files[0];
+      if (!file || !window.SMMsgMedia) return;
+      var statusId = scope === 'rep' ? 'msgReplyInlineStatus' : 'stuMsgInlineStatus';
+      window.SMMsgMedia.readAudioFile(file, function (res) {
+        state.draftMsgAudio[scope] = res.dataUrl;
+        var pBox = $(scope === 'rep' ? 'repVoicePreviewBox' : 'stuVoicePreviewBox');
+        var player = $(scope === 'rep' ? 'repVoicePlayer' : 'stuVoicePlayer');
+        var meta = $(scope === 'rep' ? 'repVoiceMeta' : 'stuVoiceMeta');
+        if (player) player.src = res.dataUrl;
+        if (meta) meta.textContent = '🎙️ فایل صوتی (' + toFa(res.sizeKb) + ' KB)';
+        if (pBox) pBox.classList.remove('hidden');
+        setInlineStatus(statusId, 'ok', 'فایل صوتی پیوست شد.');
+        ev.target.value = '';
+      }, function (errMsg) {
+        setInlineStatus(statusId, 'err', errMsg);
+        ev.target.value = '';
+      });
+    },
+
+    handleImageFilePicked: function (ev, scope) {
+      var file = ev.target && ev.target.files && ev.target.files[0];
+      if (!file || !window.SMMsgMedia) return;
+      var statusId = scope === 'rep' ? 'msgReplyInlineStatus' : 'stuMsgInlineStatus';
+      setInlineStatus(statusId, 'loading', 'در حال فشرده‌سازی خودکار تصویر...');
+      window.SMMsgMedia.compressImageFile(file, function (res) {
+        state.draftMsgImage[scope] = res.dataUrl;
+        var pBox = $(scope === 'rep' ? 'repImgPreviewBox' : 'stuImgPreviewBox');
+        var img = $(scope === 'rep' ? 'repImgThumb' : 'stuImgThumb');
+        var meta = $(scope === 'rep' ? 'repImgMeta' : 'stuImgMeta');
+        if (img) img.src = res.dataUrl;
+        if (meta) meta.textContent = toFa(res.sizeKb) + ' KB (' + toFa(res.width) + '×' + toFa(res.height) + ')';
+        if (pBox) pBox.classList.remove('hidden');
+        setInlineStatus(statusId, 'ok', 'تصویر با حجم کم (' + toFa(res.sizeKb) + ' KB) آماده ارسال شد.');
+        ev.target.value = '';
+      }, function (errMsg) {
+        setInlineStatus(statusId, 'err', errMsg);
+        ev.target.value = '';
+      });
+    },
+
+    clearMsgAttachment: function (scope, kind) {
+      if (kind === 'audio') {
+        state.draftMsgAudio[scope] = '';
+        var pBox = $(scope === 'rep' ? 'repVoicePreviewBox' : 'stuVoicePreviewBox');
+        var pl = $(scope === 'rep' ? 'repVoicePlayer' : 'stuVoicePlayer');
+        if (pl) { try { pl.pause(); } catch (e) {} pl.removeAttribute('src'); }
+        if (pBox) pBox.classList.add('hidden');
+      } else {
+        state.draftMsgImage[scope] = '';
+        var iBox = $(scope === 'rep' ? 'repImgPreviewBox' : 'stuImgPreviewBox');
+        var im = $(scope === 'rep' ? 'repImgThumb' : 'stuImgThumb');
+        if (im) im.removeAttribute('src');
+        if (iBox) iBox.classList.add('hidden');
+      }
+    },
+
+    sendStudentMessage: function (ev) {
+      ev.preventDefault();
+      if (window.SMMsgMedia && window.SMMsgMedia.isRecording()) {
+        setInlineStatus('stuMsgInlineStatus', 'err', 'ابتدا دکمه «توقف ضبط» صدا را بزنید، سپس پیام را ارسال کنید.');
+        return;
+      }
+      var text = ($('stuMsgText').value || '').trim();
+      var audio = state.draftMsgAudio.stu || '';
+      var image = state.draftMsgImage.stu || '';
+      if (!text && !audio && !image) {
+        setInlineStatus('stuMsgInlineStatus', 'err', 'لطفاً متن پیام، صدای ضبط‌شده یا یک عکس وارد کنید.');
+        return;
+      }
+
+      var secEl = $('stuMsgSection');
+      var secKey = secEl ? secEl.value : 'general';
+      var secLabel = (secEl && secEl.options && secEl.selectedIndex >= 0) ? secEl.options[secEl.selectedIndex].text : 'کلی';
+
+      var btn = $('btnStuSendMsg');
+      if (btn) btn.disabled = true;
+      setInlineStatus('stuMsgInlineStatus', 'loading', 'در حال ارسال امن پیام به مدیر...');
+
+      vaultCall('student_msg_send', {
+        category: state.stuMsgCategory || 'bug',
+        section_key: secKey,
+        section_label: secLabel,
+        priority: $('stuMsgPriority') ? $('stuMsgPriority').value : 'normal',
+        subject: ($('stuMsgSubject') ? $('stuMsgSubject').value : '').trim(),
+        text: text,
+        audio_data_url: audio,
+        image_data_url: image
+      }).then(function (res) {
+        if (btn) btn.disabled = false;
+        if (!res || !res.ok) {
+          var em = (res && res.error) || 'خطا در ارسال پیام';
+          setInlineStatus('stuMsgInlineStatus', 'err', em);
+          showAlert('stuMsgAlert', em, 'err');
+          return;
+        }
+        $('stuMsgSubject').value = '';
+        $('stuMsgText').value = '';
+        Portal.updateStuMsgCharCount();
+        Portal.clearMsgAttachment('stu', 'audio');
+        Portal.clearMsgAttachment('stu', 'image');
+        setInlineStatus('stuMsgInlineStatus', 'ok', res.message || 'پیام ارسال شد.');
+        showAlert('stuMsgAlert', res.message || 'پیام شما برای مدیر ارسال شد.', 'ok');
+        Portal.loadStudentMessages();
+      }).catch(function () {
+        if (btn) btn.disabled = false;
+        setInlineStatus('stuMsgInlineStatus', 'err', 'خطا در ارتباط با سرور.');
+      });
+    },
+
+    loadStudentMessages: function () {
+      var box = $('stuMsgListBox');
+      if (box && !state.stuMessages.length) box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:16px">در حال بارگذاری پیام‌ها...</div>';
+      vaultCall('student_msg_list', {}).then(function (res) {
+        if (!res || !res.ok) return;
+        if (res.msg_config) state.msgConfig = extendObj(state.msgConfig, res.msg_config);
+        state.stuMessages = Array.isArray(res.messages) ? res.messages : [];
+        state.unreadMessagesCount = Number(res.unread_count || 0);
+        Portal.syncStudentMsgComposerConfig();
+        Portal.renderStudentMessagesList();
+        renderNav();
+      });
+    },
+
+    renderStudentMessagesList: function () {
+      var box = $('stuMsgListBox');
+      if (!box) return;
+      var list = state.stuMessages || [];
+      if (!list.length) {
+        box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:18px;font-size:0.9em">هنوز پیامی ارسال نکرده‌اید. از فرم بالا می‌توانید پیام متنی، صوتی یا تصویری خود را بفرستید.</div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        html +=
+          '<div class="msg-card' + (m.unread_by_student ? ' is-unread' : '') + (m.priority === 'urgent' ? ' is-urgent' : '') + '" onclick="Portal.openMsgThread(\'' + escHtml(m.id) + '\')">' +
+            '<div class="msg-card-top">' +
+              '<div class="msg-card-title">' +
+                '<span>' + escHtml(m.subject || Portal.msgCatLabel(m.category)) + '</span>' +
+                (m.unread_by_student ? '<span class="pill pill-rose">🔔 پاسخ جدید</span>' : '') +
+              '</div>' +
+              Portal.msgStatusPill(m.status) +
+            '</div>' +
+            '<div class="msg-card-preview">' + escHtml(m.text_preview || '—') + '</div>' +
+            '<div class="msg-card-meta">' +
+              '<div class="msg-badges-row">' +
+                '<span class="pill pill-indigo">' + escHtml(m.section_label || 'کلی') + '</span>' +
+                Portal.msgPrioPill(m.priority) +
+                (m.has_audio ? '<span class="pill pill-amber">🎙️ صدا</span>' : '') +
+                (m.has_image ? '<span class="pill pill-green">🖼️ عکس</span>' : '') +
+                (m.reply_count ? ('<span class="pill" style="background:var(--surface-2);color:var(--text-2)">💬 ' + toFa(m.reply_count) + ' پاسخ</span>') : '') +
+              '</div>' +
+              '<span>' + escHtml(m.updated_at || m.created_at || '') + '</span>' +
+            '</div>' +
+          '</div>';
+      }
+      box.innerHTML = html;
+    },
+
+    loadAdminMessages: function () {
+      var box = $('admMsgListBox');
+      if (box && !state.admMessages.length) box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:16px">در حال بارگذاری صندوق پیام‌ها...</div>';
+      if ($('admMsgMasterConfigBar')) $('admMsgMasterConfigBar').classList.toggle('hidden', !isMasterUser());
+      vaultCall('admin_msg_list', {}).then(function (res) {
+        if (!res || !res.ok) {
+          if (box) box.innerHTML = '<div style="text-align:center;color:var(--rose);padding:16px">' + escHtml((res && res.error) || 'خطا در بارگذاری پیام‌ها') + '</div>';
+          return;
+        }
+        if (res.msg_config) {
+          state.msgConfig = extendObj(state.msgConfig, res.msg_config);
+          if ($('msgCfgEnabled')) $('msgCfgEnabled').checked = state.msgConfig.enabled !== false;
+          if ($('msgCfgVoice'))   $('msgCfgVoice').checked   = state.msgConfig.allow_voice !== false;
+          if ($('msgCfgImage'))   $('msgCfgImage').checked   = state.msgConfig.allow_image !== false;
+        }
+        state.admMessages = Array.isArray(res.messages) ? res.messages : [];
+        state.unreadMessagesCount = Number(res.unread_count || 0);
+        if ($('admMsgUnreadPill')) $('admMsgUnreadPill').textContent = toFa(state.unreadMessagesCount) + ' خوانده‌نشده';
+        Portal.renderAdminMessagesList();
+        renderNav();
+      });
+    },
+
+    saveAdminMsgConfig: function () {
+      if (!isMasterUser()) return;
+      var payload = {
+        enabled: $('msgCfgEnabled') ? $('msgCfgEnabled').checked : true,
+        allow_voice: $('msgCfgVoice') ? $('msgCfgVoice').checked : true,
+        allow_image: $('msgCfgImage') ? $('msgCfgImage').checked : true,
+        max_voice_sec: 60
+      };
+      vaultCall('admin_msg_config_save', { msg_config: payload }).then(function (res) {
+        if (res && res.ok) {
+          state.msgConfig = extendObj(state.msgConfig, res.msg_config || payload);
+          showToast(res.message || 'تنظیمات پیام ذخیره شد.', 'ok', 2600);
+        } else {
+          showAlert('admMsgAlert', (res && res.error) || 'خطا در ذخیره تنظیمات', 'err');
+        }
+      });
+    },
+
+    renderAdminMessagesList: function () {
+      var box = $('admMsgListBox');
+      if (!box) return;
+      var q = ($('admMsgSearch') ? $('admMsgSearch').value : '').trim().toLowerCase();
+      var stF = $('admMsgFilterStatus') ? $('admMsgFilterStatus').value : '';
+      var catF = $('admMsgFilterCat') ? $('admMsgFilterCat').value : '';
+      var prF = $('admMsgFilterPrio') ? $('admMsgFilterPrio').value : '';
+
+      var rows = (state.admMessages || []).filter(function (m) {
+        if (stF === 'unread' && !m.unread_by_admin) return false;
+        if (stF && stF !== 'unread' && m.status !== stF) return false;
+        if (catF && m.category !== catF) return false;
+        if (prF && m.priority !== prF) return false;
+        if (q) {
+          var hay = ((m.student_name || '') + ' ' + (m.student_nid || '') + ' ' + (m.school_name || '') + ' ' + (m.subject || '') + ' ' + (m.text_preview || '') + ' ' + (m.section_label || '')).toLowerCase();
+          if (hay.indexOf(q) === -1 && hay.indexOf(toEn(q)) === -1) return false;
+        }
+        return true;
+      });
+
+      if ($('admMsgCountInfo')) {
+        $('admMsgCountInfo').textContent = 'نمایش ' + toFa(rows.length) + ' از ' + toFa(state.admMessages.length) + ' پیام';
+      }
+
+      if (!rows.length) {
+        box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:22px;font-size:0.9em">پیامی با این فیلتر یافت نشد.</div>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < rows.length; i++) {
+        var m = rows[i];
+        html +=
+          '<div class="msg-card' + (m.unread_by_admin ? ' is-unread' : '') + (m.priority === 'urgent' ? ' is-urgent' : '') + '" onclick="Portal.openMsgThread(\'' + escHtml(m.id) + '\')">' +
+            '<div class="msg-card-top">' +
+              '<div class="msg-card-title">' +
+                '<span>👤 ' + escHtml(m.student_name || m.student_nid) + '</span>' +
+                '<code dir="ltr" style="font-size:0.84em">' + escHtml(toFa(m.student_nid || '')) + '</code>' +
+                (m.unread_by_admin ? '<span class="pill pill-rose">جدید</span>' : '') +
+                (m.master_only ? '<span class="pill pill-purple">🔒 فقط مدیر مادر</span>' : '') +
+              '</div>' +
+              Portal.msgStatusPill(m.status) +
+            '</div>' +
+            (m.subject ? ('<div style="font-weight:800;font-size:0.9em;color:var(--text)">' + escHtml(m.subject) + '</div>') : '') +
+            '<div class="msg-card-preview">' + escHtml(m.text_preview || '—') + '</div>' +
+            '<div class="msg-card-meta">' +
+              '<div class="msg-badges-row">' +
+                '<span class="pill pill-indigo">' + escHtml(Portal.msgCatLabel(m.category)) + '</span>' +
+                '<span class="pill" style="background:var(--surface-2);color:var(--text-2)">' + escHtml(m.section_label || 'کلی') + '</span>' +
+                (m.school_name ? ('<span class="pill pill-green">🏫 ' + escHtml(m.school_name) + '</span>') : '') +
+                Portal.msgPrioPill(m.priority) +
+                (m.has_audio ? '<span class="pill pill-amber">🎙️ صدا</span>' : '') +
+                (m.has_image ? '<span class="pill pill-green">🖼️ عکس</span>' : '') +
+                (m.reply_count ? ('<span class="pill" style="background:var(--surface-2);color:var(--text-2)">💬 ' + toFa(m.reply_count) + ' پاسخ</span>') : '') +
+              '</div>' +
+              '<span>' + escHtml(m.updated_at || m.created_at || '') + '</span>' +
+            '</div>' +
+          '</div>';
+      }
+      box.innerHTML = html;
+    },
+
+    openMsgThread: function (msgId) {
+      if (!msgId || !state.user) return;
+      showAlert('msgThreadAlert', '');
+      setInlineStatus('msgReplyInlineStatus', '', '');
+      Portal.clearMsgAttachment('rep', 'audio');
+      Portal.clearMsgAttachment('rep', 'image');
+      if ($('msgReplyText')) $('msgReplyText').value = '';
+      if ($('msgThreadBody')) $('msgThreadBody').innerHTML = '<div style="text-align:center;color:var(--muted);padding:20px">در حال بارگذاری متن، صدا و تصویر...</div>';
+      $('msgThreadModal').classList.remove('hidden');
+
+      var isAdm = state.user.role === 'admin';
+      vaultCall(isAdm ? 'admin_msg_get' : 'student_msg_get', { msg_id: msgId }).then(function (res) {
+        if (!res || !res.ok || !res.thread) {
+          showAlert('msgThreadAlert', (res && res.error) || 'خطا در بارگذاری پیام', 'err');
+          if ($('msgThreadBody')) $('msgThreadBody').innerHTML = '';
+          return;
+        }
+        state.activeMsgThread = res.thread;
+        Portal.renderMsgThreadModal();
+        // Refresh list & unread badge in background
+        if (isAdm) Portal.loadAdminMessages();
+        else Portal.loadStudentMessages();
+      }).catch(function () {
+        showAlert('msgThreadAlert', 'خطا در ارتباط با سرور.', 'err');
+      });
+    },
+
+    closeMsgThreadModal: function () {
+      if (window.SMMsgMedia && window.SMMsgMedia.isRecording() && state.activeRecScope === 'rep') {
+        window.SMMsgMedia.cancelRecording();
+      }
+      Portal.clearMsgAttachment('rep', 'audio');
+      Portal.clearMsgAttachment('rep', 'image');
+      $('msgThreadModal').classList.add('hidden');
+      state.activeMsgThread = null;
+    },
+
+    renderMsgThreadModal: function () {
+      var t = state.activeMsgThread;
+      if (!t || !state.user) return;
+      var isAdm = state.user.role === 'admin';
+
+      $('msgThreadTitle').textContent = '💬 ' + (t.subject || Portal.msgCatLabel(t.category));
+      var metaParts = [];
+      if (isAdm) {
+        metaParts.push('<b>فرستنده:</b> ' + escHtml(t.student_name || t.student_nid) + ' (<code dir="ltr">' + escHtml(toFa(t.student_nid || '')) + '</code>)');
+        if (t.school_name || t.grade || t.major) {
+          metaParts.push('<b>مدرسه / پایه:</b> ' + escHtml([t.school_name, t.grade, t.major].filter(Boolean).join(' • ')));
+        }
+      }
+      metaParts.push('<b>موضوع و بخش:</b> ' + escHtml(Portal.msgCatLabel(t.category) + ' ← ' + (t.section_label || 'کلی')));
+      metaParts.push('<b>وضعیت:</b> ' + Portal.msgStatusPill(t.status) + ' ' + Portal.msgPrioPill(t.priority) + (t.master_only ? ' <span class="pill pill-purple">🔒 محرمانه (فقط مدیر مادر)</span>' : ''));
+      $('msgThreadMeta').innerHTML = metaParts.join('<br>');
+
+      // Admin/Master tools bar
+      var toolsBar = $('msgThreadAdminTools');
+      if (toolsBar) {
+        toolsBar.classList.toggle('hidden', !isAdm);
+        if (isAdm) {
+          var mBtn = $('btnMsgToggleMasterOnly');
+          if (mBtn) {
+            mBtn.classList.toggle('hidden', !isMasterUser());
+            mBtn.textContent = t.master_only ? '🔓 لغو محرمانه (باز برای مدیران مجاز)' : '🔒 محرمانه (فقط مدیر مادر)';
+          }
+          if ($('btnMsgMarkClosed')) $('btnMsgMarkClosed').classList.toggle('hidden', t.status === 'closed' || !hasAdmPerm('msg_reply'));
+          if ($('btnMsgMarkOpen'))   $('btnMsgMarkOpen').classList.toggle('hidden', t.status !== 'closed' || !hasAdmPerm('msg_reply'));
+          if ($('btnMsgDeleteThread')) $('btnMsgDeleteThread').classList.toggle('hidden', !hasAdmPerm('msg_delete'));
+        }
+      }
+
+      // Render Bubbles: Original Message + Replies
+      var renderBubble = function (role, senderLabel, timeStr, text, audioUrl, imgUrl) {
+        var bCls = role === 'admin' ? 'from-admin' : 'from-student';
+        var h = '<div class="msg-bubble ' + bCls + '">' +
+          '<div class="msg-bubble-hdr"><span>' + escHtml(senderLabel) + '</span><span>' + escHtml(timeStr || '') + '</span></div>';
+        if (text) h += '<div class="msg-bubble-text">' + escHtml(text) + '</div>';
+        if (audioUrl && /^data:audio\//i.test(audioUrl)) {
+          h += '<audio class="msg-bubble-audio" controls preload="metadata" src="' + escHtml(audioUrl) + '"></audio>';
+        }
+        if (imgUrl && /^data:image\//i.test(imgUrl)) {
+          h += '<img class="msg-bubble-img" src="' + escHtml(imgUrl) + '" alt="تصویر پیوست" onclick="Portal.openMsgLightbox(this.src)">';
+        }
+        h += '</div>';
+        return h;
+      };
+
+      var bHtml = renderBubble(
+        'student',
+        isAdm ? ('🎓 ' + (t.student_name || t.student_nid)) : '🎓 پیام شما',
+        t.created_at,
+        t.text,
+        t.audio_data_url,
+        t.image_data_url
+      );
+
+      var reps = Array.isArray(t.replies) ? t.replies : [];
+      for (var i = 0; i < reps.length; i++) {
+        var r = reps[i];
+        var lbl = r.sender_role === 'admin'
+          ? ((r.is_master ? '👑 ' : '🛡️ ') + (r.sender_name || 'مدیریت') + (isAdm && r.sender_title ? (' (' + r.sender_title + ')') : ''))
+          : (isAdm ? ('🎓 ' + (r.sender_name || t.student_name)) : '🎓 پاسخ شما');
+        bHtml += renderBubble(r.sender_role, lbl, r.created_at, r.text, r.audio_data_url, r.image_data_url);
+      }
+      var bodyEl = $('msgThreadBody');
+      bodyEl.innerHTML = bHtml;
+      bodyEl.scrollTop = bodyEl.scrollHeight;
+
+      // Reply box visibility & media config
+      var canReply = isAdm ? hasAdmPerm('msg_reply') : (t.status !== 'closed' && (!state.msgConfig || state.msgConfig.enabled !== false));
+      $('msgReplyBox').classList.toggle('hidden', !canReply);
+      if ($('msgReplyStatusSel')) {
+        $('msgReplyStatusSel').classList.toggle('hidden', !isAdm);
+        $('msgReplyStatusSel').value = 'replied';
+      }
+      if ($('msgReplyLabel')) $('msgReplyLabel').textContent = isAdm ? 'پاسخ مدیریت به دانش‌آموز' : 'ارسال پیام تکمیلی به مدیر';
+
+      var allowVoice = isAdm || !state.msgConfig || state.msgConfig.allow_voice !== false;
+      var allowImg   = isAdm || !state.msgConfig || state.msgConfig.allow_image !== false;
+      if ($('btnRepRecVoice')) $('btnRepRecVoice').classList.toggle('hidden', !allowVoice);
+      if ($('btnRepPickAudio')) $('btnRepPickAudio').classList.toggle('hidden', !allowVoice);
+      if ($('btnRepPickImg')) $('btnRepPickImg').classList.toggle('hidden', !allowImg);
+    },
+
+    sendMsgReply: function (ev) {
+      ev.preventDefault();
+      var t = state.activeMsgThread;
+      if (!t || !state.user) return;
+      if (window.SMMsgMedia && window.SMMsgMedia.isRecording()) {
+        setInlineStatus('msgReplyInlineStatus', 'err', 'ابتدا ضبط صدا را متوقف کنید.');
+        return;
+      }
+      var text = ($('msgReplyText').value || '').trim();
+      var audio = state.draftMsgAudio.rep || '';
+      var image = state.draftMsgImage.rep || '';
+      if (!text && !audio && !image) {
+        setInlineStatus('msgReplyInlineStatus', 'err', 'متن، صدا یا تصویر پاسخ را وارد کنید.');
+        return;
+      }
+
+      var isAdm = state.user.role === 'admin';
+      var btn = $('btnSendMsgReply');
+      if (btn) btn.disabled = true;
+      setInlineStatus('msgReplyInlineStatus', 'loading', 'در حال ارسال پاسخ...');
+
+      var payload = {
+        msg_id: t.id,
+        text: text,
+        audio_data_url: audio,
+        image_data_url: image
+      };
+      if (isAdm && $('msgReplyStatusSel')) payload.status = $('msgReplyStatusSel').value;
+
+      vaultCall(isAdm ? 'admin_msg_reply' : 'student_msg_reply', payload).then(function (res) {
+        if (btn) btn.disabled = false;
+        if (!res || !res.ok) {
+          setInlineStatus('msgReplyInlineStatus', 'err', (res && res.error) || 'خطا در ارسال پاسخ');
+          return;
+        }
+        $('msgReplyText').value = '';
+        Portal.clearMsgAttachment('rep', 'audio');
+        Portal.clearMsgAttachment('rep', 'image');
+        if (res.thread) state.activeMsgThread = res.thread;
+        Portal.renderMsgThreadModal();
+        setInlineStatus('msgReplyInlineStatus', 'ok', res.message || 'ارسال شد.');
+        if (isAdm) Portal.loadAdminMessages();
+        else Portal.loadStudentMessages();
+      }).catch(function () {
+        if (btn) btn.disabled = false;
+        setInlineStatus('msgReplyInlineStatus', 'err', 'خطا در ارتباط با سرور.');
+      });
+    },
+
+    toggleMsgMasterOnly: function () {
+      var t = state.activeMsgThread;
+      if (!t || !isMasterUser()) return;
+      vaultCall('admin_msg_action', { msg_id: t.id, sub_action: 'toggle_master_only' }).then(function (res) {
+        if (!res || !res.ok) { showAlert('msgThreadAlert', (res && res.error) || 'خطا', 'err'); return; }
+        if (res.thread) state.activeMsgThread = res.thread;
+        Portal.renderMsgThreadModal();
+        Portal.loadAdminMessages();
+        showToast(res.message || 'بروزرسانی شد.', 'ok', 2800);
+      });
+    },
+
+    setMsgThreadStatus: function (st) {
+      var t = state.activeMsgThread;
+      if (!t || !hasAdmPerm('msg_reply')) return;
+      vaultCall('admin_msg_action', { msg_id: t.id, sub_action: 'set_status', status: st }).then(function (res) {
+        if (!res || !res.ok) { showAlert('msgThreadAlert', (res && res.error) || 'خطا', 'err'); return; }
+        if (res.thread) state.activeMsgThread = res.thread;
+        Portal.renderMsgThreadModal();
+        Portal.loadAdminMessages();
+        showToast(res.message || 'وضعیت تغییر کرد.', 'ok', 2400);
+      });
+    },
+
+    deleteMsgThread: function () {
+      var t = state.activeMsgThread;
+      if (!t || !hasAdmPerm('msg_delete')) return;
+      if (!confirm('این پیام و تمام پاسخ‌های آن برای همیشه حذف شوند؟')) return;
+      vaultCall('admin_msg_action', { msg_id: t.id, sub_action: 'delete' }).then(function (res) {
+        if (!res || !res.ok) { showAlert('msgThreadAlert', (res && res.error) || 'خطا در حذف', 'err'); return; }
+        Portal.closeMsgThreadModal();
+        showAlert('admMsgAlert', res.message || 'پیام حذف شد.', 'ok');
+        Portal.loadAdminMessages();
+      });
+    },
+
+    openMsgLightbox: function (src) {
+      if (!src || !/^data:image\//i.test(src)) return;
+      if ($('msgLightboxImg')) $('msgLightboxImg').src = src;
+      if ($('msgLightboxDownload')) $('msgLightboxDownload').href = src;
+      if ($('msgImgLightbox')) $('msgImgLightbox').classList.remove('hidden');
+    },
+
+    closeMsgLightbox: function () {
+      if ($('msgImgLightbox')) $('msgImgLightbox').classList.add('hidden');
+      if ($('msgLightboxImg')) $('msgLightboxImg').removeAttribute('src');
+    },
+
+    // =================================================================
     // V9.6 MASTER-ONLY MULTI-ADMIN DIRECTORY & GRANULAR RBAC CONTROLLER
     // =================================================================
     buildPresetPermissionsObj: function (presetName) {
@@ -4014,6 +5235,7 @@
       next.allowed_schools = [];
 
       if (presetName === 'full') {
+        next.tab_messages = true; next.msg_reply = true; next.msg_delete = true;
         next.allowed_admin_modules = modsMap;
       } else if (presetName === 'operator') {
         var opsOff = [
@@ -4526,6 +5748,7 @@
         syncDynamicModuleSelectors();
         renderNav();
         applyAdminPermissionsToUi();
+        applyAllVisualOverrides();
 
         $('kpiStuTotal').textContent = toFa(res.kpis.total_students) + ' نفر';
         $('kpiStuActive').textContent = toFa(res.kpis.active_students) + ' کد';
@@ -4770,6 +5993,7 @@
       if ($('admStuActionsTh')) $('admStuActionsTh').classList.toggle('perm-hidden', !anyActHdr);
       if (!isMobileLayout) { tbody.innerHTML = tbHtml; mobBox.innerHTML = ''; }
       else { mobBox.innerHTML = mbHtml; tbody.innerHTML = ''; }
+      applyAllVisualOverrides();
 
       // Render Pagination Controls when > 15 students
       if (pagerEl) {
@@ -5349,6 +6573,7 @@
         }
         $('admModulesManagerList').innerHTML = html || '<div style="color:var(--muted)">هنوز سامانه‌ای متصل نشده است.</div>';
         $('upModKey').innerHTML = selOpts;
+        applyAllVisualOverrides();
 
         var rps = res.restore_points || [];
         if (!rps.length) {
@@ -5795,7 +7020,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v9_6_2_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v9_8_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
