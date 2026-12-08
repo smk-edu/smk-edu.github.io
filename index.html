@@ -6,12 +6,12 @@
   <meta name="theme-color" content="#312e81">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>پلتفرم جامع هوشمند</title>
+  <title>سامانه جامع هوشمند</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=9.9.4">
+  <link rel="stylesheet" href="assets/portal.css?v=22259">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -23,7 +23,7 @@
   <!-- 1. CLEAN BOOT SPLASH -->
   <div id="viewBoot" class="boot-splash">
     <img id="bootLogoImg" src="assets/icon.svg" alt="لوگو" style="width:60px;height:60px;border-radius:15px;margin-bottom:12px;object-fit:cover">
-    <div id="bootAppName" style="font-size:16px;font-weight:900;margin-bottom:5px">پلتفرم جامع هوشمند</div>
+    <div id="bootAppName" style="font-size:16px;font-weight:900;margin-bottom:5px">سامانه جامع هوشمند</div>
     <div id="bootSubMsg" style="font-size:12px;color:#94a3b8">در حال بارگذاری...</div>
     <div id="bootRetryBox" class="hidden" style="margin-top:14px">
       <button type="button" class="btn btn-emerald" onclick="Portal.retryBoot()">🔄 تلاش مجدد</button>
@@ -35,7 +35,7 @@
     <div class="auth-card">
       <div class="auth-hdr">
         <div class="auth-logo-ring" id="authLogoWrap"><img id="authLogoImg" src="assets/icon.svg" alt="لوگو"></div>
-        <h1 class="auth-title" id="authAppName">پلتفرم جامع هوشمند</h1>
+        <h1 class="auth-title" id="authAppName">سامانه جامع هوشمند</h1>
         <p class="auth-sub" id="authLoginSub">کد ورود اختصاصی خود را وارد کنید</p>
       </div>
 
@@ -101,7 +101,7 @@
       <div class="hdr-brand">
         <button type="button" id="btnMobileDrawer" class="hdr-menu-btn" onclick="Portal.toggleMobileDrawer()" title="باز / بسته کردن منوی سمت راست">☰</button>
         <div class="hdr-logo" id="hdrLogoWrap"><img id="hdrLogoImg" src="assets/icon.svg" alt="لوگو"></div>
-        <div class="hdr-title" id="hdrAppTitle">پلتفرم جامع هوشمند</div>
+        <div class="hdr-title" id="hdrAppTitle">سامانه جامع هوشمند</div>
       </div>
       <div class="hdr-actions">
         <button type="button" id="btnHeaderMessages" class="hdr-btn hdr-btn-msg hidden" onclick="Portal.showAdminTab('messages')" title="صندوق پیام‌ها و گزارش‌های دانش‌آموزان">🔔 <span class="btn-lbl-hide-xs">پیام‌ها</span> <span id="hdrMsgUnreadBadge" class="hdr-msg-badge hidden">۰</span></button>
@@ -177,16 +177,16 @@
 
           <div class="msg-banner">
             <div>
-              <div style="font-size:1.12em;font-weight:900;margin-bottom:3px">💬 ارتباط مستقیم با مدیر پلتفرم</div>
+              <div style="font-size:1.12em;font-weight:900;margin-bottom:3px">💬 ارتباط مستقیم با مدیر سامانه</div>
               <div style="font-size:0.85em;opacity:0.92">پیام خود را به‌صورت متنی، صوتی (ویس) یا همراه با تصویر کم‌حجم و با مشخص کردن دقیق بخش یا سامانه مرتبط ارسال کنید.</div>
             </div>
             <button type="button" class="btn btn-glass btn-sm" onclick="Portal.showStudentHome()">🏠 بازگشت به پیشخوان</button>
           </div>
 
-          <div id="stuMsgDisabledNotice" class="card hidden" style="text-align:center;padding:22px">
-            <div style="font-size:30px;margin-bottom:6px">🔕</div>
-            <div style="font-weight:900;margin-bottom:4px">ارسال پیام جدید موقتاً غیرفعال است</div>
-            <div style="font-size:0.86em;color:var(--muted)">مدیریت در حال حاضر ارسال پیام جدید را بسته است، اما همچنان می‌توانید پیام‌ها و پاسخ‌های قبلی خود را در پایین مشاهده کنید.</div>
+          <div id="stuMsgDisabledNotice" class="card hidden" style="text-align:center;padding:22px;border-color:rgba(245,158,11,0.5)">
+            <div style="font-size:30px;margin-bottom:6px">⏸️</div>
+            <div id="stuMsgPauseTitle" style="font-weight:900;margin-bottom:6px">ثبت پیام جدید موقتاً متوقف شده است</div>
+            <div id="stuMsgPauseBody" style="font-size:0.88em;color:var(--text-2);line-height:1.8;max-width:560px;margin:0 auto">مدیریت در حال حاضر ثبت پیام جدید را موقتاً متوقف کرده است، اما همچنان می‌توانید پیام‌های قبلی و پاسخ‌های مدیریت را در پایین مشاهده کنید.</div>
           </div>
 
           <div id="stuMsgReadOnlyNotice" class="card hidden" style="text-align:center;padding:18px;border-color:rgba(99,102,241,0.45)">
@@ -238,11 +238,28 @@
 
               <div class="msg-media-bar" id="stuMsgMediaBar">
                 <button type="button" id="btnStuRecVoice" class="btn btn-primary btn-sm" onclick="Portal.toggleVoiceRecord('stu')">🎙️ ضبط صدا (ویس)</button>
-                <span id="stuVoiceTimer" class="pill pill-rose hidden">۰۰:۰۰ / ۰۱:۰۰</span>
                 <input type="file" id="stuAudioFileInput" accept="audio/*" class="hidden" onchange="Portal.handleAudioFilePicked(event, 'stu')">
-                <button type="button" id="btnStuPickAudio" class="btn btn-soft btn-sm" onclick="document.getElementById('stuAudioFileInput').click()" title="انتخاب فایل صوتی کم‌حجم از دستگاه">📎 فایل صوتی</button>
+                <button type="button" id="btnStuPickAudio" class="btn btn-soft btn-sm" onclick="document.getElementById('stuAudioFileInput').click()" title="آپلود فایل صوتی از دستگاه">📎 آپلود صوت</button>
                 <input type="file" id="stuImgFileInput" accept="image/*" class="hidden" onchange="Portal.handleImageFilePicked(event, 'stu')">
-                <button type="button" id="btnStuPickImg" class="btn btn-emerald btn-sm" onclick="document.getElementById('stuImgFileInput').click()" title="آپلود و فشرده‌سازی خودکار عکس">🖼️ پیوست عکس کم‌حجم</button>
+                <button type="button" id="btnStuPickImg" class="btn btn-emerald btn-sm" onclick="document.getElementById('stuImgFileInput').click()" title="آپلود و فشرده‌سازی خودکار تصویر یا اسکرین‌شات">🖼️ پیوست تصویر</button>
+              </div>
+
+              <!-- Live Recording HUD (Student) -->
+              <div id="stuRecHud" class="rec-hud hidden">
+                <div class="rec-hud-top">
+                  <div class="rec-hud-times">
+                    <span class="rec-dot"></span>
+                    <span id="stuRecStateLbl">در حال ضبط...</span>
+                    <span id="stuVoiceTimer" dir="ltr" class="pill pill-rose">۰۰:۰۰ / ۰۳:۰۰</span>
+                    <span id="stuVoiceRem" class="rec-hud-rem">باقیمانده: ۰۳:۰۰</span>
+                  </div>
+                  <div class="rec-hud-controls">
+                    <button type="button" id="btnStuPauseRec" class="btn btn-amber btn-sm" onclick="Portal.toggleVoicePause('stu')">⏸️ مکث</button>
+                    <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.stopVoiceRecord('stu')">⏹️ پایان و ثبت</button>
+                    <button type="button" class="btn btn-rose btn-sm" onclick="Portal.cancelVoiceRecord('stu')">✕ لغو</button>
+                  </div>
+                </div>
+                <div class="rec-prog-track"><div id="stuRecProgFill" class="rec-prog-fill"></div></div>
               </div>
               <div id="stuMsgLimitsHint" class="stu-msg-limits-hint"></div>
 
@@ -306,7 +323,7 @@
           <div class="hero-banner">
             <div class="hero-content">
               <div class="hero-eyebrow" id="admHeroDate">📅 داشبورد مرکزی</div>
-              <h2 class="hero-title" id="admHeroTitle">داشبورد مرکزی پلتفرم هوشمند</h2>
+              <h2 class="hero-title" id="admHeroTitle">داشبورد مرکزی سامانه هوشمند</h2>
               <p class="hero-sub" id="admHeroSub">مدیریت سریع دانش‌آموزان، دسترسی سامانه‌ها، فضای ابری، پوسته و آمار ورود و خروج.</p>
             </div>
             <div class="hero-actions">
@@ -361,6 +378,7 @@
               <div class="cloud-metric-box"><div class="cloud-metric-lbl">حجم سامانه‌ها</div><div class="cloud-metric-val" id="cmModKb">—</div></div>
               <div class="cloud-metric-box"><div class="cloud-metric-lbl">پرونده‌های ابری</div><div class="cloud-metric-val" id="cmRecInfo">—</div></div>
               <div class="cloud-metric-box"><div class="cloud-metric-lbl">نقاط بازیابی</div><div class="cloud-metric-val" id="cmRpCnt">—</div></div>
+              <div class="cloud-metric-box" data-adm-perm="tab_messages"><div class="cloud-metric-lbl">فضای پیام‌ها (ویس/عکس)</div><div class="cloud-metric-val" id="cmMsgKb">—</div></div>
               <div class="cloud-metric-box"><div class="cloud-metric-lbl">سرعت پاسخ سرور</div><div class="cloud-metric-val" id="cmPingMs">—</div></div>
               <div class="cloud-metric-box"><div class="cloud-metric-lbl">آخرین همگام‌سازی</div><div class="cloud-metric-val" id="cmLastSync" style="font-size:0.86em">—</div></div>
             </div>
@@ -374,6 +392,7 @@
                 <p class="card-sub" style="margin-bottom:0">مشاهده فوری آمار پیام‌های خوانده‌نشده، خوانده‌شده، فوری و آخرین پیام‌های ثبت‌شده توسط دانش‌آموزان.</p>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span id="dashMsgStorageBadge" class="pill" style="background:var(--surface-2);color:var(--text-2)">💾 ۰ KB</span>
                 <span id="dashMsgUnreadBadge" class="pill pill-indigo">۰ خوانده‌نشده</span>
                 <button type="button" class="btn btn-primary btn-sm" onclick="Portal.showAdminTab('messages')">صندوق کامل پیام‌ها ←</button>
               </div>
@@ -658,7 +677,7 @@
               <div class="cms-toggle-banner" data-adm-perm="ap_visual_studio" data-ve-ignore="1">
                 <label class="cms-toggle-label">
                   <input type="checkbox" id="ap_visual_edit_toggle" onchange="Portal.toggleVisualEditMode(this.checked)">
-                  <span>🎨 فعال‌سازی استودیوی ویرایش مستقیم و زنده کل پلتفرم (با کلیک روی هر نوشته، فیلد، کارت، لوگو، هدر، منوی راست یا نوار پایین، متن، رنگ، ابعاد و لوگوی آن را همان لحظه تغییر دهید)</span>
+                  <span>🎨 فعال‌سازی استودیوی ویرایش مستقیم و زنده کل سامانه (با کلیک روی هر نوشته، فیلد، کارت، لوگو، هدر، منوی راست یا نوار پایین، متن، رنگ، ابعاد و لوگوی آن را همان لحظه تغییر دهید)</span>
                 </label>
                 <span id="cmsEditedCountPill" class="pill pill-indigo">۰ نوشته سفارشی</span>
               </div>
@@ -680,8 +699,8 @@
               <div class="cms-all-box" data-adm-perm="ap_visual_studio" data-ve-ignore="1">
                 <div class="card-header-row" style="margin-bottom:8px">
                   <div>
-                    <div style="font-size:0.94em;font-weight:900;color:var(--text)">📝 ویرایش کامل تمام نوشته‌ها، دکمه‌ها و فیلدهای پلتفرم</div>
-                    <div style="font-size:0.8em;color:var(--muted)">هر متنی را در هر بخش از پلتفرم جستجو و ویرایش کنید یا با تیک بالا مستقیم روی صفحه کلیک نمایید.</div>
+                    <div style="font-size:0.94em;font-weight:900;color:var(--text)">📝 ویرایش کامل تمام نوشته‌ها، دکمه‌ها و فیلدهای سامانه</div>
+                    <div style="font-size:0.8em;color:var(--muted)">هر متنی را در هر بخش از سامانه جستجو و ویرایش کنید یا با تیک بالا مستقیم روی صفحه کلیک نمایید.</div>
                   </div>
                   <div style="display:flex;flex-wrap:wrap;gap:5px"><button type="button" class="btn btn-soft btn-sm" onclick="Portal.resetAllVisualStyles()">🎨 بازگردانی استایل‌ها و لوگوها</button><button type="button" class="btn btn-soft btn-sm" onclick="Portal.resetAllCustomTexts()">↩️ بازگردانی نوشته‌ها</button></div>
                 </div>
@@ -874,7 +893,7 @@
 
           <div class="sec-score-banner">
             <div>
-              <div style="font-size:1.15em;font-weight:900;margin-bottom:3px">🛡️ مرکز کنترل سپر فوق‌امنیتی پلتفرم</div>
+              <div style="font-size:1.15em;font-weight:900;margin-bottom:3px">🛡️ مرکز کنترل سپر فوق‌امنیتی سامانه</div>
               <div style="font-size:0.86em;opacity:0.9">تنظیمات ضدکپی فقط روی پنل دانش‌آموز اعمال می‌شود و مزاحم کار مدیریت نیست.</div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -927,7 +946,7 @@
             <!-- Group 2: Anti-Copy & Browser Deterrents (Student Only) -->
             <div class="card" data-adm-perm="sec_edit_policy">
               <h3 class="sec-group-title">🛡️ سپر ضدکپی و محافظت مرورگر (فقط دانش‌آموز)</h3>
-              <p class="card-sub">روی پلتفرم اصلی و داخل تمامی سامانه‌های متصل‌شده به‌طور هم‌زمان اعمال می‌شود.</p>
+              <p class="card-sub">روی سامانه اصلی و داخل تمامی زیرمجموعه‌های متصل‌شده به‌طور هم‌زمان اعمال می‌شود.</p>
 
               <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
                 <label class="toggle-chip"><input type="checkbox" id="sec_right_click" onchange="Portal.updateSecurityScorePreview()"><span>مسدودسازی کلیک راست و کشیدن عکس/متن (Drag)</span></label>
@@ -1068,89 +1087,279 @@
             </button>
           </div>
 
-          <!-- MASTER-ONLY ADVANCED MESSAGE & VOICE RECORDING SETTINGS STUDIO -->
+          <!-- MESSAGE MEDIA STORAGE MONITOR & DATE-BASED BULK CLEANUP CARD -->
+          <div id="admMsgStorageCard" class="msg-storage-card">
+            <div class="card-header-row" style="margin-bottom:0">
+              <div>
+                <h3 class="card-title" style="margin:0">💾 مصرف فضای پیام‌های صوتی و تصویری</h3>
+                <p class="card-sub" style="margin-bottom:0">پایش دقیق حجم اشغال‌شده توسط ویس‌ها، عکس‌ها و متن پیام‌ها همراه با ابزار پاک‌سازی گروهی.</p>
+              </div>
+              <span id="msgStorTotalPill" class="pill pill-indigo">۰ KB</span>
+            </div>
+
+            <div class="msg-storage-grid">
+              <div class="msg-stor-box">
+                <span class="msg-stor-lbl">📦 کل فضای پیام‌ها</span>
+                <span class="msg-stor-val" id="msStorTotal">۰ KB</span>
+                <span class="msg-stor-sub" id="msStorTotalCnt">۰ پیام</span>
+              </div>
+              <div class="msg-stor-box">
+                <span class="msg-stor-lbl">🎙️ پیام‌های صوتی (ویس)</span>
+                <span class="msg-stor-val" id="msStorAudio" style="color:var(--accent-fg)">۰ KB</span>
+                <span class="msg-stor-sub" id="msStorAudioCnt">۰ پیام صوتی</span>
+              </div>
+              <div class="msg-stor-box">
+                <span class="msg-stor-lbl">🖼️ پیام‌های تصویری</span>
+                <span class="msg-stor-val" id="msStorImage" style="color:var(--emerald)">۰ KB</span>
+                <span class="msg-stor-sub" id="msStorImageCnt">۰ پیام تصویری</span>
+              </div>
+              <div class="msg-stor-box">
+                <span class="msg-stor-lbl">📝 متن و گفتگوها</span>
+                <span class="msg-stor-val" id="msStorText" style="color:var(--sky)">۰ KB</span>
+                <span class="msg-stor-sub" id="msStorMediaPct">سهم پیوست‌ها: ۰٪</span>
+              </div>
+            </div>
+
+            <div class="msg-stor-bar-track" title="نسبت فضای مصرف‌شده توسط صوت، تصویر و متن">
+              <div id="msStorBarAudio" class="msg-stor-seg is-audio" style="width:0%"></div>
+              <div id="msStorBarImage" class="msg-stor-seg is-image" style="width:0%"></div>
+              <div id="msStorBarText"  class="msg-stor-seg is-text"  style="width:0%"></div>
+            </div>
+            <div class="msg-stor-legend">
+              <span><i class="msg-leg-dot" style="background:#6366f1"></i>صوتی (<b id="msStorPctAudio">۰٪</b>)</span>
+              <span><i class="msg-leg-dot" style="background:#10b981"></i>تصویری (<b id="msStorPctImage">۰٪</b>)</span>
+              <span><i class="msg-leg-dot" style="background:#0ea5e9"></i>متنی (<b id="msStorPctText">۰٪</b>)</span>
+            </div>
+
+            <!-- DATE-BASED BULK CLEANUP PANEL (Requires msg_delete / Master) -->
+            <details id="admMsgCleanupDetails" class="msg-cleanup-details" data-adm-perm="msg_delete">
+              <summary>
+                <span>🧹 پاک‌سازی گروهی پیام‌های قدیمی‌تر از تاریخ دلخواه</span>
+                <span class="pill pill-rose" style="font-size:0.82em">آزادسازی فضا</span>
+              </summary>
+              <div class="msg-cleanup-body">
+                <div class="msg-cleanup-grid">
+                  <div class="field date-field-wrap">
+                    <label>پاک‌سازی پیام‌های قدیمی‌تر از تاریخ (شمسی)</label>
+                    <div class="date-input-row">
+                      <input type="text" id="msgCleanupDate" dir="ltr" placeholder="۱۴۰۵/۰۸/۰۱" autocomplete="off" oninput="Portal.clearMsgCleanupPreview()">
+                      <button type="button" class="date-cal-btn" onclick="Portal.toggleMsgCleanupCal(event)" title="انتخاب از تقویم شمسی">📅</button>
+                    </div>
+                    <div id="msgCleanupCalPop" class="jpicker-pop hidden" onclick="event.stopPropagation()"></div>
+                  </div>
+
+                  <div class="field">
+                    <label>نوع پاک‌سازی</label>
+                    <select id="msgCleanupMode" onchange="Portal.clearMsgCleanupPreview()">
+                      <option value="strip_media_only">🎙️🖼️ حذف فقط ویس و عکس (حفظ متن گفتگوها)</option>
+                      <option value="delete_messages">🗑️ حذف کامل پیام‌ها و پاسخ‌های قدیمی</option>
+                    </select>
+                  </div>
+
+                  <div class="field">
+                    <label>فیلتر وضعیت پیام‌ها</label>
+                    <select id="msgCleanupStatus" onchange="Portal.clearMsgCleanupPreview()">
+                      <option value="all">همه وضعیت‌ها</option>
+                      <option value="closed_only">🔒 فقط حل‌شده و بسته</option>
+                      <option value="replied_and_closed">✅ پاسخ داده‌شده و بسته</option>
+                      <option value="read_only">👁️ فقط خوانده‌شده‌ها</option>
+                    </select>
+                  </div>
+
+                  <div class="field">
+                    <label>فیلتر نوع پیوست</label>
+                    <select id="msgCleanupMedia" onchange="Portal.clearMsgCleanupPreview()">
+                      <option value="all">همه پیام‌ها</option>
+                      <option value="media_only">🎙️🖼️ فقط دارای ویس یا عکس</option>
+                      <option value="audio_only">🎙️ فقط دارای پیام صوتی (ویس)</option>
+                      <option value="image_only">🖼️ فقط دارای تصویر</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Quick Relative Date Presets -->
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+                  <div class="msg-voice-presets" id="msgCleanupPresets" style="margin-top:0">
+                    <span style="font-size:0.78em;font-weight:800;color:var(--muted);margin-left:3px">انتخاب سریع تاریخ:</span>
+                    <button type="button" class="msg-vp-btn" onclick="Portal.setMsgCleanupDaysPreset(7)">۷ روز قبل</button>
+                    <button type="button" class="msg-vp-btn" onclick="Portal.setMsgCleanupDaysPreset(15)">۱۵ روز قبل</button>
+                    <button type="button" class="msg-vp-btn" onclick="Portal.setMsgCleanupDaysPreset(30)">۳۰ روز قبل</button>
+                    <button type="button" class="msg-vp-btn" onclick="Portal.setMsgCleanupDaysPreset(60)">۶۰ روز قبل</button>
+                    <button type="button" class="msg-vp-btn" onclick="Portal.setMsgCleanupDaysPreset(90)">۹۰ روز قبل</button>
+                    <button type="button" class="msg-vp-btn" onclick="Portal.setMsgCleanupDaysPreset(180)">۶ ماه قبل</button>
+                  </div>
+                  <label class="toggle-chip" style="padding:5px 9px;background:var(--surface)">
+                    <input type="checkbox" id="msgCleanupKeepMaster" checked onchange="Portal.clearMsgCleanupPreview()">
+                    <span>🔒 حفظ پیام‌های محرمانه (فقط مدیر مادر)</span>
+                  </label>
+                </div>
+
+                <div id="msgCleanupPreviewBox" class="msg-cleanup-preview hidden"></div>
+
+                <div class="msg-cleanup-actions">
+                  <span id="msgCleanupInlineStatus" class="inline-status hidden"></span>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-right:auto">
+                    <button type="button" id="btnPreviewMsgCleanup" class="btn btn-primary btn-sm" onclick="Portal.previewAdminMsgCleanup()">🔍 پیش‌نمایش تعداد و حجم آزادشونده</button>
+                    <button type="button" id="btnExecMsgCleanup" class="btn btn-rose btn-sm" onclick="Portal.executeAdminMsgCleanup()">🧹 اجرای پاک‌سازی گروهی</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+
+          <!-- MASTER-ONLY PRO 60-MIN VOICE, MEDIA & ANTI-SPAM SETTINGS STUDIO -->
           <details id="admMsgMasterConfigBar" class="msg-cfg-card hidden">
             <summary>
-              <span style="display:inline-flex;align-items:center;gap:7px">👑 تنظیمات پیشرفته پیام‌ها و سقف ضبط صدا (ویژه مدیر مادر)</span>
-              <span id="msgCfgSummaryBadge" class="pill pill-indigo" style="font-size:0.84em">🎙️ سقف ویس: ۳ دقیقه • 🖼️ عکس: ۲۵۰ KB</span>
+              <span style="display:inline-flex;align-items:center;gap:7px">👑 تنظیمات جامع پیام‌ها، ضبط صوت تا ۶۰ دقیقه و ضداسپم (ویژه مدیر مادر)</span>
+              <span id="msgCfgSummaryBadge" class="pill pill-indigo" style="font-size:0.84em">🎙️ دانش‌آموز: ۳د • مدیر: ۱۰د • ۵ MB</span>
             </summary>
             <div class="msg-cfg-body">
+              <!-- SECTION 1: TOOL & RULE TOGGLES -->
+              <div class="msg-cfg-sec-hdr">۱. کلیدهای کنترل ابزارها و قوانین ارسال پیام</div>
               <div class="msg-cfg-toggles-grid">
-                <label class="toggle-chip"><input type="checkbox" id="msgCfgEnabled" checked onchange="Portal.updateMsgCfgReadouts()"><span>✉️ فعال بودن ارسال پیام کاربران</span></label>
-                <label class="toggle-chip"><input type="checkbox" id="msgCfgVoice" checked onchange="Portal.updateMsgCfgReadouts()"><span>🎙️ اجازه ضبط صدا (ویس) و فایل صوتی</span></label>
-                <label class="toggle-chip"><input type="checkbox" id="msgCfgImage" checked onchange="Portal.updateMsgCfgReadouts()"><span>🖼️ اجازه آپلود عکس پیوست</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgVoiceRec" checked onchange="Portal.updateMsgCfgReadouts()"><span>🎙️ ضبط مستقیم با میکروفون</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgAudioUpl" checked onchange="Portal.updateMsgCfgReadouts()"><span>📎 آپلود فایل صوتی آماده</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgImage" checked onchange="Portal.updateMsgCfgReadouts()"><span>🖼️ پیوست تصویر / اسکرین‌شات</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgUrgent" checked onchange="Portal.updateMsgCfgReadouts()"><span>🔴 اجازه اولویت «فوری»</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgReqSubj" onchange="Portal.updateMsgCfgReadouts()"><span>📌 اجباری بودن عنوان کوتاه</span></label>
                 <label class="toggle-chip"><input type="checkbox" id="msgCfgStuReply" checked onchange="Portal.updateMsgCfgReadouts()"><span>💬 اجازه پاسخ تکمیلی دانش‌آموز</span></label>
-                <label class="toggle-chip"><input type="checkbox" id="msgCfgUrgent" checked onchange="Portal.updateMsgCfgReadouts()"><span>🔴 اجازه انتخاب فوریت «فوری»</span></label>
-                <label class="toggle-chip"><input type="checkbox" id="msgCfgReqSubj" onchange="Portal.updateMsgCfgReadouts()"><span>📌 اجباری بودن نوشتن عنوان خلاصه</span></label>
               </div>
 
-              <div class="msg-cfg-sliders-grid">
-                <!-- Voice Max Duration (15s up to 10 Full Minutes = 600s!) -->
+              <!-- SECTION 2: VOICE DURATION (UP TO 60 MIN), BITRATE & VOLUME ESTIMATOR -->
+              <div class="msg-cfg-sec-hdr">۲. تنظیمات دقیق ضبط صدا (تا ۶۰ دقیقه)، کیفیت و سقف حجم</div>
+              <div class="grid-2" style="gap:10px">
+                <!-- Student Voice Max Duration (15s .. 3600s + exact numeric box + 9 quick presets) -->
                 <div class="range-box">
                   <div class="range-top">
-                    <span>🎙️ حداکثر زمان ضبط صدا</span>
+                    <span>🎓 سقف ضبط صدای دانش‌آموز (ثانیه)</span>
                     <span class="range-val" id="msgCfgVoiceSecVal">۳ دقیقه</span>
                   </div>
-                  <input type="range" id="msgCfgMaxVoiceSec" min="15" max="600" step="15" value="180" oninput="Portal.updateMsgCfgReadouts()">
+                  <div class="msg-range-num-row">
+                    <input type="range" id="msgCfgMaxVoiceSec" min="15" max="3600" step="15" value="180" oninput="Portal.syncMsgNumericInput('msgCfgMaxVoiceSec', 'msgCfgMaxVoiceSecNum')">
+                    <input type="number" id="msgCfgMaxVoiceSecNum" class="msg-num-mini" min="15" max="3600" value="180" oninput="Portal.syncMsgRangeInput('msgCfgMaxVoiceSecNum', 'msgCfgMaxVoiceSec', 15, 3600)">
+                  </div>
                   <div class="msg-voice-presets" id="msgVoicePresetBtns">
-                    <button type="button" class="msg-vp-btn" data-sec="30" onclick="Portal.setMsgVoicePreset(30)">۳۰ث</button>
-                    <button type="button" class="msg-vp-btn" data-sec="60" onclick="Portal.setMsgVoicePreset(60)">۱ دقیقه</button>
-                    <button type="button" class="msg-vp-btn active" data-sec="180" onclick="Portal.setMsgVoicePreset(180)">۳ دقیقه</button>
-                    <button type="button" class="msg-vp-btn" data-sec="300" onclick="Portal.setMsgVoicePreset(300)">۵ دقیقه</button>
-                    <button type="button" class="msg-vp-btn" data-sec="600" onclick="Portal.setMsgVoicePreset(600)">۱۰ دقیقه (حداکثر)</button>
+                    <button type="button" class="msg-vp-btn" data-sec="30" onclick="Portal.setMsgVoicePreset('stu', 30)">۳۰ث</button>
+                    <button type="button" class="msg-vp-btn" data-sec="60" onclick="Portal.setMsgVoicePreset('stu', 60)">۱د</button>
+                    <button type="button" class="msg-vp-btn" data-sec="120" onclick="Portal.setMsgVoicePreset('stu', 120)">۲د</button>
+                    <button type="button" class="msg-vp-btn active" data-sec="180" onclick="Portal.setMsgVoicePreset('stu', 180)">۳د</button>
+                    <button type="button" class="msg-vp-btn" data-sec="300" onclick="Portal.setMsgVoicePreset('stu', 300)">۵د</button>
+                    <button type="button" class="msg-vp-btn" data-sec="600" onclick="Portal.setMsgVoicePreset('stu', 600)">۱۰د</button>
+                    <button type="button" class="msg-vp-btn" data-sec="900" onclick="Portal.setMsgVoicePreset('stu', 900)">۱۵د</button>
+                    <button type="button" class="msg-vp-btn" data-sec="1800" onclick="Portal.setMsgVoicePreset('stu', 1800)">۳۰د</button>
+                    <button type="button" class="msg-vp-btn" data-sec="3600" onclick="Portal.setMsgVoicePreset('stu', 3600)">۶۰د</button>
                   </div>
                 </div>
 
-                <!-- Voice Quality & Bitrate -->
+                <!-- Admin / Master Voice Reply Max Duration (30s .. 3600s independent!) -->
+                <div class="range-box">
+                  <div class="range-top">
+                    <span>👑 سقف ضبط پاسخ صوتی مدیر / مستر (ثانیه)</span>
+                    <span class="range-val" id="msgCfgAdmVoiceSecVal">۱۰ دقیقه</span>
+                  </div>
+                  <div class="msg-range-num-row">
+                    <input type="range" id="msgCfgAdmMaxVoiceSec" min="30" max="3600" step="30" value="600" oninput="Portal.syncMsgNumericInput('msgCfgAdmMaxVoiceSec', 'msgCfgAdmMaxVoiceSecNum')">
+                    <input type="number" id="msgCfgAdmMaxVoiceSecNum" class="msg-num-mini" min="30" max="3600" value="600" oninput="Portal.syncMsgRangeInput('msgCfgAdmMaxVoiceSecNum', 'msgCfgAdmMaxVoiceSec', 30, 3600)">
+                  </div>
+                  <div class="msg-voice-presets" id="msgAdmVoicePresetBtns">
+                    <button type="button" class="msg-vp-btn" data-sec="60" onclick="Portal.setMsgVoicePreset('adm', 60)">۱ دقیقه</button>
+                    <button type="button" class="msg-vp-btn" data-sec="300" onclick="Portal.setMsgVoicePreset('adm', 300)">۵ دقیقه</button>
+                    <button type="button" class="msg-vp-btn active" data-sec="600" onclick="Portal.setMsgVoicePreset('adm', 600)">۱۰ دقیقه</button>
+                    <button type="button" class="msg-vp-btn" data-sec="900" onclick="Portal.setMsgVoicePreset('adm', 900)">۱۵ دقیقه</button>
+                    <button type="button" class="msg-vp-btn" data-sec="1800" onclick="Portal.setMsgVoicePreset('adm', 1800)">۳۰ دقیقه</button>
+                    <button type="button" class="msg-vp-btn" data-sec="3600" onclick="Portal.setMsgVoicePreset('adm', 3600)">۶۰ دقیقه</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2" style="gap:10px">
+                <!-- 3-Tier Voice Quality (Bitrate) -->
                 <div class="field">
-                  <label>🎚️ کیفیت و فشرده‌سازی ضبط صدا</label>
+                  <label>🎚️ سطح کیفیت و فشرده‌سازی صدا (Bitrate)</label>
                   <select id="msgCfgVoiceQuality" onchange="Portal.updateMsgCfgReadouts()">
-                    <option value="low">کم‌حجم و طولانی (16kbps — مناسب تا ۱۰ دقیقه)</option>
-                    <option value="medium" selected>متعادل و استاندارد (24kbps — پیشنهادی)</option>
-                    <option value="high">باکیفیت و شفاف (32kbps — حجم بیشتر)</option>
+                    <option value="low">فوق‌فشرده طولانی (16 kbps — ~۱۲۰ KB/دقیقه، مناسب ۱۵ تا ۶۰ دقیقه)</option>
+                    <option value="medium" selected>متعادل و استاندارد (24 kbps — ~۱۸۰ KB/دقیقه)</option>
+                    <option value="high">باکیفیت و شفاف (32 kbps — ~۲۴۰ KB/دقیقه)</option>
                   </select>
-                  <div style="font-size:0.75em;color:var(--muted);margin-top:4px;line-height:1.5">برای ویس‌های طولانی (۵ تا ۱۰ دقیقه)، حالت «کم‌حجم و طولانی» بهترین پایداری را دارد.</div>
                 </div>
 
-                <!-- Max Audio File Size (250 KB to 3000 KB) -->
+                <!-- Max Audio Size (1 .. 30 MB) -->
                 <div class="range-box">
                   <div class="range-top">
-                    <span>💾 سقف حجم فایل صوتی</span>
-                    <span class="range-val" id="msgCfgAudioKbVal">۱۵۰۰ KB</span>
+                    <span>💾 سقف حجم فایل صوتی (ضبط یا آپلود)</span>
+                    <span class="range-val" id="msgCfgAudioMbVal">۵ مگابایت</span>
                   </div>
-                  <input type="range" id="msgCfgMaxAudioKb" min="250" max="3000" step="50" value="1500" oninput="Portal.updateMsgCfgReadouts()">
-                  <div style="font-size:0.74em;color:var(--muted);margin-top:4px">برای ضبط ۱۰ دقیقه‌ای، حداقل ۱۵۰۰ تا ۲۰۰۰ کیلوبایت توصیه می‌شود.</div>
+                  <div class="msg-range-num-row">
+                    <input type="range" id="msgCfgMaxAudioMb" min="1" max="30" step="1" value="5" oninput="Portal.syncMsgNumericInput('msgCfgMaxAudioMb', 'msgCfgMaxAudioMbNum')">
+                    <input type="number" id="msgCfgMaxAudioMbNum" class="msg-num-mini" min="1" max="30" value="5" oninput="Portal.syncMsgRangeInput('msgCfgMaxAudioMbNum', 'msgCfgMaxAudioMb', 1, 30)">
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Volume Estimator + One-Click Auto-Match Size Button -->
+              <div id="msgCfgSizeEstimator" class="msg-est-box">
+                <div id="msgCfgEstText">📊 برآورد حجم صوتی...</div>
+                <button type="button" id="btnAutoFitAudioSize" class="btn btn-primary btn-sm" onclick="Portal.autoFitAudioSizeForDuration()">⚡ تنظیم خودکار حجم متناسب با زمان</button>
+              </div>
+
+              <!-- SECTION 3: IMAGE QUALITY, TEXT LENGTH & ANTI-SPAM LIMITS -->
+              <div class="msg-cfg-sec-hdr">۳. کیفیت تصویر پیوست، طول متن و کنترل ضداسپم</div>
+              <div class="msg-cfg-sliders-grid">
+                <div class="field">
+                  <label>🖼️ کیفیت فشرده‌سازی تصویر پیوست</label>
+                  <select id="msgCfgImgQuality" onchange="Portal.updateMsgCfgReadouts()">
+                    <option value="low">کم‌حجم (تا ۱۵۰ KB — سریع‌ترین)</option>
+                    <option value="medium" selected>متعادل (تا ۲۵۰ KB — پیشنهادی)</option>
+                    <option value="high">خوانای بالا (تا ۴۵۰ KB — مناسب اسکرین‌شات متنی)</option>
+                  </select>
                 </div>
 
-                <!-- Max Image Size (100 KB to 800 KB) -->
-                <div class="range-box">
-                  <div class="range-top">
-                    <span>🖼️ سقف حجم عکس فشرده‌شده</span>
-                    <span class="range-val" id="msgCfgImgKbVal">۲۵۰ KB</span>
-                  </div>
-                  <input type="range" id="msgCfgMaxImgKb" min="100" max="800" step="50" value="250" oninput="Portal.updateMsgCfgReadouts()">
-                </div>
-
-                <!-- Max Text Length (300 to 5000 chars) -->
                 <div class="range-box">
                   <div class="range-top">
                     <span>📝 حداکثر طول متن پیام</span>
                     <span class="range-val" id="msgCfgTextLenVal">۱۸۰۰ کاراکتر</span>
                   </div>
-                  <input type="range" id="msgCfgMaxTextLen" min="300" max="5000" step="100" value="1800" oninput="Portal.updateMsgCfgReadouts()">
+                  <div class="msg-range-num-row">
+                    <input type="range" id="msgCfgMaxTextLen" min="300" max="10000" step="100" value="1800" oninput="Portal.syncMsgNumericInput('msgCfgMaxTextLen', 'msgCfgMaxTextLenNum')">
+                    <input type="number" id="msgCfgMaxTextLenNum" class="msg-num-mini" min="300" max="10000" value="1800" oninput="Portal.syncMsgRangeInput('msgCfgMaxTextLenNum', 'msgCfgMaxTextLen', 300, 10000)">
+                  </div>
                 </div>
 
-                <!-- Daily Anti-Spam Limit (0 = unlimited, 1..50) -->
                 <div class="field">
-                  <label>🛡️ سقف تعداد پیام روزانه هر دانش‌آموز</label>
+                  <label>⏱️ فاصله زمانی بین دو ارسال — Cooldown (۰ تا ۶۰ دقیقه)</label>
+                  <input type="number" id="msgCfgCooldownMin" min="0" max="60" value="0" oninput="Portal.updateMsgCfgReadouts()">
+                  <div style="font-size:0.73em;color:var(--muted);margin-top:2px">عدد <b>۰</b> = بدون محدودیت فاصله زمانی</div>
+                </div>
+
+                <div class="field">
+                  <label>📦 سقف تعداد کل پیام هر دانش‌آموز (۰ تا ۲۰۰)</label>
+                  <input type="number" id="msgCfgMaxTotalMsgs" min="0" max="200" value="0" oninput="Portal.updateMsgCfgReadouts()">
+                  <div style="font-size:0.73em;color:var(--muted);margin-top:2px">عدد <b>۰</b> = نامحدود</div>
+                </div>
+
+                <div class="field">
+                  <label>🛡️ سقف تعداد پیام روزانه هر دانش‌آموز (۰ تا ۵۰)</label>
                   <input type="number" id="msgCfgDailyLimit" min="0" max="50" value="0" oninput="Portal.updateMsgCfgReadouts()">
-                  <div style="font-size:0.74em;color:var(--muted);margin-top:3px">عدد <b>۰</b> = بدون محدودیت روزانه</div>
+                  <div style="font-size:0.73em;color:var(--muted);margin-top:2px">عدد <b>۰</b> = نامحدود</div>
+                </div>
+              </div>
+
+              <!-- SECTION 4: TEMPORARY PAUSE & STUDENT GUIDE NOTICE -->
+              <div class="msg-cfg-sec-hdr">۴. مکث موقت ثبت پیام جدید و اطلاعیه بالای فرم دانش‌آموز</div>
+              <div class="msg-pause-box-field">
+                <label class="toggle-chip" style="margin-bottom:8px;background:var(--surface)">
+                  <input type="checkbox" id="msgCfgPauseNew" onchange="Portal.updateMsgCfgReadouts()">
+                  <span>⏸️ مکث موقت ثبت پیام جدید (دانش‌آموز همچنان به پیام‌های قبلی و پاسخ‌های مدیریت دسترسی دارد)</span>
+                </label>
+                <div class="field">
+                  <label>متن اعلان مکث موقت (در صورت فعال بودن مکث نمایش داده می‌شود)</label>
+                  <input type="text" id="msgCfgPauseNotice" maxlength="400" placeholder="مثلاً: ثبت پیام جدید تا پایان امتحانات متوقف است؛ پاسخ پیام‌های قبلی همچنان ارسال می‌شود.">
                 </div>
               </div>
 
               <div class="field">
-                <label>📢 متن راهنمای سفارشی بالای فرم پیام دانش‌آموز (اختیاری)</label>
-                <input type="text" id="msgCfgWelcomeNote" maxlength="300" placeholder="مثلاً: لطفاً نام درس یا شماره سؤال را دقیق بنویسید؛ پاسخ‌ها ظرف ۲۴ ساعت ارسال می‌شود...">
+                <label>📢 پیام راهنما / اطلاعیه بالای فرم ارسال پیام دانش‌آموز (اختیاری)</label>
+                <textarea id="msgCfgWelcomeNote" rows="2" maxlength="500" placeholder="مثلاً: لطفاً نام درس یا شماره سؤال را دقیق بنویسید؛ پاسخ‌ها ظرف ۲۴ ساعت ارسال می‌شود..."></textarea>
               </div>
 
               <div class="msg-cfg-footer">
@@ -1254,7 +1463,7 @@
           <!-- 2. ACTIVE SELECTED ADMIN PERMISSIONS EDITOR HEADER -->
           <div class="perm-target-strip">
             <div style="min-width:0">
-              <div id="permActiveAdminTitle" style="font-size:1em;font-weight:900;color:var(--text)">🛡️ در حال تنظیم دسترسی‌های: مدیر اصلی پلتفرم</div>
+              <div id="permActiveAdminTitle" style="font-size:1em;font-weight:900;color:var(--text)">🛡️ در حال تنظیم دسترسی‌های: مدیر اصلی سامانه</div>
               <div id="permActiveAdminSub" style="font-size:0.82em;color:var(--muted);margin-top:2px">تغییرات زیر فقط روی همین مدیر اعمال می‌شوند.</div>
             </div>
             <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
@@ -1645,15 +1854,32 @@
         </div>
         <div class="msg-media-bar" id="repMsgMediaBar" style="margin-bottom:8px;padding:7px 9px">
           <button type="button" id="btnRepRecVoice" class="btn btn-primary btn-sm" onclick="Portal.toggleVoiceRecord('rep')">🎙️ ضبط پاسخ صوتی</button>
-          <span id="repVoiceTimer" class="pill pill-rose hidden">۰۰:۰۰ / ۰۱:۰۰</span>
           <input type="file" id="repAudioFileInput" accept="audio/*" class="hidden" onchange="Portal.handleAudioFilePicked(event, 'rep')">
-          <button type="button" id="btnRepPickAudio" class="btn btn-soft btn-sm" onclick="document.getElementById('repAudioFileInput').click()">📎 صوت</button>
+          <button type="button" id="btnRepPickAudio" class="btn btn-soft btn-sm" onclick="document.getElementById('repAudioFileInput').click()" title="آپلود فایل صوتی آماده (مناسب گوشی‌ها و مرورگرهای قدیمی)">📎 آپلود صوت</button>
           <input type="file" id="repImgFileInput" accept="image/*" class="hidden" onchange="Portal.handleImageFilePicked(event, 'rep')">
-          <button type="button" id="btnRepPickImg" class="btn btn-emerald btn-sm" onclick="document.getElementById('repImgFileInput').click()">🖼️ عکس</button>
+          <button type="button" id="btnRepPickImg" class="btn btn-emerald btn-sm" onclick="document.getElementById('repImgFileInput').click()">🖼️ پیوست تصویر</button>
           <select id="msgReplyStatusSel" class="filter-input hidden" style="width:auto;min-width:130px;padding:4px 8px;min-height:0;margin-right:auto">
             <option value="replied">🔵 پاسخ داده‌شده (باز)</option>
             <option value="closed">🟢 حل‌شده و بسته</option>
           </select>
+        </div>
+
+        <!-- Live Recording HUD (Reply) -->
+        <div id="repRecHud" class="rec-hud hidden">
+          <div class="rec-hud-top">
+            <div class="rec-hud-times">
+              <span class="rec-dot"></span>
+              <span id="repRecStateLbl">در حال ضبط...</span>
+              <span id="repVoiceTimer" dir="ltr" class="pill pill-rose">۰۰:۰۰ / ۱۰:۰۰</span>
+              <span id="repVoiceRem" class="rec-hud-rem">باقیمانده: ۱۰:۰۰</span>
+            </div>
+            <div class="rec-hud-controls">
+              <button type="button" id="btnRepPauseRec" class="btn btn-amber btn-sm" onclick="Portal.toggleVoicePause('rep')">⏸️ مکث</button>
+              <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.stopVoiceRecord('rep')">⏹️ پایان و ثبت</button>
+              <button type="button" class="btn btn-rose btn-sm" onclick="Portal.cancelVoiceRecord('rep')">✕ لغو</button>
+            </div>
+          </div>
+          <div class="rec-prog-track"><div id="repRecProgFill" class="rec-prog-fill"></div></div>
         </div>
 
         <div class="msg-attach-previews" style="margin-bottom:8px">
@@ -1715,7 +1941,7 @@
 
     <select id="veJumpSelect" class="ve-dock-select" onchange="Portal.visualEditJumpTo(this.value)" title="پرش سریع به هر صفحه، مودال یا ناحیه برای ویرایش زنده">
       <option value="">📍 پرش به صفحه / بخش...</option>
-      <optgroup label="صفحات اصلی پلتفرم">
+      <optgroup label="صفحات اصلی سامانه">
         <option value="page:dashboard">📊 داشبورد مدیریت</option>
         <option value="page:students">🎓 دانش‌آموزان و کدها</option>
         <option value="page:modules">🧩 مدیریت سامانه‌ها</option>
@@ -2074,7 +2300,7 @@
   <div id="veEditedModal" class="modal-backdrop hidden" data-ve-ignore="1" onclick="if(event.target===this) Portal.closeVisualEditedList()">
     <div class="modal-box" data-ve-ignore="1">
       <div class="modal-hdr">
-        <h3 class="card-title" style="margin:0">🗂️ فهرست تمام تغییرات بصری و نوشتاری پلتفرم</h3>
+        <h3 class="card-title" style="margin:0">🗂️ فهرست تمام تغییرات بصری و نوشتاری سامانه</h3>
         <button type="button" class="modal-close" onclick="Portal.closeVisualEditedList()">✕</button>
       </div>
       <div id="veEditedListBody" class="ve-edited-list"></div>
@@ -2085,10 +2311,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=9.9.4"></script>
-  <script src="assets/security-shield.js?v=9.9.4"></script>
-  <script src="assets/student-importer.js?v=9.9.4"></script>
-  <script src="assets/msg-center.js?v=9.9.4"></script>
-  <script src="assets/portal.js?v=9.9.4"></script>
+  <script src="config.js?v=22259"></script>
+  <script src="assets/security-shield.js?v=22259"></script>
+  <script src="assets/student-importer.js?v=22259"></script>
+  <script src="assets/msg-center.js?v=22259"></script>
+  <script src="assets/portal.js?v=22259"></script>
 </body>
 </html>

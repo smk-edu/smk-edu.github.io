@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub v9.9.4 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 22259 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -1479,7 +1479,7 @@ details.adv-box summary { cursor: pointer; font-size: 0.9em; font-weight: 800; c
 }
 .cloud-metrics-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 .cloud-metric-box {
@@ -4650,4 +4650,366 @@ body.mode-dark .stu-msg-limits-hint {
 @media screen and (max-width: 360px) {
   .msg-vp-btn { padding: 3px 6px; font-size: 0.72em; }
   .stu-msg-limits-hint { font-size: 0.74em; gap: 4px 8px; }
+}
+
+
+/* =====================================================================
+ * V9.9.5 PRO 60-MIN VOICE STUDIO, LIVE PROGRESS HUD, PAUSE/RESUME
+ * & ANTI-SPAM SETTINGS (100% LIGHT/DARK + 320px..2560px VERIFIED)
+ * ===================================================================== */
+.msg-cfg-sec-hdr {
+  font-size: 0.84em;
+  font-weight: 900;
+  color: var(--accent-fg);
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-strong);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.msg-cfg-sec-hdr:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.msg-range-num-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 2px;
+}
+.msg-range-num-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+}
+.msg-num-mini {
+  width: 76px !important;
+  min-width: 70px !important;
+  min-height: 28px !important;
+  padding: 3px 6px !important;
+  font-size: 0.82em !important;
+  font-weight: 800;
+  text-align: center;
+  direction: ltr;
+  border-radius: 8px !important;
+}
+
+.msg-est-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--sky-soft);
+  border: 1px solid rgba(2, 132, 199, 0.36);
+  color: var(--text);
+  font-size: 0.82em;
+  line-height: 1.6;
+}
+.msg-est-box.is-warn {
+  background: var(--amber-soft);
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+/* Live Recording Progress HUD (Student & Admin Reply) */
+.rec-hud {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.08), var(--accent-soft));
+  border: 1.5px solid rgba(225, 29, 72, 0.45);
+  border-radius: 12px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.rec-hud.is-paused {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: linear-gradient(135deg, var(--amber-soft), var(--surface-2));
+}
+.rec-hud-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.rec-hud-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84em;
+  font-weight: 900;
+  color: var(--text);
+}
+.rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e11d48;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: smRecPulse 1.1s infinite ease-in-out;
+}
+.rec-hud.is-paused .rec-dot {
+  background: #d97706;
+  animation: none;
+}
+.rec-hud-rem {
+  font-size: 0.86em;
+  font-weight: 800;
+  color: var(--muted);
+}
+.rec-hud-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.rec-prog-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.rec-prog-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #0ea5e9);
+  transition: width 0.25s linear, background-color 0.25s ease;
+}
+.rec-prog-fill.is-warn {
+  background: linear-gradient(90deg, #f59e0b, #ea580c);
+}
+.rec-prog-fill.is-crit {
+  background: linear-gradient(90deg, #e11d48, #be123c);
+}
+
+.msg-pause-box-field {
+  border: 1.5px solid rgba(245, 158, 11, 0.45);
+  background: var(--amber-soft);
+  padding: 9px 11px;
+  border-radius: 11px;
+}
+
+body.mode-dark .msg-est-box {
+  background: rgba(14, 165, 233, 0.14);
+  border-color: rgba(56, 189, 248, 0.40);
+  color: #f8fafc;
+}
+body.mode-dark .msg-est-box.is-warn {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.55);
+}
+body.mode-dark .rec-hud {
+  background: linear-gradient(135deg, rgba(225, 29, 72, 0.16), rgba(var(--accent-rgb), 0.18));
+}
+body.mode-dark .msg-pause-box-field {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+@media screen and (max-width: 640px) {
+  .rec-hud-top { flex-direction: column; align-items: stretch; }
+  .rec-hud-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .rec-hud-controls .btn { width: 100%; padding: 5px 4px; font-size: 0.78em; }
+  .msg-est-box { flex-direction: column; align-items: stretch; }
+  .msg-est-box .btn { width: 100%; }
+}
+@media screen and (max-width: 360px) {
+  .rec-hud-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .msg-num-mini { width: 64px !important; min-width: 60px !important; }
+}
+
+
+/* =====================================================================
+ * V9.9.6 MESSAGE MEDIA STORAGE MONITOR & DATE-BASED BULK CLEANUP UI
+ * (100% LIGHT & DARK MODE + 320px..2560px RESPONSIVE VERIFIED)
+ * ===================================================================== */
+.msg-storage-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 13px 14px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.msg-storage-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.msg-stor-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.msg-stor-lbl {
+  font-size: 0.76em;
+  font-weight: 800;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.msg-stor-val {
+  font-size: 1.18em;
+  font-weight: 900;
+  color: var(--text);
+  direction: ltr;
+  text-align: right;
+}
+.msg-stor-sub {
+  font-size: 0.74em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.msg-stor-bar-track {
+  width: 100%;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+}
+.msg-stor-seg {
+  height: 100%;
+  transition: width 0.35s ease;
+}
+.msg-stor-seg.is-audio { background: linear-gradient(90deg, #6366f1, #8b5cf6); }
+.msg-stor-seg.is-image { background: linear-gradient(90deg, #10b981, #059669); }
+.msg-stor-seg.is-text  { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+
+.msg-stor-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78em;
+  color: var(--text-2);
+  font-weight: 700;
+}
+.msg-leg-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* Bulk Cleanup Panel */
+.msg-cleanup-details {
+  border: 1.5px dashed rgba(225, 29, 72, 0.38);
+  border-radius: 12px;
+  background: var(--surface-2);
+  overflow: visible;
+}
+.msg-cleanup-details > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 9px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88em;
+  font-weight: 900;
+  color: var(--text);
+  user-select: none;
+}
+.msg-cleanup-details > summary::-webkit-details-marker { display: none; }
+.msg-cleanup-details > summary::after {
+  content: "▾";
+  color: var(--rose);
+  font-size: 1.05em;
+  transition: transform 0.16s ease;
+}
+.msg-cleanup-details[open] > summary::after {
+  transform: rotate(180deg);
+}
+.msg-cleanup-body {
+  padding: 11px 12px 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.msg-cleanup-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.msg-cleanup-preview {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--sky-soft);
+  border: 1px solid rgba(2, 132, 199, 0.36);
+  font-size: 0.84em;
+  line-height: 1.7;
+  color: var(--text);
+}
+.msg-cleanup-preview.has-matches {
+  background: var(--amber-soft);
+  border-color: rgba(245, 158, 11, 0.55);
+}
+.msg-cleanup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+body.mode-dark .msg-storage-card {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.24);
+}
+body.mode-dark .msg-stor-box,
+body.mode-dark .msg-cleanup-details {
+  background: #142038;
+  border-color: rgba(148, 163, 184, 0.24);
+}
+body.mode-dark .msg-cleanup-details {
+  border-color: rgba(251, 113, 133, 0.42);
+}
+body.mode-dark .msg-cleanup-preview {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.42);
+  color: #f8fafc;
+}
+body.mode-dark .msg-cleanup-preview.has-matches {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+@media screen and (max-width: 1080px) {
+  .msg-storage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .msg-cleanup-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 640px) {
+  .msg-storage-card { padding: 10px 11px; }
+  .msg-storage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .msg-cleanup-grid { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .msg-cleanup-actions { flex-direction: column; align-items: stretch; }
+  .msg-cleanup-actions .btn { width: 100%; }
+}
+@media screen and (max-width: 360px) {
+  .msg-storage-grid { grid-template-columns: minmax(0, 1fr); }
 }
