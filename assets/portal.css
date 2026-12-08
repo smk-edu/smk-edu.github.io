@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub v9.8 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub v9.9.2 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -4157,4 +4157,132 @@ body.mode-dark .msg-cat-chip {
   .msg-bubble { max-width: 100%; }
   .msg-bubble-img { max-width: 100%; }
   .msg-thread-scroll { max-height: 46dvh; }
+}
+
+
+/* =====================================================================
+ * V9.9 ONE-CLICK ADMIN <-> STUDENT PANEL VIEW SWITCHER
+ * (100% LIGHT & DARK MODE + DESKTOP / MEDIUM / MOBILE 320px+ VERIFIED)
+ * ===================================================================== */
+.hdr-btn-role {
+  background: rgba(56, 189, 248, 0.24) !important;
+  border-color: rgba(125, 211, 252, 0.52) !important;
+  color: #ffffff !important;
+  font-weight: 800;
+}
+.hdr-btn-role:hover {
+  background: rgba(56, 189, 248, 0.38) !important;
+}
+.hdr-btn-role.is-student-preview {
+  background: linear-gradient(125deg, #10b981, #059669) !important;
+  border-color: rgba(167, 243, 208, 0.72) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px -4px rgba(16, 185, 129, 0.65);
+}
+.hdr-btn-role.is-student-preview:hover {
+  filter: brightness(1.08);
+}
+
+.stu-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 13px;
+  margin-bottom: 12px;
+  border-radius: var(--card-radius);
+  background: linear-gradient(125deg, #fef3c7, #e0f2fe);
+  border: 1.5px solid #f59e0b;
+  color: #0f172a;
+  font-size: 0.85em;
+  line-height: 1.55;
+  box-shadow: var(--shadow-sm);
+}
+body.mode-dark .stu-preview-bar {
+  background: linear-gradient(125deg, rgba(245, 158, 11, 0.20), rgba(14, 165, 233, 0.20));
+  border-color: rgba(251, 191, 36, 0.62);
+  color: #f8fafc;
+}
+.viewport.iframe-mode .stu-preview-bar {
+  display: none !important;
+}
+
+.nav-item.nav-return-admin {
+  background: linear-gradient(125deg, #059669, #0d9488) !important;
+  color: #ffffff !important;
+  margin-bottom: 4px;
+  box-shadow: 0 5px 14px -6px rgba(5, 150, 105, 0.55);
+}
+.nav-item.nav-return-admin .nav-ico {
+  background: rgba(255, 255, 255, 0.22) !important;
+}
+
+@media screen and (max-width: 640px) {
+  .stu-preview-bar {
+    padding: 8px 10px;
+    font-size: 0.8em;
+  }
+  .stu-preview-bar .btn-sm {
+    width: 100%;
+  }
+}
+
+
+/* V9.9.1 Student Preview Action Group */
+.stu-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+@media screen and (max-width: 640px) {
+  .stu-preview-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
+
+/* V9.9.2 Specific-Student Read-Only Preview Bar & Selector */
+.stu-preview-bar.is-specific-student {
+  background: linear-gradient(125deg, #e0f2fe, #ede9fe);
+  border-color: #6366f1;
+}
+body.mode-dark .stu-preview-bar.is-specific-student {
+  background: linear-gradient(125deg, rgba(14, 165, 233, 0.22), rgba(99, 102, 241, 0.24));
+  border-color: rgba(129, 140, 248, 0.68);
+  color: #f8fafc;
+}
+.stu-preview-select {
+  min-width: 185px;
+  max-width: 270px;
+  padding: 5px 9px !important;
+  min-height: 31px !important;
+  font-size: 0.9em !important;
+  font-weight: 800;
+  border-radius: 9px !important;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+.stu-preview-locked-badge {
+  background: var(--rose-soft);
+  color: var(--rose);
+  border: 1px solid rgba(244, 63, 94, 0.38);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.82em;
+  font-weight: 900;
+  white-space: nowrap;
+}
+@media screen and (max-width: 640px) {
+  .stu-preview-select {
+    width: 100%;
+    max-width: 100%;
+    grid-column: 1 / -1;
+  }
 }

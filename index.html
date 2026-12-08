@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=9.8">
+  <link rel="stylesheet" href="assets/portal.css?v=9.9.2">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -104,6 +104,7 @@
         <div class="hdr-title" id="hdrAppTitle">پلتفرم جامع هوشمند</div>
       </div>
       <div class="hdr-actions">
+        <button type="button" id="btnRoleViewSwitch" class="hdr-btn hdr-btn-role hidden" onclick="Portal.toggleAdminStudentView()" title="تغییر حالت سریع به پنل دانش‌آموز و بازگشت به پنل مدیریت">🎓 <span class="btn-lbl-hide-xs">نمای دانش‌آموز</span></button>
         <button type="button" id="btnInstallPwa" class="hdr-btn hdr-btn-install" onclick="Portal.installPwa()" title="نصب وب‌اپ">📲 <span class="btn-lbl-hide-xs">نصب</span></button>
         <button type="button" id="btnThemeToggle" class="hdr-btn" onclick="Portal.toggleTheme()" title="تغییر تم">🌙 <span class="btn-lbl-hide-xs">تاریک</span></button>
         <button type="button" class="hdr-btn hdr-btn-danger" onclick="Portal.logout()" title="خروج">🚪 <span class="btn-lbl-hide-xs">خروج</span></button>
@@ -129,6 +130,22 @@
       </aside>
 
       <main class="viewport" id="mainViewport">
+        <!-- ADMIN STUDENT-PREVIEW MODE BANNER (SANDBOX OR SPECIFIC STUDENT READ-ONLY) -->
+        <div id="stuPreviewModeBar" class="stu-preview-bar container hidden" data-ve-ignore="1">
+          <div style="display:flex;align-items:center;gap:7px;min-width:0;flex:1;flex-wrap:wrap">
+            <span id="stuPreviewBarIcon">👁️</span>
+            <span id="stuPreviewBarText" style="font-weight:800">حالت پیش‌نمایش پنل دانش‌آموز — تمام تب‌ها و سامانه‌ها بدون نیاز به کد ملی قابل بررسی هستند</span>
+            <span id="stuPreviewLockedBadge" class="stu-preview-locked-badge hidden">🔒 کد ورود این دانش‌آموز مسدود است</span>
+          </div>
+          <div class="stu-preview-actions">
+            <select id="stuPreviewStudentSelect" class="stu-preview-select" onchange="Portal.switchPreviewStudent(this.value)" title="تغییر سریع بین حالت آزمایشی و مشاهده فقط خواندنی هر دانش‌آموز">
+              <option value="0">🧪 حالت آزمایشی عمومی (سندباکس)</option>
+            </select>
+            <button type="button" id="btnPreviewBarClear" class="btn btn-amber btn-sm" onclick="Portal.clearStudentPreviewData(false)" title="پاک‌سازی داده‌ها و پیام‌های آزمایشی حالت پیش‌نمایش (بدون اثر روی دانش‌آموزان واقعی)">🧹 پاک‌سازی پیش‌نمایش</button>
+            <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.exitStudentPreviewMode()">🛡️ بازگشت به مدیریت</button>
+          </div>
+        </div>
+
         <!-- STUDENT HOME -->
         <section id="secStuHome" class="container hidden">
           <div class="hero-banner">
@@ -169,6 +186,12 @@
             <div style="font-size:30px;margin-bottom:6px">🔕</div>
             <div style="font-weight:900;margin-bottom:4px">ارسال پیام جدید موقتاً غیرفعال است</div>
             <div style="font-size:0.86em;color:var(--muted)">مدیریت در حال حاضر ارسال پیام جدید را بسته است، اما همچنان می‌توانید پیام‌ها و پاسخ‌های قبلی خود را در پایین مشاهده کنید.</div>
+          </div>
+
+          <div id="stuMsgReadOnlyNotice" class="card hidden" style="text-align:center;padding:18px;border-color:rgba(99,102,241,0.45)">
+            <div style="font-size:26px;margin-bottom:5px">👁️</div>
+            <div style="font-weight:900;margin-bottom:4px">حالت مشاهده فقط خواندنی پیام‌های این دانش‌آموز</div>
+            <div style="font-size:0.85em;color:var(--muted)">در حال مشاهده دقیق صندوق پیام‌های این دانش‌آموز هستید؛ امکان ارسال پیام یا پاسخ به جای دانش‌آموز در این حالت غیرفعال است و وضعیت «خوانده‌شده» پیام‌ها تغییر نمی‌کند.</div>
           </div>
 
           <div id="stuMsgComposerCard" class="card">
@@ -263,8 +286,9 @@
               <span id="iframeSyncBadge" class="pill pill-green hide-xs">✓ ذخیره خودکار</span>
             </div>
             <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+              <button type="button" id="btnIframeClearPreview" class="btn btn-amber btn-sm hidden" onclick="Portal.clearStudentPreviewData(false)" title="پاک‌سازی داده‌های آزمایشی حالت پیش‌نمایش و شروع مجدد">🧹 <span class="hide-xs">پاک‌سازی تست</span></button>
               <button type="button" id="btnIframeReportMsg" class="btn btn-soft btn-sm hidden" onclick="Portal.openStudentMessagesForCurrentModule()" title="ارسال پیام یا گزارش مشکل در همین سامانه به مدیر">💬 <span class="hide-xs">گزارش / پیام</span></button>
-              <button type="button" class="btn btn-soft btn-sm" onclick="Portal.forceModuleSync()" title="ذخیره فوری در فضای ابری">💾 <span class="hide-xs">ذخیره</span></button>
+              <button type="button" id="btnIframeForceSave" class="btn btn-soft btn-sm" onclick="Portal.forceModuleSync()" title="ذخیره فوری در فضای ابری">💾 <span class="hide-xs">ذخیره</span></button>
               <button type="button" class="btn btn-soft btn-sm" onclick="Portal.reloadCurrentModule()" title="تازه‌سازی">🔄</button>
               <button type="button" class="btn btn-amber btn-sm" onclick="Portal.goHome()">بازگشت</button>
             </div>
@@ -283,6 +307,7 @@
               <p class="hero-sub" id="admHeroSub">مدیریت سریع دانش‌آموزان، دسترسی سامانه‌ها، فضای ابری، پوسته و آمار ورود و خروج.</p>
             </div>
             <div class="hero-actions">
+              <button type="button" data-adm-perm="dash_student_preview" class="btn btn-glass btn-sm" onclick="Portal.enterStudentPreviewMode()">🎓 نمای دانش‌آموز</button>
               <button type="button" data-adm-perm="stu_create" class="btn btn-glass btn-sm" onclick="Portal.openStudentModal(null)">➕ ثبت دانش‌آموز</button>
               <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(1)">🧪 +۱ آزمایشی</button>
               <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(5)">🧪 +۵ آزمایشی</button>
@@ -324,6 +349,7 @@
                   <span>ذخیره خودکار</span>
                 </label>
                 <button type="button" class="btn btn-soft btn-sm" onclick="Portal.refreshCloudStatus()">🔄 همگام‌سازی</button>
+                <button type="button" data-adm-perm="dash_student_preview" class="btn btn-amber btn-sm" onclick="Portal.clearStudentPreviewData(false)" title="پاک‌سازی داده‌ها و پیام‌های تستیِ ثبت‌شده در حالت نمای دانش‌آموز">🧹 پاک‌سازی تست پیش‌نمایش</button>
                 <button type="button" data-adm-perm="tab_hubupdate" class="btn btn-primary btn-sm" onclick="Portal.showAdminTab('hubupdate')">💾 بکاپ ابری</button>
               </div>
             </div>
@@ -1032,6 +1058,7 @@
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <span id="adminsTotalBadge" class="perm-count-badge">—</span>
+              <button type="button" class="btn btn-glass btn-sm" onclick="Portal.clearStudentPreviewData(true)" title="پاک‌سازی داده‌های آزمایشی نمای دانش‌آموز برای همه مدیران">🧹 پاک‌سازی پیش‌نمایش همه</button>
               <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openAdminAccountModal(null)">➕ افزودن مدیر جدید</button>
             </div>
           </div>
@@ -1879,10 +1906,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=9.8"></script>
-  <script src="assets/security-shield.js?v=9.8"></script>
-  <script src="assets/student-importer.js?v=9.8"></script>
-  <script src="assets/msg-center.js?v=9.8"></script>
-  <script src="assets/portal.js?v=9.8"></script>
+  <script src="config.js?v=9.9.2"></script>
+  <script src="assets/security-shield.js?v=9.9.2"></script>
+  <script src="assets/student-importer.js?v=9.9.2"></script>
+  <script src="assets/msg-center.js?v=9.9.2"></script>
+  <script src="assets/portal.js?v=9.9.2"></script>
 </body>
 </html>

@@ -4,7 +4,8 @@
   var ctx = window.__SM_CLOUD_BOOT__;
   if (!ctx) return;
 
-  var autoSaveEnabled = (ctx.auto_save !== false);
+  var isReadOnly = Boolean(ctx.read_only);
+  var autoSaveEnabled = !isReadOnly && (ctx.auto_save !== false);
   var bridgeNonce = String(ctx.bridge_nonce || '');
 
   var initialKv = {};
@@ -47,17 +48,27 @@
   }
 
   function pushToParent(forceEvenIfClean) {
+    if (isReadOnly) {
+      isDirty = false;
+      postToParent('sync_status', { status: 'read_only' });
+      return;
+    }
     if (!isDirty && !forceEvenIfClean) return;
     isDirty = false;
     postToParent('save_kv', {
       module_key: ctx.module_key,
       as_admin: !!ctx.as_admin,
+      read_only: false,
       payload: { kv: memStore, version: ctx.module_version },
       summary: buildSummary()
     });
   }
 
   function scheduleSync() {
+    if (isReadOnly) {
+      postToParent('sync_status', { status: 'read_only' });
+      return;
+    }
     isDirty = true;
     if (!autoSaveEnabled) {
       postToParent('sync_status', { status: 'manual_pending' });
@@ -110,7 +121,7 @@
   window.addEventListener('beforeunload', function () { if (autoSaveEnabled) pushToParent(false); });
 
   var sdk = {
-    hubVersion: ctx.hub_version || '9.8.0',
+    hubVersion: ctx.hub_version || '9.9.2',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
