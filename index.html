@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=9.9.3">
+  <link rel="stylesheet" href="assets/portal.css?v=9.9.4">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -198,6 +198,7 @@
           <div id="stuMsgComposerCard" class="card">
             <h3 class="card-title">✉️ ارسال پیام جدید (خلاصه، دقیق و سریع)</h3>
             <p class="card-sub">ابتدا نوع پیام و بخش مرتبط را انتخاب کنید تا منظورتان خیلی دقیق و سریع به دست مدیر برسد.</p>
+            <div id="stuMsgWelcomeNoteBox" class="stu-msg-welcome-note hidden"></div>
 
             <form onsubmit="Portal.sendStudentMessage(event)">
               <div class="msg-cat-grid" id="stuMsgCatGrid">
@@ -222,7 +223,7 @@
                   </select>
                 </div>
                 <div class="field">
-                  <label>عنوان خلاصه (اختیاری)</label>
+                  <label id="stuMsgSubjectLbl">عنوان خلاصه (اختیاری)</label>
                   <input type="text" id="stuMsgSubject" maxlength="120" placeholder="مثلاً: باز نشدن کارنامه در گوشی...">
                 </div>
               </div>
@@ -243,6 +244,7 @@
                 <input type="file" id="stuImgFileInput" accept="image/*" class="hidden" onchange="Portal.handleImageFilePicked(event, 'stu')">
                 <button type="button" id="btnStuPickImg" class="btn btn-emerald btn-sm" onclick="document.getElementById('stuImgFileInput').click()" title="آپلود و فشرده‌سازی خودکار عکس">🖼️ پیوست عکس کم‌حجم</button>
               </div>
+              <div id="stuMsgLimitsHint" class="stu-msg-limits-hint"></div>
 
               <div class="msg-attach-previews">
                 <div id="stuVoicePreviewBox" class="msg-audio-preview hidden">
@@ -1066,12 +1068,100 @@
             </button>
           </div>
 
-          <div id="admMsgMasterConfigBar" class="msg-cfg-bar hidden">
-            <span style="font-size:0.84em;font-weight:900;color:var(--text-2);margin-left:4px">👑 تنظیمات ارسال پیام کاربران:</span>
-            <label class="toggle-chip" style="padding:5px 9px"><input type="checkbox" id="msgCfgEnabled" checked onchange="Portal.saveAdminMsgConfig()"><span>فعال بودن ارسال پیام</span></label>
-            <label class="toggle-chip" style="padding:5px 9px"><input type="checkbox" id="msgCfgVoice" checked onchange="Portal.saveAdminMsgConfig()"><span>اجازه ویس / صدا</span></label>
-            <label class="toggle-chip" style="padding:5px 9px"><input type="checkbox" id="msgCfgImage" checked onchange="Portal.saveAdminMsgConfig()"><span>اجازه آپلود عکس</span></label>
-          </div>
+          <!-- MASTER-ONLY ADVANCED MESSAGE & VOICE RECORDING SETTINGS STUDIO -->
+          <details id="admMsgMasterConfigBar" class="msg-cfg-card hidden">
+            <summary>
+              <span style="display:inline-flex;align-items:center;gap:7px">👑 تنظیمات پیشرفته پیام‌ها و سقف ضبط صدا (ویژه مدیر مادر)</span>
+              <span id="msgCfgSummaryBadge" class="pill pill-indigo" style="font-size:0.84em">🎙️ سقف ویس: ۳ دقیقه • 🖼️ عکس: ۲۵۰ KB</span>
+            </summary>
+            <div class="msg-cfg-body">
+              <div class="msg-cfg-toggles-grid">
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgEnabled" checked onchange="Portal.updateMsgCfgReadouts()"><span>✉️ فعال بودن ارسال پیام کاربران</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgVoice" checked onchange="Portal.updateMsgCfgReadouts()"><span>🎙️ اجازه ضبط صدا (ویس) و فایل صوتی</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgImage" checked onchange="Portal.updateMsgCfgReadouts()"><span>🖼️ اجازه آپلود عکس پیوست</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgStuReply" checked onchange="Portal.updateMsgCfgReadouts()"><span>💬 اجازه پاسخ تکمیلی دانش‌آموز</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgUrgent" checked onchange="Portal.updateMsgCfgReadouts()"><span>🔴 اجازه انتخاب فوریت «فوری»</span></label>
+                <label class="toggle-chip"><input type="checkbox" id="msgCfgReqSubj" onchange="Portal.updateMsgCfgReadouts()"><span>📌 اجباری بودن نوشتن عنوان خلاصه</span></label>
+              </div>
+
+              <div class="msg-cfg-sliders-grid">
+                <!-- Voice Max Duration (15s up to 10 Full Minutes = 600s!) -->
+                <div class="range-box">
+                  <div class="range-top">
+                    <span>🎙️ حداکثر زمان ضبط صدا</span>
+                    <span class="range-val" id="msgCfgVoiceSecVal">۳ دقیقه</span>
+                  </div>
+                  <input type="range" id="msgCfgMaxVoiceSec" min="15" max="600" step="15" value="180" oninput="Portal.updateMsgCfgReadouts()">
+                  <div class="msg-voice-presets" id="msgVoicePresetBtns">
+                    <button type="button" class="msg-vp-btn" data-sec="30" onclick="Portal.setMsgVoicePreset(30)">۳۰ث</button>
+                    <button type="button" class="msg-vp-btn" data-sec="60" onclick="Portal.setMsgVoicePreset(60)">۱ دقیقه</button>
+                    <button type="button" class="msg-vp-btn active" data-sec="180" onclick="Portal.setMsgVoicePreset(180)">۳ دقیقه</button>
+                    <button type="button" class="msg-vp-btn" data-sec="300" onclick="Portal.setMsgVoicePreset(300)">۵ دقیقه</button>
+                    <button type="button" class="msg-vp-btn" data-sec="600" onclick="Portal.setMsgVoicePreset(600)">۱۰ دقیقه (حداکثر)</button>
+                  </div>
+                </div>
+
+                <!-- Voice Quality & Bitrate -->
+                <div class="field">
+                  <label>🎚️ کیفیت و فشرده‌سازی ضبط صدا</label>
+                  <select id="msgCfgVoiceQuality" onchange="Portal.updateMsgCfgReadouts()">
+                    <option value="low">کم‌حجم و طولانی (16kbps — مناسب تا ۱۰ دقیقه)</option>
+                    <option value="medium" selected>متعادل و استاندارد (24kbps — پیشنهادی)</option>
+                    <option value="high">باکیفیت و شفاف (32kbps — حجم بیشتر)</option>
+                  </select>
+                  <div style="font-size:0.75em;color:var(--muted);margin-top:4px;line-height:1.5">برای ویس‌های طولانی (۵ تا ۱۰ دقیقه)، حالت «کم‌حجم و طولانی» بهترین پایداری را دارد.</div>
+                </div>
+
+                <!-- Max Audio File Size (250 KB to 3000 KB) -->
+                <div class="range-box">
+                  <div class="range-top">
+                    <span>💾 سقف حجم فایل صوتی</span>
+                    <span class="range-val" id="msgCfgAudioKbVal">۱۵۰۰ KB</span>
+                  </div>
+                  <input type="range" id="msgCfgMaxAudioKb" min="250" max="3000" step="50" value="1500" oninput="Portal.updateMsgCfgReadouts()">
+                  <div style="font-size:0.74em;color:var(--muted);margin-top:4px">برای ضبط ۱۰ دقیقه‌ای، حداقل ۱۵۰۰ تا ۲۰۰۰ کیلوبایت توصیه می‌شود.</div>
+                </div>
+
+                <!-- Max Image Size (100 KB to 800 KB) -->
+                <div class="range-box">
+                  <div class="range-top">
+                    <span>🖼️ سقف حجم عکس فشرده‌شده</span>
+                    <span class="range-val" id="msgCfgImgKbVal">۲۵۰ KB</span>
+                  </div>
+                  <input type="range" id="msgCfgMaxImgKb" min="100" max="800" step="50" value="250" oninput="Portal.updateMsgCfgReadouts()">
+                </div>
+
+                <!-- Max Text Length (300 to 5000 chars) -->
+                <div class="range-box">
+                  <div class="range-top">
+                    <span>📝 حداکثر طول متن پیام</span>
+                    <span class="range-val" id="msgCfgTextLenVal">۱۸۰۰ کاراکتر</span>
+                  </div>
+                  <input type="range" id="msgCfgMaxTextLen" min="300" max="5000" step="100" value="1800" oninput="Portal.updateMsgCfgReadouts()">
+                </div>
+
+                <!-- Daily Anti-Spam Limit (0 = unlimited, 1..50) -->
+                <div class="field">
+                  <label>🛡️ سقف تعداد پیام روزانه هر دانش‌آموز</label>
+                  <input type="number" id="msgCfgDailyLimit" min="0" max="50" value="0" oninput="Portal.updateMsgCfgReadouts()">
+                  <div style="font-size:0.74em;color:var(--muted);margin-top:3px">عدد <b>۰</b> = بدون محدودیت روزانه</div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label>📢 متن راهنمای سفارشی بالای فرم پیام دانش‌آموز (اختیاری)</label>
+                <input type="text" id="msgCfgWelcomeNote" maxlength="300" placeholder="مثلاً: لطفاً نام درس یا شماره سؤال را دقیق بنویسید؛ پاسخ‌ها ظرف ۲۴ ساعت ارسال می‌شود...">
+              </div>
+
+              <div class="msg-cfg-footer">
+                <span id="msgCfgInlineStatus" class="inline-status hidden"></span>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-right:auto">
+                  <button type="button" class="btn btn-soft btn-sm" onclick="Portal.resetAdminMsgConfigDefaults()">↩️ مقادیر پیش‌فرض</button>
+                  <button type="button" id="btnSaveMsgConfig" class="btn btn-emerald btn-sm" onclick="Portal.saveAdminMsgConfig()">💾 ذخیره تنظیمات پیام</button>
+                </div>
+              </div>
+            </div>
+          </details>
 
           <div class="card">
             <div class="students-toolbar" style="margin-bottom:11px">
@@ -1584,6 +1674,7 @@
           <button type="submit" id="btnSendMsgReply" class="btn btn-emerald btn-sm" style="margin-right:auto">📤 ارسال پاسخ</button>
         </div>
       </form>
+      <div id="msgReplyClosedNote" class="msg-reply-closed-note hidden"></div>
     </div>
   </div>
 
@@ -1994,10 +2085,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=9.9.3"></script>
-  <script src="assets/security-shield.js?v=9.9.3"></script>
-  <script src="assets/student-importer.js?v=9.9.3"></script>
-  <script src="assets/msg-center.js?v=9.9.3"></script>
-  <script src="assets/portal.js?v=9.9.3"></script>
+  <script src="config.js?v=9.9.4"></script>
+  <script src="assets/security-shield.js?v=9.9.4"></script>
+  <script src="assets/student-importer.js?v=9.9.4"></script>
+  <script src="assets/msg-center.js?v=9.9.4"></script>
+  <script src="assets/portal.js?v=9.9.4"></script>
 </body>
 </html>

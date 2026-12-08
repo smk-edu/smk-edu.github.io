@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '9.9.3';
+  var HUB_FRONTEND_VERSION = '9.9.4';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -231,7 +231,7 @@
     allKnownSchools: [],
     selectedPermAdminId: 'primary',
     editingAdminPerms: extendObj(DEFAULT_ADMIN_PERMISSIONS, {}),
-    msgConfig: { enabled: true, allow_voice: true, allow_image: true, max_voice_sec: 60 },
+    msgConfig: { enabled: true, allow_voice: true, allow_image: true, allow_student_reply: true, allow_urgent_priority: true, require_subject: false, max_voice_sec: 180, voice_quality: 'medium', max_audio_kb: 1500, max_image_kb: 250, max_text_len: 1800, daily_limit: 0, welcome_note: '' },
     unreadMessagesCount: 0,
     stuMessages: [],
     admMessages: [],
@@ -4958,22 +4958,89 @@
       }
     },
 
+    formatVoiceDurationFa: function (sec) {
+      var s = Math.max(15, Math.round(Number(sec || 180)));
+      var m = Math.floor(s / 60);
+      var r = s % 60;
+      if (m === 0) return toFa(r) + ' ثانیه';
+      if (r === 0) return toFa(m) + ' دقیقه';
+      return toFa(m) + ' دقیقه و ' + toFa(r) + ' ثانیه';
+    },
+
     syncStudentMsgComposerConfig: function () {
       var isRO = isSpecificStudentPreview();
-      var cfg = state.msgConfig || { enabled: true, allow_voice: true, allow_image: true, max_voice_sec: 60 };
+      var cfg = state.msgConfig || {};
+      var maxVoiceSec = Number(cfg.max_voice_sec || 180);
+      var maxAudioKb  = Number(cfg.max_audio_kb || 1500);
+      var maxImgKb    = Number(cfg.max_image_kb || 250);
+      var maxTextLen  = Number(cfg.max_text_len || 1800);
+      var dailyLim    = Number(cfg.daily_limit || 0);
+      var reqSubj     = Boolean(cfg.require_subject);
+      var allowUrg    = cfg.allow_urgent_priority !== false;
+      var wNote       = String(cfg.welcome_note || '').trim();
+
       if ($('stuMsgReadOnlyNotice')) $('stuMsgReadOnlyNotice').classList.toggle('hidden', !isRO);
       if ($('stuMsgDisabledNotice')) $('stuMsgDisabledNotice').classList.toggle('hidden', isRO || cfg.enabled !== false);
-      if ($('stuMsgComposerCard')) $('stuMsgComposerCard').classList.toggle('hidden', isRO || cfg.enabled === false);
-      if ($('btnStuRecVoice')) $('btnStuRecVoice').classList.toggle('hidden', cfg.allow_voice === false);
-      if ($('btnStuPickAudio')) $('btnStuPickAudio').classList.toggle('hidden', cfg.allow_voice === false);
-      if ($('btnStuPickImg')) $('btnStuPickImg').classList.toggle('hidden', cfg.allow_image === false);
-      if ($('stuMsgMediaBar')) $('stuMsgMediaBar').classList.toggle('hidden', cfg.allow_voice === false && cfg.allow_image === false);
+      if ($('stuMsgComposerCard'))   $('stuMsgComposerCard').classList.toggle('hidden', isRO || cfg.enabled === false);
+      if ($('btnStuRecVoice'))       $('btnStuRecVoice').classList.toggle('hidden', cfg.allow_voice === false);
+      if ($('btnStuPickAudio'))      $('btnStuPickAudio').classList.toggle('hidden', cfg.allow_voice === false);
+      if ($('btnStuPickImg'))        $('btnStuPickImg').classList.toggle('hidden', cfg.allow_image === false);
+      if ($('stuMsgMediaBar'))       $('stuMsgMediaBar').classList.toggle('hidden', cfg.allow_voice === false && cfg.allow_image === false);
+
+      // Welcome Note box
+      var wBox = $('stuMsgWelcomeNoteBox');
+      if (wBox) {
+        if (wNote) {
+          wBox.textContent = '📢 ' + wNote;
+          wBox.classList.remove('hidden');
+        } else {
+          wBox.classList.add('hidden');
+        }
+      }
+
+      // Subject required toggle
+      if ($('stuMsgSubject')) $('stuMsgSubject').required = reqSubj;
+      if ($('stuMsgSubjectLbl')) {
+        $('stuMsgSubjectLbl').innerHTML = reqSubj ? 'عنوان خلاصه <span class="req">*</span>' : 'عنوان خلاصه (اختیاری)';
+      }
+
+      // Rebuild #stuMsgPriority cleanly (Safari/iOS/Android 6 safe!)
+      var pSel = $('stuMsgPriority');
+      if (pSel) {
+        var prevP = pSel.value;
+        var pHtml = '<option value="normal">🟢 عادی</option><option value="important">🟡 مهم</option>';
+        if (allowUrg) pHtml += '<option value="urgent">🔴 فوری</option>';
+        pSel.innerHTML = pHtml;
+        pSel.value = (prevP === 'urgent' && !allowUrg) ? 'important' : (prevP || 'normal');
+      }
+
+      // Text max length
+      if ($('stuMsgText')) $('stuMsgText').setAttribute('maxlength', String(maxTextLen));
+      Portal.updateStuMsgCharCount();
+
+      // Live Limits Hint Strip
+      var limHint = $('stuMsgLimitsHint');
+      if (limHint) {
+        var hParts = [];
+        if (cfg.allow_voice !== false) {
+          hParts.push('<span>🎙️ سقف ضبط صدا: <b>' + escHtml(Portal.formatVoiceDurationFa(maxVoiceSec)) + '</b> (تا ' + toFa(maxAudioKb) + ' KB)</span>');
+        }
+        if (cfg.allow_image !== false) {
+          hParts.push('<span>🖼️ سقف حجم عکس: <b>' + toFa(maxImgKb) + ' KB</b></span>');
+        }
+        hParts.push('<span>📝 سقف متن: <b>' + toFa(maxTextLen) + '</b> کاراکتر</span>');
+        if (dailyLim > 0) {
+          hParts.push('<span>🛡️ سهمیه روزانه: <b>' + toFa(dailyLim) + '</b> پیام</span>');
+        }
+        limHint.innerHTML = hParts.join('');
+      }
     },
 
     updateStuMsgCharCount: function () {
       var ta = $('stuMsgText');
       var cnt = $('stuMsgCharCount');
-      if (ta && cnt) cnt.textContent = toFa(ta.value.length) + ' / ۱۸۰۰';
+      var maxLen = (state.msgConfig && state.msgConfig.max_text_len) ? Number(state.msgConfig.max_text_len) : 1800;
+      if (ta && cnt) cnt.textContent = toFa(ta.value.length) + ' / ' + toFa(maxLen);
     },
 
     toggleVoiceRecord: function (scope) {
@@ -4994,11 +5061,15 @@
       }
 
       state.activeRecScope = scope;
-      var maxS = (state.msgConfig && state.msgConfig.max_voice_sec) ? state.msgConfig.max_voice_sec : 60;
+      var cfg = state.msgConfig || {};
+      var isAdmRep = (scope === 'rep' && state.user && state.user.role === 'admin' && !state.adminStudentPreview);
+      var maxS = isAdmRep ? Math.max(Number(cfg.max_voice_sec || 180), 600) : Number(cfg.max_voice_sec || 180);
+      var maxKb = isAdmRep ? 3000 : Number(cfg.max_audio_kb || 1500);
+      var qual = String(cfg.voice_quality || 'medium');
       setInlineStatus(statusId, '', '');
 
       window.SMMsgMedia.startRecording(
-        maxS,
+        { maxSec: maxS, maxAudioKb: maxKb, quality: qual },
         function (elapsed, lim) {
           if ($(btnId)) {
             $(btnId).classList.add('btn-rec-active');
@@ -5021,7 +5092,7 @@
           var player = $(scope === 'rep' ? 'repVoicePlayer' : 'stuVoicePlayer');
           var meta = $(scope === 'rep' ? 'repVoiceMeta' : 'stuVoiceMeta');
           if (player) player.src = res.dataUrl;
-          if (meta) meta.textContent = '🎙️ ویس (' + toFa(res.durationSec) + ' ثانیه • ' + toFa(res.sizeKb) + ' KB)';
+          if (meta) meta.textContent = '🎙️ ویس (' + Portal.formatVoiceDurationFa(res.durationSec) + ' • ' + toFa(res.sizeKb) + ' KB)';
           if (pBox) pBox.classList.remove('hidden');
           setInlineStatus(statusId, 'ok', 'صدا ضبط و آماده ارسال شد.');
         },
@@ -5041,7 +5112,9 @@
       var file = ev.target && ev.target.files && ev.target.files[0];
       if (!file || !window.SMMsgMedia) return;
       var statusId = scope === 'rep' ? 'msgReplyInlineStatus' : 'stuMsgInlineStatus';
-      window.SMMsgMedia.readAudioFile(file, function (res) {
+      var isAdmRep = (scope === 'rep' && state.user && state.user.role === 'admin' && !state.adminStudentPreview);
+      var maxKb = isAdmRep ? 3000 : ((state.msgConfig && state.msgConfig.max_audio_kb) ? Number(state.msgConfig.max_audio_kb) : 1500);
+      window.SMMsgMedia.readAudioFile(file, maxKb, function (res) {
         state.draftMsgAudio[scope] = res.dataUrl;
         var pBox = $(scope === 'rep' ? 'repVoicePreviewBox' : 'stuVoicePreviewBox');
         var player = $(scope === 'rep' ? 'repVoicePlayer' : 'stuVoicePlayer');
@@ -5061,8 +5134,10 @@
       var file = ev.target && ev.target.files && ev.target.files[0];
       if (!file || !window.SMMsgMedia) return;
       var statusId = scope === 'rep' ? 'msgReplyInlineStatus' : 'stuMsgInlineStatus';
+      var isAdmRep = (scope === 'rep' && state.user && state.user.role === 'admin' && !state.adminStudentPreview);
+      var maxKb = isAdmRep ? 800 : ((state.msgConfig && state.msgConfig.max_image_kb) ? Number(state.msgConfig.max_image_kb) : 250);
       setInlineStatus(statusId, 'loading', 'در حال فشرده‌سازی خودکار تصویر...');
-      window.SMMsgMedia.compressImageFile(file, function (res) {
+      window.SMMsgMedia.compressImageFile(file, maxKb, function (res) {
         state.draftMsgImage[scope] = res.dataUrl;
         var pBox = $(scope === 'rep' ? 'repImgPreviewBox' : 'stuImgPreviewBox');
         var img = $(scope === 'rep' ? 'repImgThumb' : 'stuImgThumb');
@@ -5099,6 +5174,12 @@
       if (isSpecificStudentPreview()) { setInlineStatus('stuMsgInlineStatus', 'err', 'در حالت مشاهده فقط خواندنی، ارسال پیام غیرفعال است.'); return; }
       if (window.SMMsgMedia && window.SMMsgMedia.isRecording()) {
         setInlineStatus('stuMsgInlineStatus', 'err', 'ابتدا دکمه «توقف ضبط» صدا را بزنید، سپس پیام را ارسال کنید.');
+        return;
+      }
+      var subjVal = ($('stuMsgSubject') ? $('stuMsgSubject').value : '').trim();
+      if (state.msgConfig && state.msgConfig.require_subject && subjVal.length < 2) {
+        setInlineStatus('stuMsgInlineStatus', 'err', 'وارد کردن عنوان خلاصه پیام الزامی است.');
+        if ($('stuMsgSubject')) $('stuMsgSubject').focus();
         return;
       }
       var text = ($('stuMsgText').value || '').trim();
@@ -5210,9 +5291,7 @@
         }
         if (res.msg_config) {
           state.msgConfig = extendObj(state.msgConfig, res.msg_config);
-          if ($('msgCfgEnabled')) $('msgCfgEnabled').checked = state.msgConfig.enabled !== false;
-          if ($('msgCfgVoice'))   $('msgCfgVoice').checked   = state.msgConfig.allow_voice !== false;
-          if ($('msgCfgImage'))   $('msgCfgImage').checked   = state.msgConfig.allow_image !== false;
+          Portal.populateAdminMsgConfigForm();
         }
         state.admMessages = Array.isArray(res.messages) ? res.messages : [];
         state.unreadMessagesCount = Number(res.unread_count || 0);
@@ -5224,21 +5303,118 @@
       });
     },
 
+    populateAdminMsgConfigForm: function () {
+      var c = state.msgConfig || {};
+      if ($('msgCfgEnabled'))      $('msgCfgEnabled').checked = c.enabled !== false;
+      if ($('msgCfgVoice'))        $('msgCfgVoice').checked   = c.allow_voice !== false;
+      if ($('msgCfgImage'))        $('msgCfgImage').checked   = c.allow_image !== false;
+      if ($('msgCfgStuReply'))     $('msgCfgStuReply').checked = c.allow_student_reply !== false;
+      if ($('msgCfgUrgent'))       $('msgCfgUrgent').checked   = c.allow_urgent_priority !== false;
+      if ($('msgCfgReqSubj'))      $('msgCfgReqSubj').checked  = Boolean(c.require_subject);
+      if ($('msgCfgMaxVoiceSec'))  $('msgCfgMaxVoiceSec').value = String(c.max_voice_sec || 180);
+      if ($('msgCfgVoiceQuality')) $('msgCfgVoiceQuality').value = String(c.voice_quality || 'medium');
+      if ($('msgCfgMaxAudioKb'))   $('msgCfgMaxAudioKb').value  = String(c.max_audio_kb || 1500);
+      if ($('msgCfgMaxImgKb'))     $('msgCfgMaxImgKb').value    = String(c.max_image_kb || 250);
+      if ($('msgCfgMaxTextLen'))   $('msgCfgMaxTextLen').value  = String(c.max_text_len || 1800);
+      if ($('msgCfgDailyLimit'))   $('msgCfgDailyLimit').value  = String(c.daily_limit || 0);
+      if ($('msgCfgWelcomeNote'))  $('msgCfgWelcomeNote').value = String(c.welcome_note || '');
+      Portal.updateMsgCfgReadouts();
+    },
+
+    updateMsgCfgReadouts: function () {
+      var vSec = Number($('msgCfgMaxVoiceSec') ? $('msgCfgMaxVoiceSec').value : 180);
+      var aKb  = Number($('msgCfgMaxAudioKb')  ? $('msgCfgMaxAudioKb').value  : 1500);
+      var iKb  = Number($('msgCfgMaxImgKb')    ? $('msgCfgMaxImgKb').value    : 250);
+      var tLen = Number($('msgCfgMaxTextLen')  ? $('msgCfgMaxTextLen').value  : 1800);
+      var en   = $('msgCfgEnabled') ? $('msgCfgEnabled').checked : true;
+      var vOn  = $('msgCfgVoice')   ? $('msgCfgVoice').checked   : true;
+      var iOn  = $('msgCfgImage')   ? $('msgCfgImage').checked   : true;
+
+      if ($('msgCfgVoiceSecVal')) $('msgCfgVoiceSecVal').textContent = Portal.formatVoiceDurationFa(vSec);
+      if ($('msgCfgAudioKbVal'))  $('msgCfgAudioKbVal').textContent  = toFa(aKb) + ' KB';
+      if ($('msgCfgImgKbVal'))    $('msgCfgImgKbVal').textContent    = toFa(iKb) + ' KB';
+      if ($('msgCfgTextLenVal'))  $('msgCfgTextLenVal').textContent  = toFa(tLen) + ' کاراکتر';
+
+      var vpBtns = document.querySelectorAll('#msgVoicePresetBtns .msg-vp-btn');
+      for (var i = 0; i < vpBtns.length; i++) {
+        vpBtns[i].classList.toggle('active', Number(vpBtns[i].getAttribute('data-sec')) === vSec);
+      }
+
+      var bdg = $('msgCfgSummaryBadge');
+      if (bdg) {
+        if (!en) {
+          bdg.className = 'pill pill-rose';
+          bdg.textContent = '🔕 ارسال پیام غیرفعال';
+        } else {
+          bdg.className = 'pill pill-indigo';
+          var txt = [];
+          txt.push(vOn ? ('🎙️ ویس تا ' + Portal.formatVoiceDurationFa(vSec)) : '🎙️ ویس بسته');
+          txt.push(iOn ? ('🖼️ عکس ' + toFa(iKb) + ' KB') : '🖼️ عکس بسته');
+          bdg.textContent = txt.join(' • ');
+        }
+      }
+    },
+
+    setMsgVoicePreset: function (sec) {
+      if ($('msgCfgMaxVoiceSec')) $('msgCfgMaxVoiceSec').value = String(sec);
+      // Automatically ensure audio size ceiling comfortably accommodates long recordings
+      if (sec >= 480 && $('msgCfgMaxAudioKb') && Number($('msgCfgMaxAudioKb').value) < 2000) {
+        $('msgCfgMaxAudioKb').value = '2200';
+      } else if (sec >= 240 && $('msgCfgMaxAudioKb') && Number($('msgCfgMaxAudioKb').value) < 1200) {
+        $('msgCfgMaxAudioKb').value = '1500';
+      }
+      if (sec >= 480 && $('msgCfgVoiceQuality') && $('msgCfgVoiceQuality').value === 'high') {
+        $('msgCfgVoiceQuality').value = 'low';
+      }
+      Portal.updateMsgCfgReadouts();
+    },
+
+    resetAdminMsgConfigDefaults: function () {
+      state.msgConfig = {
+        enabled: true, allow_voice: true, allow_image: true, allow_student_reply: true,
+        allow_urgent_priority: true, require_subject: false, max_voice_sec: 180,
+        voice_quality: 'medium', max_audio_kb: 1500, max_image_kb: 250,
+        max_text_len: 1800, daily_limit: 0, welcome_note: ''
+      };
+      Portal.populateAdminMsgConfigForm();
+      showToast('مقادیر پیش‌فرض روی فرم قرار گرفت — برای ثبت، دکمه «💾 ذخیره تنظیمات پیام» را بزنید.', 'ok', 3200);
+    },
+
     saveAdminMsgConfig: function () {
       if (!isMasterUser()) return;
       var payload = {
-        enabled: $('msgCfgEnabled') ? $('msgCfgEnabled').checked : true,
-        allow_voice: $('msgCfgVoice') ? $('msgCfgVoice').checked : true,
-        allow_image: $('msgCfgImage') ? $('msgCfgImage').checked : true,
-        max_voice_sec: 60
+        enabled:               $('msgCfgEnabled') ? $('msgCfgEnabled').checked : true,
+        allow_voice:           $('msgCfgVoice') ? $('msgCfgVoice').checked : true,
+        allow_image:           $('msgCfgImage') ? $('msgCfgImage').checked : true,
+        allow_student_reply:   $('msgCfgStuReply') ? $('msgCfgStuReply').checked : true,
+        allow_urgent_priority: $('msgCfgUrgent') ? $('msgCfgUrgent').checked : true,
+        require_subject:       $('msgCfgReqSubj') ? $('msgCfgReqSubj').checked : false,
+        max_voice_sec:         Number($('msgCfgMaxVoiceSec') ? $('msgCfgMaxVoiceSec').value : 180),
+        voice_quality:         $('msgCfgVoiceQuality') ? $('msgCfgVoiceQuality').value : 'medium',
+        max_audio_kb:          Number($('msgCfgMaxAudioKb') ? $('msgCfgMaxAudioKb').value : 1500),
+        max_image_kb:          Number($('msgCfgMaxImgKb') ? $('msgCfgMaxImgKb').value : 250),
+        max_text_len:          Number($('msgCfgMaxTextLen') ? $('msgCfgMaxTextLen').value : 1800),
+        daily_limit:           Number($('msgCfgDailyLimit') ? $('msgCfgDailyLimit').value : 0),
+        welcome_note:          ($('msgCfgWelcomeNote') ? $('msgCfgWelcomeNote').value : '').trim()
       };
+      var btn = $('btnSaveMsgConfig');
+      if (btn) btn.disabled = true;
+      setInlineStatus('msgCfgInlineStatus', 'loading', 'در حال ذخیره تنظیمات پیام...');
       vaultCall('admin_msg_config_save', { msg_config: payload }).then(function (res) {
+        if (btn) btn.disabled = false;
         if (res && res.ok) {
           state.msgConfig = extendObj(state.msgConfig, res.msg_config || payload);
-          showToast(res.message || 'تنظیمات پیام ذخیره شد.', 'ok', 2600);
+          Portal.populateAdminMsgConfigForm();
+          setInlineStatus('msgCfgInlineStatus', 'ok', res.message || 'تنظیمات ذخیره شد.');
+          showToast(res.message || 'تنظیمات پیام ذخیره شد.', 'ok', 2800);
         } else {
-          showAlert('admMsgAlert', (res && res.error) || 'خطا در ذخیره تنظیمات', 'err');
+          var em = (res && res.error) || 'خطا در ذخیره تنظیمات';
+          setInlineStatus('msgCfgInlineStatus', 'err', em);
+          showAlert('admMsgAlert', em, 'err');
         }
+      }).catch(function () {
+        if (btn) btn.disabled = false;
+        setInlineStatus('msgCfgInlineStatus', 'err', 'خطا در ارتباط با سرور.');
       });
     },
 
@@ -5702,13 +5878,26 @@
       bodyEl.scrollTop = bodyEl.scrollHeight;
 
       // Reply box visibility & media config
-      var canReply = isAdm ? hasAdmPerm('msg_reply') : (!isSpecificStudentPreview() && t.status !== 'closed' && (!state.msgConfig || state.msgConfig.enabled !== false));
+      var stuRepAllowed = (!state.msgConfig || (state.msgConfig.enabled !== false && state.msgConfig.allow_student_reply !== false));
+      var canReply = isAdm ? hasAdmPerm('msg_reply') : (!isSpecificStudentPreview() && t.status !== 'closed' && stuRepAllowed);
       $('msgReplyBox').classList.toggle('hidden', !canReply);
+      var clNote = $('msgReplyClosedNote');
+      if (clNote) {
+        if (!canReply && !isAdm && !isSpecificStudentPreview()) {
+          clNote.textContent = (t.status === 'closed')
+            ? '🔒 این گفتگو توسط مدیریت بسته شده است. در صورت نیاز می‌توانید پیام جدیدی ثبت کنید.'
+            : '🔕 ارسال پاسخ تکمیلی توسط مدیریت غیرفعال شده است.';
+          clNote.classList.remove('hidden');
+        } else {
+          clNote.classList.add('hidden');
+        }
+      }
       if ($('msgReplyStatusSel')) {
         $('msgReplyStatusSel').classList.toggle('hidden', !isAdm);
         $('msgReplyStatusSel').value = 'replied';
       }
       if ($('msgReplyLabel')) $('msgReplyLabel').textContent = isAdm ? 'پاسخ مدیریت به دانش‌آموز' : 'ارسال پیام تکمیلی به مدیر';
+      if ($('msgReplyText')) $('msgReplyText').setAttribute('maxlength', String(isAdm ? 5000 : ((state.msgConfig && state.msgConfig.max_text_len) || 1800)));
 
       var allowVoice = isAdm || !state.msgConfig || state.msgConfig.allow_voice !== false;
       var allowImg   = isAdm || !state.msgConfig || state.msgConfig.allow_image !== false;
@@ -7620,7 +7809,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v9_9_3_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v9_9_4_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

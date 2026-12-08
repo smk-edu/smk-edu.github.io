@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub v9.9.3 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub v9.9.4 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -4482,4 +4482,172 @@ body.mode-dark .dash-msg-recent-row {
   .msg-toolbar-row2 { grid-template-columns: minmax(0, 1fr); }
   .msg-stat-card { padding: 8px 9px; }
   .msg-stat-val { font-size: 1.15em; }
+}
+
+
+/* =====================================================================
+ * V9.9.4 MASTER ADVANCED MESSAGE & VOICE RECORDING SETTINGS STUDIO
+ * (100% LIGHT & DARK MODE + FULLSCREEN / MEDIUM / 320px MOBILE VERIFIED)
+ * ===================================================================== */
+.msg-cfg-card {
+  background: var(--surface);
+  border: 1.5px solid rgba(var(--accent-rgb), 0.36);
+  border-radius: var(--card-radius);
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.msg-cfg-card > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 11px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.92em;
+  font-weight: 900;
+  color: var(--text);
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface));
+  user-select: none;
+}
+.msg-cfg-card > summary::-webkit-details-marker { display: none; }
+.msg-cfg-card > summary::after {
+  content: "▾";
+  font-size: 1.05em;
+  color: var(--accent-fg);
+  margin-right: 4px;
+  transition: transform 0.16s ease;
+}
+.msg-cfg-card[open] > summary::after {
+  transform: rotate(180deg);
+}
+.msg-cfg-body {
+  padding: 13px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.msg-cfg-toggles-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.msg-cfg-sliders-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.msg-voice-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+.msg-vp-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 0.76em;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.msg-vp-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-fg);
+  background: var(--accent-soft);
+}
+.msg-vp-btn.active {
+  background: linear-gradient(125deg, var(--accent), var(--accent-2));
+  color: #ffffff;
+  border-color: transparent;
+}
+.msg-cfg-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+/* Student Composer Dynamic Welcome Note & Limits Strip */
+.stu-msg-welcome-note {
+  background: var(--sky-soft);
+  border: 1px solid rgba(2, 132, 199, 0.36);
+  color: var(--text);
+  border-radius: 11px;
+  padding: 9px 12px;
+  margin-bottom: 11px;
+  font-size: 0.86em;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+.stu-msg-limits-hint {
+  font-size: 0.78em;
+  color: var(--muted);
+  font-weight: 700;
+  margin: -4px 0 10px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  line-height: 1.6;
+}
+.msg-reply-closed-note {
+  text-align: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  color: var(--muted);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+body.mode-dark .msg-cfg-card {
+  background: #0f172a;
+  border-color: rgba(129, 140, 248, 0.42);
+}
+body.mode-dark .msg-cfg-card > summary {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.24), #0f172a);
+}
+body.mode-dark .msg-vp-btn {
+  background: #142038;
+  color: #cbd5e1;
+}
+body.mode-dark .stu-msg-welcome-note {
+  background: rgba(14, 165, 233, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #f8fafc;
+}
+body.mode-dark .stu-msg-limits-hint {
+  background: #101b33;
+}
+
+@media screen and (max-width: 1020px) {
+  .msg-cfg-toggles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .msg-cfg-sliders-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media screen and (max-width: 640px) {
+  .msg-cfg-card > summary { padding: 10px 11px; font-size: 0.86em; }
+  .msg-cfg-body { padding: 10px 11px; gap: 9px; }
+  .msg-cfg-toggles-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .msg-cfg-sliders-grid { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .msg-cfg-footer { flex-direction: column; align-items: stretch; }
+  .msg-cfg-footer .btn { width: 100%; }
+}
+@media screen and (max-width: 360px) {
+  .msg-vp-btn { padding: 3px 6px; font-size: 0.72em; }
+  .stu-msg-limits-hint { font-size: 0.74em; gap: 4px 8px; }
 }

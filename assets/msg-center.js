@@ -6,7 +6,8 @@
   var activeChunks = [];
   var activeTimer = null;
   var activeStartedAt = 0;
-  var activeMaxSec = 60;
+  var activeMaxSec = 180;
+  var activeMaxAudioBytes = 1500 * 1024;
   var activeDoneCb = null;
   var activeTickCb = null;
   var activeErrCb = null;
@@ -27,6 +28,13 @@
       } catch (e) {}
     }
     return '';
+  }
+
+  function resolveBitrate(quality, maxSec) {
+    if (quality === 'high') return 32000;
+    if (quality === 'low') return 16000;
+    // Balanced default: automatically use efficient 16kbps for very long recordings (> 5 min)
+    return (maxSec > 300) ? 16000 : 24000;
   }
 
   function stopTracks() {
@@ -64,7 +72,7 @@
     return Boolean(activeRecorder && activeRecorder.state === 'recording');
   }
 
-  function startRecording(maxSec, onTick, onDone, onError) {
+  function startRecording(optsOrMaxSec, onTick, onDone, onError) {
     if (isRecording()) {
       stopRecording();
       return;
@@ -74,21 +82,30 @@
       return;
     }
 
-    activeMaxSec = Math.min(90, Math.max(15, Number(maxSec || 60)));
+    var optsObj = (optsOrMaxSec && typeof optsOrMaxSec === 'object')
+      ? optsOrMaxSec
+      : { maxSec: Number(optsOrMaxSec || 180) };
+
+    activeMaxSec = Math.min(600, Math.max(15, Math.round(Number(optsObj.maxSec || 180))));
+    var maxKb = Math.min(3000, Math.max(250, Math.round(Number(optsObj.maxAudioKb || 1500))));
+    activeMaxAudioBytes = maxKb * 1024;
+    var maxDataUrlChars = Math.min(4400000, Math.ceil(activeMaxAudioBytes * 1.42));
+    var bitrate = resolveBitrate(String(optsObj.quality || 'medium'), activeMaxSec);
+
     activeTickCb = onTick || null;
     activeDoneCb = onDone || null;
     activeErrCb = onError || null;
     activeCancelled = false;
     activeChunks = [];
 
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } }).then(function (stream) {
       activeStream = stream;
       var mime = pickAudioMimeType();
-      var opts = { audioBitsPerSecond: 20000 };
-      if (mime) opts.mimeType = mime;
+      var recOpts = { audioBitsPerSecond: bitrate };
+      if (mime) recOpts.mimeType = mime;
 
       try {
-        activeRecorder = new MediaRecorder(stream, opts);
+        activeRecorder = new MediaRecorder(stream, recOpts);
       } catch (e1) {
         try {
           activeRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
@@ -114,15 +131,15 @@
 
         if (wasCancelled || !chunks.length) return;
         var blob = new Blob(chunks, { type: recMime });
-        if (blob.size > 350000) {
-          if (errCb) errCb('حجم فایل صوتی بیش از حد مجاز (۳۵۰ کیلوبایت) شد؛ لطفاً پیام صوتی کوتاه‌تری ضبط کنید.');
+        if (blob.size > activeMaxAudioBytes) {
+          if (errCb) errCb('حجم فایل صوتی (' + Math.round(blob.size / 1024) + ' KB) از سقف مجاز (' + maxKb + ' KB) بیشتر شد؛ لطفاً کمی کوتاه‌تر ضبط کنید.');
           return;
         }
         var reader = new FileReader();
         reader.onload = function (e) {
           var dataUrl = String(e.target.result || '');
-          if (dataUrl.length > 480000) {
-            if (errCb) errCb('حجم فایل صوتی بیش از حد مجاز است؛ لطفاً کوتاه‌تر ضبط کنید.');
+          if (dataUrl.length > maxDataUrlChars) {
+            if (errCb) errCb('حجم فایل صوتی بیش از سقف مجاز (' + maxKb + ' KB) است؛ لطفاً کوتاه‌تر ضبط کنید.');
             return;
           }
           if (doneCb) doneCb({ dataUrl: dataUrl, sizeKb: Math.max(1, Math.round(blob.size / 1024)), durationSec: durSec });
@@ -134,7 +151,7 @@
       };
 
       activeStartedAt = Date.now();
-      activeRecorder.start(250);
+      activeRecorder.start(500);
       if (activeTickCb) activeTickCb(0, activeMaxSec);
 
       clearTimer();
@@ -165,16 +182,24 @@
     stopRecording();
   }
 
-  function readAudioFile(file, onDone, onError) {
+  function readAudioFile(file, maxAudioKb, onDone, onError) {
+    if (typeof maxAudioKb === 'function') {
+      onError = onDone;
+      onDone = maxAudioKb;
+      maxAudioKb = 1500;
+    }
     if (!file) return;
-    if (file.size > 350000) {
-      if (onError) onError('حجم فایل صوتی نباید بیشتر از ۳۵۰ کیلوبایت باشد (حدود ۴۵ تا ۶۰ ثانیه صدای فشرده).');
+    var limKb = Math.min(3000, Math.max(250, Math.round(Number(maxAudioKb || 1500))));
+    var limBytes = limKb * 1024;
+    var limChars = Math.min(4400000, Math.ceil(limBytes * 1.42));
+    if (file.size > limBytes) {
+      if (onError) onError('حجم فایل صوتی نباید بیشتر از ' + limKb + ' کیلوبایت باشد.');
       return;
     }
     var reader = new FileReader();
     reader.onload = function (e) {
       var dataUrl = String(e.target.result || '');
-      if (!/^data:audio\//i.test(dataUrl) || dataUrl.length > 480000) {
+      if (!/^data:audio\//i.test(dataUrl) || dataUrl.length > limChars) {
         if (onError) onError('فرمت یا حجم فایل صوتی معتبر نیست.');
         return;
       }
@@ -186,18 +211,27 @@
     reader.readAsDataURL(file);
   }
 
-  function compressImageFile(file, onDone, onError) {
+  function compressImageFile(file, maxImageKb, onDone, onError) {
+    if (typeof maxImageKb === 'function') {
+      onError = onDone;
+      onDone = maxImageKb;
+      maxImageKb = 250;
+    }
     if (!file) return;
     if (!/^image\//i.test(file.type || '')) {
       if (onError) onError('لطفاً یک فایل تصویری معتبر (JPG / PNG / WebP) انتخاب کنید.');
       return;
     }
+    var limKb = Math.min(800, Math.max(100, Math.round(Number(maxImageKb || 250))));
+    var targetChars = Math.ceil(limKb * 1024 * 1.33);
+    var hardChars   = Math.min(1200000, Math.ceil(limKb * 1024 * 1.42));
+
     var reader = new FileReader();
     reader.onload = function (e) {
       var img = new Image();
       img.onload = function () {
         try {
-          var maxDim = 920;
+          var maxDim = limKb >= 450 ? 1280 : 960;
           var ratio = Math.min(maxDim / img.width, maxDim / img.height, 1);
           var w = Math.max(1, Math.round(img.width * ratio));
           var h = Math.max(1, Math.round(img.height * ratio));
@@ -209,25 +243,27 @@
           ctx.fillRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
 
-          var qualities = [0.72, 0.58, 0.45, 0.34];
+          var qualities = [0.80, 0.68, 0.56, 0.44, 0.34];
           var out = '';
           for (var i = 0; i < qualities.length; i++) {
             out = canvas.toDataURL('image/jpeg', qualities[i]);
-            if (out.length <= 265000) break;
+            if (out.length <= targetChars) break;
           }
-          if (out.length > 275000) {
-            // Downscale once more if image was extremely dense
+          if (out.length > hardChars) {
             var c2 = document.createElement('canvas');
-            c2.width = Math.max(1, Math.round(w * 0.65));
-            c2.height = Math.max(1, Math.round(h * 0.65));
+            var w2 = Math.max(1, Math.round(w * 0.65));
+            var h2 = Math.max(1, Math.round(h * 0.65));
+            c2.width = w2;
+            c2.height = h2;
             var ctx2 = c2.getContext('2d');
             ctx2.fillStyle = '#ffffff';
-            ctx2.fillRect(0, 0, c2.width, c2.height);
-            ctx2.drawImage(canvas, 0, 0, c2.width, c2.height);
-            out = c2.toDataURL('image/jpeg', 0.55);
+            ctx2.fillRect(0, 0, w2, h2);
+            ctx2.drawImage(canvas, 0, 0, w2, h2);
+            out = c2.toDataURL('image/jpeg', 0.52);
+            w = w2; h = h2;
           }
-          if (out.length > 280000) {
-            if (onError) onError('حجم تصویر پس از فشرده‌سازی هنوز زیاد است؛ لطفاً عکس ساده‌تری انتخاب کنید.');
+          if (out.length > hardChars) {
+            if (onError) onError('حجم تصویر پس از فشرده‌سازی هنوز از سقف ' + limKb + ' کیلوبایت بیشتر است؛ لطفاً تصویر ساده‌تری انتخاب کنید.');
             return;
           }
           var estKb = Math.max(1, Math.round((out.length * 0.75) / 1024));
