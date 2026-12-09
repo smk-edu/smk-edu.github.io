@@ -640,10 +640,10 @@
 
     buildSampleExcelHtml: function () {
       return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" lang="fa" dir="rtl"><head><meta charset="UTF-8">' +
-        '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>نمونه ورود دانش‌آموزان</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->' +
+        '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>نمونه ورود کاربران</x:Name><x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->' +
         '<style>body{font-family:"B Nazanin",Tahoma,sans-serif;direction:rtl}table{border-collapse:collapse}th,td{border:1px solid #94a3b8;padding:6px 9px;text-align:right;font-size:12pt}th{background:#1e1b4b;color:#fff;font-weight:bold}</style></head><body>' +
         '<table><thead><tr>' +
-          '<th>کد ملی</th><th>نام</th><th>نام خانوادگی</th><th>نام پدر</th><th>تاریخ تولد</th><th>نام مدرسه</th><th>پایه</th><th>رشته</th><th>تماس دانش‌آموز</th><th>تماس ولی</th><th>محل سکونت</th><th>معدل</th><th>یادداشت</th>' +
+          '<th>کد ملی</th><th>نام</th><th>نام خانوادگی</th><th>نام پدر</th><th>تاریخ تولد</th><th>نام مدرسه</th><th>پایه</th><th>رشته</th><th>تماس کاربر</th><th>تماس ولی</th><th>محل سکونت</th><th>معدل</th><th>یادداشت</th>' +
         '</tr></thead><tbody>' +
           '<tr><td style="mso-number-format:\'\\@\'">0012345678</td><td>علی</td><td>رضایی</td><td>محمد</td><td>1388/05/15</td><td>دبیرستان میرداماد</td><td>پایه دهم</td><td>ریاضی فیزیک</td><td style="mso-number-format:\'\\@\'">09121112233</td><td style="mso-number-format:\'\\@\'">09124445566</td><td>تهران، منطقه ۳</td><td>19.25</td><td>نمونه ردیف اول</td></tr>' +
           '<tr><td style="mso-number-format:\'\\@\'">0087654321</td><td>پارسا</td><td>احمدی</td><td>حسین</td><td>1387/09/20</td><td>دبیرستان شهید بهشتی</td><td>پایه یازدهم</td><td>علوم تجربی</td><td style="mso-number-format:\'\\@\'">09127778899</td><td style="mso-number-format:\'\\@\'">09123334455</td><td>تهران، منطقه ۲</td><td>18.90</td><td>نمونه ردیف دوم</td></tr>' +
