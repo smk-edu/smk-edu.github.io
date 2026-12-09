@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 22259 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 22429 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -14,7 +14,7 @@
   --accent: #4f46e5;
   --accent-2: #2563eb;
   --accent-rgb: 79, 70, 229;
-  --accent-fg: #4f46e5;
+  --accent-fg: var(--accent);
   --accent-dark-fg: #a5b4fc;
   --header-start: #1e1b4b;
   --header-end: #4338ca;
@@ -127,7 +127,11 @@ body.radius-rounded  { --card-radius: 18px; --field-radius: 11px; }
 body.radius-pill     { --card-radius: 24px; --field-radius: 16px; }
 
 body.shadow-flat     { --shadow-sm: none; --shadow: 0 2px 6px rgba(0,0,0,0.06); --shadow-lg: 0 6px 14px rgba(0,0,0,0.10); }
-body.shadow-elevated { --shadow-sm: 0 8px 20px -6px rgba(15,23,42,0.12); --shadow: 0 18px 40px -14px rgba(15,23,42,0.22); }
+body.shadow-soft     { --shadow-sm: 0 3px 12px -4px rgba(15,23,42,0.07); --shadow: 0 10px 28px -10px rgba(15,23,42,0.14); --shadow-lg: 0 20px 48px -16px rgba(30,27,75,0.22); }
+body.shadow-elevated { --shadow-sm: 0 8px 22px -6px rgba(15,23,42,0.14); --shadow: 0 20px 44px -12px rgba(15,23,42,0.26); --shadow-lg: 0 28px 64px -16px rgba(15,23,42,0.34); }
+body.mode-dark.shadow-flat     { --shadow-sm: none; --shadow: 0 2px 8px rgba(0,0,0,0.35); --shadow-lg: 0 6px 16px rgba(0,0,0,0.45); }
+body.mode-dark.shadow-soft     { --shadow-sm: 0 4px 14px -4px rgba(0,0,0,0.48); --shadow: 0 14px 36px -12px rgba(0,0,0,0.68); --shadow-lg: 0 24px 56px -16px rgba(0,0,0,0.86); }
+body.mode-dark.shadow-elevated { --shadow-sm: 0 10px 26px -6px rgba(0,0,0,0.62); --shadow: 0 24px 52px -12px rgba(0,0,0,0.82); --shadow-lg: 0 32px 72px -16px rgba(0,0,0,0.92); }
 
 /* Global Reset + Zero Horizontal Overflow + Razor-Thin Vertical Scrollbar */
 *, *::before, *::after {
@@ -1181,7 +1185,7 @@ details.adv-box summary { cursor: pointer; font-size: 0.9em; font-weight: 800; c
 /* 1. Compact Laptop / Medium Window (<= 1120px) */
 @media (max-width: 1120px) {
   :root { --hdr-h: 48px; }
-  .sidebar { width: min(var(--sb-w), 214px); flex-basis: min(var(--sb-w), 214px); }
+  .sidebar { width: var(--sb-w); flex-basis: var(--sb-w); }
   .viewport { padding: 1em; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.72em; }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1953,8 +1957,8 @@ body.mode-dark .switch-pill {
     font-size: calc(var(--base-font) * 1.06);
   }
   .sidebar {
-    width: clamp(232px, calc(var(--sb-w) * 1.06), 285px);
-    flex: 0 0 clamp(232px, calc(var(--sb-w) * 1.06), 285px);
+    width: var(--sb-w);
+    flex: 0 0 var(--sb-w);
   }
   .top-header {
     min-height: calc(var(--hdr-h) * 1.08);
@@ -1974,8 +1978,8 @@ body.mode-dark .switch-pill {
     font-size: calc(var(--base-font) * 1.13);
   }
   .sidebar {
-    width: clamp(252px, calc(var(--sb-w) * 1.13), 308px);
-    flex: 0 0 clamp(252px, calc(var(--sb-w) * 1.13), 308px);
+    width: var(--sb-w);
+    flex: 0 0 var(--sb-w);
   }
   .top-header {
     min-height: calc(var(--hdr-h) * 1.15);
@@ -2834,11 +2838,10 @@ body.ve-pick-active {
   outline-offset: 2px !important;
   box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.22) !important;
 }
-.ve-user-hidden {
+body:not(.ve-mode-on) .ve-user-hidden {
   display: none !important;
 }
 body.ve-mode-on .ve-user-hidden {
-  display: flex !important;
   opacity: 0.34 !important;
   outline: 2px dotted #f43f5e !important;
   filter: grayscale(0.7);
