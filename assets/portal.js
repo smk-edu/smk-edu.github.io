@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '22429';
+  var HUB_FRONTEND_VERSION = '24403';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -190,6 +190,12 @@
   var state = {
     sessionToken: '',
     user: null,
+    userProfile: null,
+    profilePromptShown: false,
+    stuProfCalYear: 1388,
+    stuProfCalMonth: 1,
+    modFloatCollapsed: false,
+    modFloatDragBound: false,
     portalConfig: { auto_save_enabled: true },
     autoSaveEnabled: true,
     cloudSpace: null,
@@ -234,8 +240,11 @@
     allKnownSchools: [],
     selectedPermAdminId: 'primary',
     editingAdminPerms: extendObj(DEFAULT_ADMIN_PERMISSIONS, {}),
-    msgConfig: { enabled: true, pause_new_messages: false, pause_notice: '', allow_voice_record: true, allow_audio_upload: true, allow_voice: true, allow_image: true, allow_student_reply: true, allow_urgent_priority: true, require_subject: false, max_voice_sec: 180, admin_max_voice_sec: 600, voice_quality: 'medium', max_audio_mb: 5, image_quality_preset: 'medium', max_image_kb: 250, max_text_len: 1800, cooldown_minutes: 0, max_total_messages: 0, daily_limit: 0, welcome_note: '' },
+    msgConfig: { access_mode: 'all', allowed_user_ids: [], blocked_user_ids: [], enabled: true, pause_new_messages: false, pause_notice: '', allow_voice_record: true, allow_audio_upload: true, allow_voice: true, allow_image: true, allow_student_reply: true, allow_urgent_priority: true, require_subject: false, max_voice_sec: 180, admin_max_voice_sec: 600, voice_quality: 'medium', max_audio_mb: 5, image_quality_preset: 'medium', max_image_kb: 250, max_text_len: 1800, cooldown_minutes: 0, max_total_messages: 0, daily_limit: 0, welcome_note: '' },
     unreadMessagesCount: 0,
+    canUseMessages: true,
+    draftMsgAllowedIds: [],
+    draftMsgBlockedIds: [],
     stuMessages: [],
     admMessages: [],
     admMsgStats: { total: 0, unread: 0, read: 0, urgent: 0, important: 0, open: 0, replied: 0, closed: 0, with_audio: 0, with_image: 0, master_only: 0 },
@@ -458,6 +467,48 @@
         '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.closeMsgCleanupCal()">بستن</button>' +
       '</div>';
   }
+
+  function renderStuProfCalBody() {
+    var pop = $('stuProfCalPop');
+    if (!pop) return;
+    var y = state.stuProfCalYear || 1388;
+    var mo = state.stuProfCalMonth || 1;
+    var sel = parseJalaliStr($('up_birthDate') ? $('up_birthDate').value : '');
+
+    var mOpts = '';
+    for (var mi = 1; mi <= 12; mi++) {
+      mOpts += '<option value="' + mi + '"' + (mi === mo ? ' selected' : '') + '>' + JALALI_MONTH_NAMES[mi - 1] + '</option>';
+    }
+    var yOpts = '';
+    for (var yi = 1405; yi >= 1340; yi--) {
+      yOpts += '<option value="' + yi + '"' + (yi === y ? ' selected' : '') + '>' + toFa(yi) + '</option>';
+    }
+    var wkHtml = '';
+    for (var w = 0; w < 7; w++) wkHtml += '<span>' + JALALI_WEEK_SHORT[w] + '</span>';
+
+    var firstW = jalaliFirstWeekday(y, mo);
+    var daysCnt = jalaliMonthLength(y, mo);
+    var dHtml = '';
+    for (var b = 0; b < firstW; b++) dHtml += '<span class="jpicker-day is-empty"></span>';
+    for (var day = 1; day <= daysCnt; day++) {
+      var isSel = sel && sel.y === y && sel.m === mo && sel.d === day;
+      dHtml += '<button type="button" class="jpicker-day' + (isSel ? ' is-sel' : '') + '" onclick="Portal.pickStuProfDate(' + y + ',' + mo + ',' + day + ')">' + toFa(day) + '</button>';
+    }
+    pop.innerHTML =
+      '<div class="jpicker-hdr">' +
+        '<button type="button" class="jpicker-nav" onclick="Portal.stepStuProfCalMonth(-1)" title="ماه قبل">›</button>' +
+        '<select class="jpicker-sel" onchange="Portal.setStuProfCalMonth(this.value)">' + mOpts + '</select>' +
+        '<select class="jpicker-sel" onchange="Portal.setStuProfCalYear(this.value)">' + yOpts + '</select>' +
+        '<button type="button" class="jpicker-nav" onclick="Portal.stepStuProfCalMonth(1)" title="ماه بعد">‹</button>' +
+      '</div>' +
+      '<div class="jpicker-wk">' + wkHtml + '</div>' +
+      '<div class="jpicker-days">' + dHtml + '</div>' +
+      '<div class="jpicker-ftr">' +
+        '<button type="button" class="btn btn-soft btn-sm" onclick="if(document.getElementById(\'up_birthDate\'))document.getElementById(\'up_birthDate\').value=\'\';Portal.closeStuProfCal()">پاک کردن</button>' +
+        '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.closeStuProfCal()">بستن</button>' +
+      '</div>';
+  }
+
 
 
 
@@ -1502,6 +1553,9 @@
     if (window.SMShield) window.SMShield.deactivate();
     saveStoredSession('');
     state.user = null;
+    state.userProfile = null;
+    state.profilePromptShown = false;
+    document.body.classList.remove('module-fullscreen-active');
     state.adminStudents = [];
     state.adminStudentsLoaded = false;
     state.adminOverviewLoaded = false;
@@ -1603,7 +1657,9 @@
     msStatReplied: 1, msStatClosed: 1, msStatMedia: 1,
     dmStatTotal: 1, dmStatUnread: 1, dmStatRead: 1, dmStatUrgent: 1, dmStatOpen: 1, dmStatReplied: 1,
     msStorTotal: 1, msStorAudio: 1, msStorImage: 1, msStorText: 1, cmMsgKb: 1,
-    dashMsgStorageBadge: 1, dashMsgUnreadBadge: 1, stuPreviewBarText: 1
+    dashMsgStorageBadge: 1, dashMsgUnreadBadge: 1, stuPreviewBarText: 1,
+    stuProfBannerTitle: 1, stuProfBannerSub: 1, stuProfPctPill: 1, stuProfSyncedNote: 1,
+    iframeTitle: 1, iframeSyncBadge: 1
   };
 
   function hashTextKey(str) {
@@ -2317,6 +2373,11 @@
     }
     var vp = $('mainViewport');
     if (vp) { vp.classList.remove('iframe-mode'); vp.scrollTop = 0; }
+    document.body.classList.remove('module-fullscreen-active');
+    if ($('modFloatMenu')) $('modFloatMenu').classList.add('hidden');
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try { document.exitFullscreen(); } catch (e) {}
+    }
   }
 
   function findModule(moduleKey) {
@@ -2352,6 +2413,35 @@
         bdg.classList.add('hidden');
       }
     }
+  }
+
+
+  function isUserMessagingAllowedClient(cfg, userId) {
+    var c = cfg || {};
+    var mode = c.access_mode || 'all';
+    var uid = Number(userId || 0);
+    if (mode === 'none') return false;
+    if (mode === 'selective') {
+      var al = Array.isArray(c.allowed_user_ids) ? c.allowed_user_ids : [];
+      for (var i = 0; i < al.length; i++) { if (Number(al[i]) === uid) return true; }
+      return false;
+    }
+    var bl = Array.isArray(c.blocked_user_ids) ? c.blocked_user_ids : [];
+    for (var j = 0; j < bl.length; j++) { if (Number(bl[j]) === uid) return false; }
+    return true;
+  }
+
+  function canCurrentUserUseMessages() {
+    if (!state.user) return false;
+    if (state.user.role === 'student') {
+      if (state.canUseMessages === false) return false;
+      return isUserMessagingAllowedClient(state.msgConfig, state.user.id);
+    }
+    if (state.user.role === 'admin' && state.adminStudentPreview) {
+      if (state.previewStudentId > 0) return isUserMessagingAllowedClient(state.msgConfig, state.previewStudentId);
+      return !(state.msgConfig && state.msgConfig.access_mode === 'none');
+    }
+    return true;
   }
 
   function isSpecificStudentPreview() {
@@ -2669,7 +2759,12 @@
         sbHtml += '<button type="button" class="nav-item nav-return-admin" onclick="Portal.closeMobileDrawer();Portal.exitStudentPreviewMode()" title="بازگشت به پنل مدیریت"><span class="nav-ico">🛡️</span><span class="nav-txt">بازگشت به مدیریت</span></button>';
       }
       pushSb('stu_home', '🏠', 'پیشخوان', 'پیشخوان اصلی', "Portal.showStudentHome()");
-      pushSb('stu_messages', '💬', 'ارتباط با مدیر', 'ارسال پیام متنی، صوتی یا تصویری به مدیر', "Portal.showStudentMessages()", '', state.unreadMessagesCount);
+      if (state.user && state.user.role === 'student') {
+        pushSb('stu_profile', '👤', 'مشخصات من', 'تکمیل و همگام‌سازی مشخصات واحد در همه سامانه‌ها', "Portal.openUserProfileModal()");
+      }
+      var allowStuMsgNav = canCurrentUserUseMessages();
+      if (allowStuMsgNav) pushSb('stu_messages', '💬', 'ارتباط با مدیر', 'ارسال پیام متنی، صوتی یا تصویری به مدیر', "Portal.showStudentMessages()", '', state.unreadMessagesCount);
+      if ($('stuHeroMsgActions')) $('stuHeroMsgActions').classList.toggle('hidden', !allowStuMsgNav);
       mobItems.push({ id: 'stu_home', icon: '🏠', label: 'پیشخوان', fn: "Portal.showStudentHome()" });
 
       var stuBadge = $('stuHeroMsgBadge');
@@ -2694,7 +2789,7 @@
           var sm = activeMods[k];
           mobItems.push({ id: 'mod_' + sm.module_key, icon: sm.icon || '📦', logo: sm.logo_data_url || '', label: shortModuleTitle(sm.title, true), fn: "Portal.openModule('" + escHtml(sm.module_key) + "', false)" });
         }
-        mobItems.push({ id: 'stu_messages', icon: '💬', label: 'پیام', fn: "Portal.showStudentMessages()" });
+        if (allowStuMsgNav) mobItems.push({ id: 'stu_messages', icon: '💬', label: 'پیام', fn: "Portal.showStudentMessages()" });
       } else if (activeMods.length === 4) {
         for (var k4 = 0; k4 < activeMods.length; k4++) {
           var sm4 = activeMods[k4];
@@ -2908,11 +3003,13 @@
       state.adminPermissions = extendObj(DEFAULT_ADMIN_PERMISSIONS, res.admin_permissions || {});
       if (res.msg_config && typeof res.msg_config === 'object') state.msgConfig = extendObj(state.msgConfig, res.msg_config);
       state.unreadMessagesCount = Number(res.unread_messages_count || 0);
+      state.canUseMessages = (res.can_use_messages !== false);
       state.hubApiVersion = res.hub_api_version || '—';
       state.hubSchemaVersion = res.hub_schema_version || '—';
       state.todayIran = res.today_iran || '';
       state.modules = Array.isArray(res.modules) ? res.modules : [];
       state.user = res.authenticated ? res.user : null;
+      state.userProfile = (res.authenticated && res.user_profile && typeof res.user_profile === 'object') ? res.user_profile : null;
       if (!res.authenticated && state.sessionToken) saveStoredSession('');
       if (res.kicked_reason) showAlert('authAlert', res.kicked_reason, 'warn');
 
@@ -2959,6 +3056,14 @@
           if (hasAdmPerm('tab_students')) Portal.loadAdminStudents(true);
         } else {
           Portal.showStudentHome();
+          if (state.user && state.user.role === 'student' && state.userProfile && !state.userProfile.profile_completed && !state.profilePromptShown) {
+            state.profilePromptShown = true;
+            setTimeout(function () {
+              if (state.user && state.user.role === 'student' && state.activeSection === 'stu_home') {
+                Portal.openUserProfileModal(true);
+              }
+            }, 350);
+          }
         }
       }
     }).catch(function () {
@@ -2975,6 +3080,11 @@
     if (state.currentBridgeNonce && msg.nonce !== state.currentBridgeNonce) return;
 
     if (msg.type === 'user_activity') { markUserActivity(); return; }
+    if (msg.type === 'request_exit_module') { Portal.goHome(); return; }
+    if (msg.type === 'profile_patch' && msg.payload) {
+      Portal.handleModuleProfilePatch(msg.payload);
+      return;
+    }
     if (msg.type === 'security_event' && msg.payload && msg.payload.event_type) {
       vaultCall('report_security_event', {
         event_type: msg.payload.event_type,
@@ -2989,10 +3099,10 @@
         if (isSpecificStudentPreview()) {
           var roStu = state.previewStudentObj;
           var roNm = roStu ? (((roStu.firstName || '') + ' ' + (roStu.lastName || '')).trim() || roStu.nationalId) : '';
-          badge.className = 'pill pill-amber hide-xs';
+          badge.className = 'mod-float-pill-sync pill pill-amber';
           badge.textContent = '👁️ فقط خواندنی' + (roNm ? (' (' + roNm + ')') : '');
         } else {
-          badge.className = state.autoSaveEnabled ? 'pill pill-green hide-xs' : 'pill pill-amber hide-xs';
+          badge.className = state.autoSaveEnabled ? 'mod-float-pill-sync pill pill-green' : 'mod-float-pill-sync pill pill-amber';
           badge.textContent = state.autoSaveEnabled ? '✓ ذخیره خودکار' : '✋ ذخیره دستی';
         }
       }
@@ -3000,28 +3110,28 @@
     }
     if (msg.type === 'sync_status') {
       if (badge && msg.payload.status === 'read_only') {
-        badge.className = 'pill pill-amber hide-xs'; badge.textContent = '👁️ فقط خواندنی';
+        badge.className = 'mod-float-pill-sync pill pill-amber'; badge.textContent = '👁️ فقط خواندنی';
       } else if (badge && msg.payload.status === 'pending') {
-        badge.className = 'pill pill-amber hide-xs'; badge.textContent = '⏳ ذخیره...';
+        badge.className = 'mod-float-pill-sync pill pill-amber'; badge.textContent = '⏳ ذخیره...';
       } else if (badge && msg.payload.status === 'manual_pending') {
-        badge.className = 'pill pill-amber hide-xs'; badge.textContent = '● ذخیره نشده (دستی)';
+        badge.className = 'mod-float-pill-sync pill pill-amber'; badge.textContent = '● ذخیره نشده (دستی)';
       }
       return;
     }
     if (msg.type === 'save_kv') {
       if (isSpecificStudentPreview()) {
-        if (badge) { badge.className = 'pill pill-amber hide-xs'; badge.textContent = '👁️ فقط خواندنی'; }
+        if (badge) { badge.className = 'mod-float-pill-sync pill pill-amber'; badge.textContent = '👁️ فقط خواندنی'; }
         return;
       }
-      if (badge) { badge.className = 'pill pill-amber hide-xs'; badge.textContent = '⏳ ذخیره ابری...'; }
+      if (badge) { badge.className = 'mod-float-pill-sync pill pill-amber'; badge.textContent = '⏳ ذخیره ابری...'; }
       vaultCall('module_sync_save', msg.payload).then(function (res) {
         if (res && res.ok) {
-          if (badge) { badge.className = 'pill pill-green hide-xs'; badge.textContent = '✓ ذخیره شد'; }
+          if (badge) { badge.className = 'mod-float-pill-sync pill pill-green'; badge.textContent = '✓ ذخیره شد'; }
         } else {
-          if (badge) { badge.className = 'pill pill-rose hide-xs'; badge.textContent = '⚠️ خطا'; }
+          if (badge) { badge.className = 'mod-float-pill-sync pill pill-rose'; badge.textContent = '⚠️ خطا'; }
         }
       }).catch(function () {
-        if (badge) { badge.className = 'pill pill-rose hide-xs'; badge.textContent = '⚠️ خطای شبکه'; }
+        if (badge) { badge.className = 'mod-float-pill-sync pill pill-rose'; badge.textContent = '⚠️ خطای شبکه'; }
       });
     }
   });
@@ -3063,6 +3173,13 @@
         if (k === 'y' || (k === 'z' && ev.shiftKey)) { ev.preventDefault(); Portal.redoVisualEdit(); return; }
       }
     }
+    if (ev.altKey && (ev.key === 'Backspace' || ev.key === 'Home' || ev.keyCode === 8 || ev.keyCode === 36)) {
+      if (document.body.classList.contains('module-fullscreen-active')) {
+        ev.preventDefault();
+        Portal.goHome();
+        return;
+      }
+    }
     if (ev.key === 'Escape' || ev.keyCode === 27) {
       if ($('msgImgLightbox') && !$('msgImgLightbox').classList.contains('hidden')) { Portal.closeMsgLightbox(); return; }
       if ($('msgThreadModal') && !$('msgThreadModal').classList.contains('hidden')) { Portal.closeMsgThreadModal(); return; }
@@ -3073,6 +3190,8 @@
       if ($('adminAccountModal') && !$('adminAccountModal').classList.contains('hidden')) { Portal.closeAdminAccountModal(); return; }
       if ($('importStudentsModal') && !$('importStudentsModal').classList.contains('hidden')) { Portal.closeImportStudentsModal(); return; }
       if ($('studentModal') && !$('studentModal').classList.contains('hidden')) { Portal.closeStudentModal(); return; }
+      if ($('stuProfCalPop') && !$('stuProfCalPop').classList.contains('hidden')) { Portal.closeStuProfCal(); return; }
+      if ($('stuProfileModal') && !$('stuProfileModal').classList.contains('hidden')) { Portal.closeUserProfileModal(); return; }
       if ($('msgCleanupCalPop') && !$('msgCleanupCalPop').classList.contains('hidden')) { Portal.closeMsgCleanupCal(); return; }
       if ($('jalaliPickerPop') && !$('jalaliPickerPop').classList.contains('hidden')) { Portal.closeJalaliPicker(); return; }
       if ($('pwaModal') && !$('pwaModal').classList.contains('hidden')) { Portal.closePwaModal(); return; }
@@ -3535,6 +3654,7 @@
       hideAllSections();
       state.activeSection = 'stu_home';
       $('secStuHome').classList.remove('hidden');
+      Portal.renderUserProfileBanner();
       renderStudentModulesGrid();
       renderNav();
     },
@@ -3676,15 +3796,21 @@
 
       $('mainViewport').classList.add('iframe-mode');
       $('secModuleHost').classList.remove('hidden');
+      document.body.classList.add('module-fullscreen-active');
+      if ($('modFloatMenu')) $('modFloatMenu').classList.add('hidden');
+      Portal.bindModuleFloatDragOnce();
+
       var isSpecRO = !asAdmin && isSpecificStudentPreview();
-      if ($('btnIframeReportMsg')) $('btnIframeReportMsg').classList.toggle('hidden', !!asAdmin || isSpecRO || !state.msgConfig || state.msgConfig.enabled === false);
+      var isRealStu = Boolean(state.user && state.user.role === 'student' && !asAdmin);
+      if ($('btnIframeMyProfile')) $('btnIframeMyProfile').classList.toggle('hidden', !isRealStu);
+      if ($('btnIframeReportMsg')) $('btnIframeReportMsg').classList.toggle('hidden', !!asAdmin || isSpecRO || !canCurrentUserUseMessages());
       if ($('btnIframeClearPreview')) $('btnIframeClearPreview').classList.toggle('hidden', !(state.user && state.user.role === 'admin' && !asAdmin && !isSpecRO));
       if ($('btnIframeForceSave')) $('btnIframeForceSave').classList.toggle('hidden', isSpecRO);
 
       var mName = mod ? shortModuleTitle(mod.title, false) : moduleKey;
       var mGfx = mod ? renderModuleMiniHtml(mod) : '📦';
       $('iframeTitle').innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px">' + mGfx + '<span>' + escHtml(asAdmin ? ('مدیریت: ' + mName) : mName) + '</span></span>';
-      $('iframeSyncBadge').className = 'pill pill-indigo hide-xs';
+      $('iframeSyncBadge').className = 'mod-float-pill-sync pill pill-indigo';
       $('iframeSyncBadge').textContent = '⏳ بارگذاری...';
       renderNav();
 
@@ -3708,7 +3834,7 @@
       if (isSpecRO) openPayload.preview_student_id = state.previewStudentId;
       vaultCall('module_open', openPayload).then(function (res) {
         if (!res || !res.ok) {
-          $('iframeSyncBadge').className = 'pill pill-rose hide-xs';
+          $('iframeSyncBadge').className = 'mod-float-pill-sync pill pill-rose';
           $('iframeSyncBadge').textContent = '⚠️ خطا';
           var isDk = (state.theme === 'dark');
           $('moduleIframe').srcdoc = '<!DOCTYPE html><html lang="fa" dir="rtl"><body style="margin:0;padding:28px;font-family:Vazirmatn,Tahoma,sans-serif;text-align:center;background:' + (isDk ? '#070c1b' : '#f8fafc') + ';color:' + (isDk ? '#fda4af' : '#991b1b') + '"><div style="max-width:420px;margin:20px auto;padding:18px;border-radius:14px;border:1px solid ' + (isDk ? 'rgba(251,113,133,0.4)' : '#fecdd3') + ';background:' + (isDk ? '#0f172a' : '#fff1f2') + '">' + escHtml((res && res.error) || 'خطای دسترسی') + '</div></body></html>';
@@ -3716,7 +3842,7 @@
         }
         $('moduleIframe').srcdoc = res.html;
       }).catch(function () {
-        $('iframeSyncBadge').className = 'pill pill-rose hide-xs';
+        $('iframeSyncBadge').className = 'mod-float-pill-sync pill pill-rose';
         $('iframeSyncBadge').textContent = '⚠️ خطای شبکه';
       });
     },
@@ -3732,6 +3858,391 @@
         frame.contentWindow.postMessage({ source: 'SM_PORTAL', nonce: state.currentBridgeNonce, type: 'force_sync' }, '*');
       }
     },
+
+    toggleModuleFloatMenu: function (forceState) {
+      var m = $('modFloatMenu');
+      if (!m) return;
+      if (forceState === true) m.classList.remove('hidden');
+      else if (forceState === false) m.classList.add('hidden');
+      else m.classList.toggle('hidden');
+    },
+
+    toggleModuleFloatCollapse: function (collapsed) {
+      state.modFloatCollapsed = !!collapsed;
+      var nav = $('moduleFloatNav');
+      if (nav) nav.classList.toggle('is-collapsed', state.modFloatCollapsed);
+      if (state.modFloatCollapsed && $('modFloatMenu')) $('modFloatMenu').classList.add('hidden');
+    },
+
+    toggleNativeFullscreen: function () {
+      try {
+        if (!document.fullscreenElement) {
+          var el = document.documentElement;
+          if (el.requestFullscreen) el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+      } catch (e) {}
+    },
+
+    bindModuleFloatDragOnce: function () {
+      if (state.modFloatDragBound) return;
+      var nav = $('moduleFloatNav');
+      var handle = $('modFloatDragHandle');
+      var fab = $('modFloatFab');
+      if (!nav || !handle) return;
+      state.modFloatDragBound = true;
+
+      var dragging = false;
+      var startX = 0, startY = 0, origLeft = 14, origTop = 0, moved = false;
+
+      function startDrag(clientX, clientY) {
+        var rect = nav.getBoundingClientRect();
+        dragging = true;
+        moved = false;
+        startX = clientX;
+        startY = clientY;
+        origLeft = rect.left;
+        origTop = rect.top;
+        nav.style.right = 'auto';
+        nav.style.bottom = 'auto';
+        nav.style.left = origLeft + 'px';
+        nav.style.top = origTop + 'px';
+      }
+
+      function moveDrag(clientX, clientY) {
+        if (!dragging) return;
+        var dx = clientX - startX;
+        var dy = clientY - startY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+        var w = nav.offsetWidth || 60;
+        var h = nav.offsetHeight || 42;
+        var nx = Math.max(6, Math.min(window.innerWidth - w - 6, origLeft + dx));
+        var ny = Math.max(6, Math.min(window.innerHeight - h - 6, origTop + dy));
+        nav.style.left = nx + 'px';
+        nav.style.top = ny + 'px';
+      }
+
+      function endDrag() {
+        dragging = false;
+      }
+
+      handle.addEventListener('mousedown', function (e) { e.preventDefault(); startDrag(e.clientX, e.clientY); });
+      handle.addEventListener('touchstart', function (e) {
+        if (e.touches && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      if (fab) {
+        fab.addEventListener('touchstart', function (e) {
+          if (e.touches && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        fab.addEventListener('click', function (e) {
+          if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+        }, true);
+      }
+
+      document.addEventListener('mousemove', function (e) { if (dragging) moveDrag(e.clientX, e.clientY); });
+      document.addEventListener('mouseup', endDrag);
+      document.addEventListener('touchmove', function (e) {
+        if (dragging && e.touches && e.touches[0]) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      document.addEventListener('touchend', endDrag);
+      window.addEventListener('resize', function () {
+        if (nav.style.left && nav.style.top) {
+          var w = nav.offsetWidth || 60;
+          var h = nav.offsetHeight || 42;
+          var curL = parseFloat(nav.style.left) || 14;
+          var curT = parseFloat(nav.style.top) || 14;
+          nav.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, curL)) + 'px';
+          nav.style.top = Math.max(6, Math.min(window.innerHeight - h - 6, curT)) + 'px';
+        }
+      });
+    },
+
+    // =================================================================
+    // UNIFIED USER PROFILE COMPLETION & CROSS-SYSTEM AUTO-SYNC
+    // =================================================================
+    renderUserProfileBanner: function () {
+      var banner = $('stuProfileBanner');
+      if (!banner) return;
+      var isRealStu = Boolean(state.user && state.user.role === 'student');
+      banner.classList.toggle('hidden', !isRealStu);
+      if (!isRealStu) return;
+
+      var p = state.userProfile || {};
+      var pct = Number(p.completion_pct || 0);
+      var completed = Boolean(p.profile_completed);
+      var cfCnt = (p.custom_fields && typeof p.custom_fields === 'object') ? Object.keys(p.custom_fields).length : 0;
+
+      banner.classList.toggle('is-incomplete', !completed);
+      if ($('stuProfBannerIcon')) $('stuProfBannerIcon').textContent = completed ? '✅' : '📝';
+      if ($('stuProfBannerTitle')) {
+        $('stuProfBannerTitle').textContent = completed
+          ? ('مشخصات واحد شما تکمیل است (' + (p.fullName || state.user.display_name || '') + ')')
+          : 'لطفاً مشخصات خود را یک‌بار تکمیل کنید';
+      }
+      if ($('stuProfBannerSub')) {
+        $('stuProfBannerSub').textContent = completed
+          ? ('هر تغییری در مشخصات شما (چه اینجا و چه داخل هر سامانه) به‌طور خودکار در همه سامانه‌های فعلی و آینده همگام می‌شود.' + (cfCnt > 0 ? (' (' + toFa(cfCnt) + ' فیلد تکمیلی ثبت‌شده)') : ''))
+          : 'اطلاعات خود را یک‌بار وارد کنید تا در تمام سامانه‌های فعال (و سامانه‌های جدید آینده) به‌طور خودکار ثبت شود و دیگر نیاز به ورود تکراری نباشد.';
+      }
+      if ($('stuProfPctPill')) {
+        $('stuProfPctPill').textContent = 'تکمیل: ' + toFa(pct) + '٪';
+        $('stuProfPctPill').className = pct >= 75 ? 'pill pill-green' : (pct >= 40 ? 'pill pill-indigo' : 'pill pill-amber');
+      }
+      if ($('stuProfProgFill')) $('stuProfProgFill').style.width = Math.min(100, Math.max(0, pct)) + '%';
+      if ($('btnOpenStuProfile')) {
+        $('btnOpenStuProfile').textContent = completed ? '✏️ ویرایش مشخصات من' : '✏️ تکمیل مشخصات من';
+      }
+    },
+
+    renderCustomProfileFieldsEditor: function (customObj) {
+      var box = $('stuProfCustomFieldsList');
+      if (!box) return;
+      var cf = (customObj && typeof customObj === 'object') ? customObj : {};
+      var keys = Object.keys(cf);
+      var knownLabels = {
+        province: 'استان', city: 'شهر / شهرستان', email: 'ایمیل',
+        homePhone: 'تلفن منزل', postalCode: 'کد پستی',
+        targetMajor: 'رشته هدف', targetUniversity: 'دانشگاه هدف', targetRank: 'رتبه هدف',
+        counselorName: 'نام مشاور', className: 'نام / شماره کلاس', gender: 'جنسیت'
+      };
+      if (!keys.length) {
+        box.innerHTML = '<div style="font-size:0.78em;color:var(--muted);padding:4px 2px">هنوز فیلد تکمیلی اضافه نشده است؛ هر زمان داخل یک سامانه اطلاعات جدیدی وارد کنید یا از دکمه «➕ افزودن فیلد دلخواه» بزنید، اینجا ثبت می‌شود.</div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var lblHint = knownLabels[k] ? (knownLabels[k] + ' (' + k + ')') : k;
+        html +=
+          '<div class="prof-custom-row" data-cf-row="1">' +
+            '<input type="text" class="prof-cf-key" value="' + escHtml(k) + '" placeholder="عنوان فیلد (مثلاً: شهر)" title="' + escHtml(lblHint) + '" maxlength="60">' +
+            '<input type="text" class="prof-cf-val" value="' + escHtml(String(cf[k] || '')) + '" placeholder="مقدار..." maxlength="240">' +
+            '<button type="button" class="btn btn-rose btn-sm" onclick="this.parentElement.remove()" title="حذف این فیلد">✕</button>' +
+          '</div>';
+      }
+      box.innerHTML = html;
+    },
+
+    addCustomProfileFieldRow: function () {
+      var box = $('stuProfCustomFieldsList');
+      if (!box) return;
+      if (!box.querySelector('[data-cf-row="1"]')) box.innerHTML = '';
+      var row = document.createElement('div');
+      row.className = 'prof-custom-row';
+      row.setAttribute('data-cf-row', '1');
+      row.innerHTML =
+        '<input type="text" class="prof-cf-key" value="" placeholder="عنوان فیلد (مثلاً: شهر، ایمیل، رشته هدف...)" maxlength="60">' +
+        '<input type="text" class="prof-cf-val" value="" placeholder="مقدار..." maxlength="240">' +
+        '<button type="button" class="btn btn-rose btn-sm" onclick="this.parentElement.remove()" title="حذف">✕</button>';
+      box.appendChild(row);
+      var kInp = row.querySelector('.prof-cf-key');
+      if (kInp) kInp.focus();
+    },
+
+    openUserProfileModal: function (isFirstPrompt) {
+      if (!state.user || state.user.role !== 'student') return;
+      var p = state.userProfile || {};
+      if ($('up_nationalId'))    $('up_nationalId').value    = toFa(p.nationalId || state.user.nationalId || state.user.username || '');
+      if ($('up_firstName'))     $('up_firstName').value     = p.firstName || '';
+      if ($('up_lastName'))      $('up_lastName').value      = p.lastName || '';
+      if ($('up_fatherName'))    $('up_fatherName').value    = p.fatherName || '';
+      if ($('up_birthDate'))     $('up_birthDate').value     = p.birthDate ? toFa(p.birthDate) : '';
+      if ($('up_schoolName'))    $('up_schoolName').value    = p.schoolName || state.user.schoolName || '';
+      if ($('up_grade'))         $('up_grade').value         = p.grade || state.user.grade || '';
+      if ($('up_major'))         $('up_major').value         = p.major || state.user.major || '';
+      if ($('up_gpa'))           $('up_gpa').value           = p.gpa || '';
+      if ($('up_studentMobile')) $('up_studentMobile').value = p.studentMobile || '';
+      if ($('up_parentMobile'))  $('up_parentMobile').value  = p.parentMobile || '';
+      if ($('up_address'))       $('up_address').value       = p.address || '';
+
+      Portal.renderCustomProfileFieldsEditor(p.custom_fields || {});
+      hideAlert('stuProfileAlert');
+      setInlineStatus('stuProfileInlineStatus', '', '');
+      if (isFirstPrompt) {
+        showAlert('stuProfileAlert', '👋 خوش آمدید! لطفاً مشخصات خود را یک‌بار کامل کنید تا در تمام سامانه‌هایی که دسترسی دارید به‌طور خودکار ثبت شود.', 'info');
+      }
+      if ($('stuProfileModal')) $('stuProfileModal').classList.remove('hidden');
+      setTimeout(function () {
+        if ($('up_firstName') && !$('up_firstName').value) $('up_firstName').focus();
+      }, 60);
+    },
+
+    closeUserProfileModal: function () {
+      Portal.closeStuProfCal();
+      if ($('stuProfileModal')) $('stuProfileModal').classList.add('hidden');
+    },
+
+    toggleStuProfCal: function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var pop = $('stuProfCalPop');
+      if (!pop) return;
+      if (!pop.classList.contains('hidden')) { pop.classList.add('hidden'); return; }
+      var parsed = parseJalaliStr($('up_birthDate') ? $('up_birthDate').value : '');
+      state.stuProfCalYear = parsed ? parsed.y : 1388;
+      state.stuProfCalMonth = parsed ? parsed.m : 1;
+      renderStuProfCalBody();
+      pop.classList.remove('hidden');
+    },
+
+    closeStuProfCal: function () {
+      if ($('stuProfCalPop')) $('stuProfCalPop').classList.add('hidden');
+    },
+
+    setStuProfCalMonth: function (m) {
+      state.stuProfCalMonth = Math.min(12, Math.max(1, Number(m || 1)));
+      renderStuProfCalBody();
+    },
+
+    setStuProfCalYear: function (y) {
+      state.stuProfCalYear = Math.min(1405, Math.max(1340, Number(y || 1388)));
+      renderStuProfCalBody();
+    },
+
+    stepStuProfCalMonth: function (delta) {
+      var m = (state.stuProfCalMonth || 1) + Number(delta || 0);
+      var y = state.stuProfCalYear || 1388;
+      if (m < 1) { m = 12; y--; }
+      else if (m > 12) { m = 1; y++; }
+      state.stuProfCalYear = Math.max(1340, Math.min(1405, y));
+      state.stuProfCalMonth = m;
+      renderStuProfCalBody();
+    },
+
+    pickStuProfDate: function (y, m, d) {
+      var pad2 = function (n) { return n < 10 ? ('0' + n) : String(n); };
+      if ($('up_birthDate')) $('up_birthDate').value = toFa(String(y) + '/' + pad2(m) + '/' + pad2(d));
+      Portal.closeStuProfCal();
+    },
+
+    pushProfileLiveToOpenModule: function () {
+      if (!state.userProfile || state.currentAsAdmin || !state.currentModule) return;
+      var frame = $('moduleIframe');
+      if (frame && frame.contentWindow) {
+        try {
+          frame.contentWindow.postMessage({
+            source: 'SM_PORTAL',
+            nonce: state.currentBridgeNonce,
+            type: 'profile_updated',
+            profile: state.userProfile
+          }, '*');
+        } catch (e) {}
+      }
+    },
+
+    saveUserProfile: function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (!state.user || state.user.role !== 'student') return;
+
+      var firstName = ($('up_firstName') ? $('up_firstName').value : '').trim();
+      var lastName  = ($('up_lastName') ? $('up_lastName').value : '').trim();
+      if (!firstName || !lastName) {
+        showAlert('stuProfileAlert', 'وارد کردن نام و نام خانوادگی الزامی است.', 'err');
+        return;
+      }
+
+      var customFields = {};
+      var prevCustom = (state.userProfile && state.userProfile.custom_fields) ? state.userProfile.custom_fields : {};
+      var rows = document.querySelectorAll('#stuProfCustomFieldsList [data-cf-row="1"]');
+      for (var i = 0; i < rows.length; i++) {
+        var kEl = rows[i].querySelector('.prof-cf-key');
+        var vEl = rows[i].querySelector('.prof-cf-val');
+        var ck = kEl ? kEl.value.trim() : '';
+        var cv = vEl ? vEl.value.trim() : '';
+        if (ck && cv) customFields[ck] = cv;
+      }
+      var removedKeys = [];
+      for (var pk in prevCustom) {
+        if (Object.prototype.hasOwnProperty.call(prevCustom, pk) && !Object.prototype.hasOwnProperty.call(customFields, pk)) {
+          removedKeys.push(pk);
+        }
+      }
+
+      var payload = {
+        is_partial: false,
+        fields: {
+          firstName: firstName,
+          lastName: lastName,
+          fatherName: ($('up_fatherName') ? $('up_fatherName').value : '').trim(),
+          birthDate: toEn(($('up_birthDate') ? $('up_birthDate').value : '').trim()),
+          schoolName: ($('up_schoolName') ? $('up_schoolName').value : '').trim(),
+          grade: $('up_grade') ? $('up_grade').value : '',
+          major: $('up_major') ? $('up_major').value : '',
+          gpa: toEn(($('up_gpa') ? $('up_gpa').value : '').trim()),
+          studentMobile: toEn(($('up_studentMobile') ? $('up_studentMobile').value : '').trim()),
+          parentMobile: toEn(($('up_parentMobile') ? $('up_parentMobile').value : '').trim()),
+          address: ($('up_address') ? $('up_address').value : '').trim()
+        },
+        custom_fields: customFields,
+        remove_custom_keys: removedKeys
+      };
+
+      var btn = $('btnSaveStuProfile');
+      if (btn) btn.disabled = true;
+      setInlineStatus('stuProfileInlineStatus', 'loading', 'در حال ذخیره و همگام‌سازی مشخصات...');
+
+      vaultCall('student_profile_save', payload).then(function (res) {
+        if (btn) btn.disabled = false;
+        if (!res || !res.ok) {
+          var em = (res && res.error) || 'خطا در ذخیره مشخصات';
+          setInlineStatus('stuProfileInlineStatus', 'err', em);
+          showAlert('stuProfileAlert', em, 'err');
+          return;
+        }
+        if (res.user_profile) state.userProfile = res.user_profile;
+        if (res.display_name) state.user.display_name = res.display_name;
+        if (state.userProfile) {
+          state.user.grade = state.userProfile.grade || '';
+          state.user.major = state.userProfile.major || '';
+          state.user.schoolName = state.userProfile.schoolName || '';
+        }
+        updateHeaderAndSidebar();
+        Portal.renderUserProfileBanner();
+        Portal.pushProfileLiveToOpenModule();
+        if ($('stuHeroWelcome')) {
+          var tpl = (state.appearance && state.appearance.student_welcome_title) || 'سلام {name}، خوش آمدید!';
+          $('stuHeroWelcome').textContent = tpl.replace(/\{name\}/g, state.user.display_name || '');
+        }
+        Portal.closeUserProfileModal();
+        showToast(res.message || 'مشخصات شما ذخیره و در همه سامانه‌ها همگام شد.', 'ok', 3400);
+      }).catch(function () {
+        if (btn) btn.disabled = false;
+        setInlineStatus('stuProfileInlineStatus', 'err', 'خطا در ارتباط با سرور.');
+      });
+    },
+
+    handleModuleProfilePatch: function (patchPayload) {
+      if (!state.user || state.user.role !== 'student' || state.currentAsAdmin || isSpecificStudentPreview()) return;
+      if (!patchPayload || typeof patchPayload !== 'object') return;
+      var fields = (patchPayload.fields && typeof patchPayload.fields === 'object') ? patchPayload.fields : {};
+      var cfields = (patchPayload.custom_fields && typeof patchPayload.custom_fields === 'object') ? patchPayload.custom_fields : {};
+      if (!Object.keys(fields).length && !Object.keys(cfields).length) return;
+
+      vaultCall('student_profile_save', {
+        is_partial: true,
+        fields: fields,
+        custom_fields: cfields
+      }).then(function (res) {
+        if (!res || !res.ok) return;
+        if (res.user_profile) state.userProfile = res.user_profile;
+        if (res.display_name) state.user.display_name = res.display_name;
+        if (state.userProfile) {
+          state.user.grade = state.userProfile.grade || '';
+          state.user.major = state.userProfile.major || '';
+          state.user.schoolName = state.userProfile.schoolName || '';
+        }
+        updateHeaderAndSidebar();
+        Portal.renderUserProfileBanner();
+        var badge = $('iframeSyncBadge');
+        if (badge) {
+          badge.className = 'mod-float-pill-sync pill pill-green';
+          badge.textContent = '👤 مشخصات همگام شد';
+        }
+      }).catch(function () {});
+    },
+
 
     // =================================================================
     // ADMIN TABS (INSTANT SWITCHING WITH BACKGROUND REFRESH!)
@@ -5120,6 +5631,11 @@
     },
 
     showStudentMessages: function (preselectModKey, preselectCat) {
+      if (!canCurrentUserUseMessages()) {
+        showToast('دسترسی به بخش پیام‌ها برای این حساب غیرفعال است.', 'warn', 3200);
+        Portal.showStudentHome();
+        return;
+      }
       Portal.closeMobileDrawer();
       hideAllSections();
       state.activeSection = 'stu_messages';
@@ -5589,6 +6105,156 @@
       return Math.round(((bytes * 1.15) / (1024 * 1024)) * 10) / 10;
     },
 
+    setMsgAccessMode: function (mode) {
+      var m = (mode === 'selective' || mode === 'none') ? mode : 'all';
+      if ($('msgCfgAccessMode')) $('msgCfgAccessMode').value = m;
+      Portal.syncMsgAccessModeUi();
+      Portal.updateMsgCfgReadouts();
+    },
+
+    syncMsgAccessModeUi: function () {
+      var mode = $('msgCfgAccessMode') ? $('msgCfgAccessMode').value : 'all';
+      var btns = document.querySelectorAll('#msgAccessModeGrid .msg-access-mode-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', btns[i].getAttribute('data-amode') === mode);
+      }
+      var box = $('msgCfgUserAccessBox');
+      if (box) box.classList.toggle('hidden', mode === 'none');
+      if (mode === 'none') return;
+
+      if ($('msgUserAccessTitle')) {
+        $('msgUserAccessTitle').textContent = (mode === 'selective')
+          ? '🎯 انتخاب کاربرانی که به بخش پیام دسترسی دارند (نفری / گزینشی)'
+          : '🚫 مسدودسازی نفری (استثنا از دسترسی عمومی)';
+      }
+      if ($('msgUserAccessSub')) {
+        $('msgUserAccessSub').textContent = (mode === 'selective')
+          ? 'فقط کاربرانی که تیک آن‌ها را بزنید بخش پیام را می‌بینند و می‌توانند پیام بفرستند.'
+          : 'همه کاربران دسترسی دارند؛ تیک زدن هر کاربر در اینجا دسترسی او به بخش پیام را می‌بندد.';
+      }
+
+      if (!state.adminStudentsLoaded && hasAdmPerm('tab_students')) {
+        vaultCall('admin_students', {}).then(function (res) {
+          if (res && res.ok && Array.isArray(res.students)) {
+            state.adminStudents = res.students;
+            state.adminStudentsLoaded = true;
+            Portal.syncMsgAccessSchoolFilter();
+            Portal.renderMsgAccessUsersList();
+          }
+        }).catch(function () {});
+      } else {
+        Portal.syncMsgAccessSchoolFilter();
+        Portal.renderMsgAccessUsersList();
+      }
+    },
+
+    syncMsgAccessSchoolFilter: function () {
+      var sel = $('msgCfgUserSchoolFilter');
+      if (!sel) return;
+      var prev = sel.value;
+      var scMap = {};
+      var schools = [];
+      var list = state.adminStudents || [];
+      for (var i = 0; i < list.length; i++) {
+        var sc = String(list[i].schoolName || '').trim();
+        if (sc && !scMap[sc]) { scMap[sc] = true; schools.push(sc); }
+      }
+      schools.sort();
+      var html = '<option value="">🏫 همه مدارس</option>';
+      for (var j = 0; j < schools.length; j++) {
+        html += '<option value="' + escHtml(schools[j]) + '">🏫 ' + escHtml(schools[j]) + '</option>';
+      }
+      sel.innerHTML = html;
+      sel.value = prev;
+      if (sel.selectedIndex === -1) sel.selectedIndex = 0;
+    },
+
+    getFilteredMsgAccessStudents: function () {
+      var q = ($('msgCfgUserSearch') ? $('msgCfgUserSearch').value : '').trim().toLowerCase();
+      var scF = $('msgCfgUserSchoolFilter') ? $('msgCfgUserSchoolFilter').value : '';
+      return (state.adminStudents || []).filter(function (s) {
+        if (scF && String(s.schoolName || '').trim() !== scF) return false;
+        if (q) {
+          var hay = ((s.firstName || '') + ' ' + (s.lastName || '') + ' ' + (s.nationalId || '') + ' ' + (s.schoolName || '')).toLowerCase();
+          if (hay.indexOf(q) === -1 && hay.indexOf(toEn(q)) === -1) return false;
+        }
+        return true;
+      });
+    },
+
+    renderMsgAccessUsersList: function () {
+      var box = $('msgCfgUsersList');
+      if (!box) return;
+      var mode = $('msgCfgAccessMode') ? $('msgCfgAccessMode').value : 'all';
+      var activeIds = (mode === 'selective') ? (state.draftMsgAllowedIds || []) : (state.draftMsgBlockedIds || []);
+      var idMap = {};
+      for (var k = 0; k < activeIds.length; k++) idMap[Number(activeIds[k])] = true;
+
+      var pill = $('msgUserAccessCountPill');
+      if (pill) {
+        pill.textContent = (mode === 'selective')
+          ? (toFa(activeIds.length) + ' کاربر مجاز')
+          : (toFa(activeIds.length) + ' کاربر مسدودشده');
+        pill.className = (mode === 'selective') ? 'pill pill-indigo' : (activeIds.length > 0 ? 'pill pill-rose' : 'pill pill-green');
+      }
+
+      var rows = Portal.getFilteredMsgAccessStudents();
+      if (!rows.length) {
+        box.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:12px;font-size:0.82em">کاربری یافت نشد.</div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < rows.length; i++) {
+        var s = rows[i];
+        var checked = !!idMap[Number(s.id)];
+        var fullName = ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.nationalId;
+        html +=
+          '<label class="msg-user-chip' + (mode === 'all' ? ' is-blocked-mode' : '') + (checked ? ' is-checked' : '') + '">' +
+            '<input type="checkbox"' + (checked ? ' checked' : '') + ' onchange="Portal.toggleMsgAccessUser(' + Number(s.id) + ', this.checked)">' +
+            '<span class="msg-user-chip-info">' +
+              '<span class="msg-user-chip-name">' + escHtml(fullName) + '</span>' +
+              '<span class="msg-user-chip-meta">' + escHtml(toFa(s.nationalId || '')) + (s.schoolName ? (' • ' + escHtml(s.schoolName)) : '') + '</span>' +
+            '</span>' +
+          '</label>';
+      }
+      box.innerHTML = html;
+    },
+
+    toggleMsgAccessUser: function (uid, isChecked) {
+      var idNum = Number(uid || 0);
+      if (!idNum) return;
+      var mode = $('msgCfgAccessMode') ? $('msgCfgAccessMode').value : 'all';
+      var arr = (mode === 'selective') ? (state.draftMsgAllowedIds || []) : (state.draftMsgBlockedIds || []);
+      var next = [];
+      for (var i = 0; i < arr.length; i++) {
+        if (Number(arr[i]) !== idNum) next.push(Number(arr[i]));
+      }
+      if (isChecked) next.push(idNum);
+      if (mode === 'selective') state.draftMsgAllowedIds = next;
+      else state.draftMsgBlockedIds = next;
+      Portal.renderMsgAccessUsersList();
+      Portal.updateMsgCfgReadouts();
+    },
+
+    bulkToggleMsgAccessUsers: function (selectAll) {
+      var mode = $('msgCfgAccessMode') ? $('msgCfgAccessMode').value : 'all';
+      var rows = Portal.getFilteredMsgAccessStudents();
+      var arr = (mode === 'selective') ? (state.draftMsgAllowedIds || []) : (state.draftMsgBlockedIds || []);
+      var idMap = {};
+      for (var i = 0; i < arr.length; i++) idMap[Number(arr[i])] = true;
+      for (var j = 0; j < rows.length; j++) {
+        var idNum = Number(rows[j].id);
+        if (selectAll) idMap[idNum] = true;
+        else delete idMap[idNum];
+      }
+      var next = [];
+      for (var k in idMap) { if (Object.prototype.hasOwnProperty.call(idMap, k)) next.push(Number(k)); }
+      if (mode === 'selective') state.draftMsgAllowedIds = next;
+      else state.draftMsgBlockedIds = next;
+      Portal.renderMsgAccessUsersList();
+      Portal.updateMsgCfgReadouts();
+    },
+
     populateAdminMsgConfigForm: function () {
       var c = state.msgConfig || {};
       var isPaused = Boolean(c.pause_new_messages) || c.enabled === false;
@@ -5597,6 +6263,10 @@
       var maxAudMb = c.max_audio_mb !== undefined ? Number(c.max_audio_mb) : Math.max(1, Math.min(30, Math.ceil(Number(c.max_audio_kb || 5120) / 1024)));
       var imgPres  = (c.image_quality_preset === 'low' || c.image_quality_preset === 'high') ? c.image_quality_preset : 'medium';
 
+      var accMode = (c.access_mode === 'selective' || c.access_mode === 'none') ? c.access_mode : 'all';
+      if ($('msgCfgAccessMode')) $('msgCfgAccessMode').value = accMode;
+      state.draftMsgAllowedIds = Array.isArray(c.allowed_user_ids) ? c.allowed_user_ids.map(Number) : [];
+      state.draftMsgBlockedIds = Array.isArray(c.blocked_user_ids) ? c.blocked_user_ids.map(Number) : [];
       if ($('msgCfgPauseNew'))           $('msgCfgPauseNew').checked = isPaused;
       if ($('msgCfgPauseNotice'))        $('msgCfgPauseNotice').value = String(c.pause_notice || '');
       if ($('msgCfgVoiceRec'))           $('msgCfgVoiceRec').checked = allowRec;
@@ -5619,6 +6289,7 @@
       if ($('msgCfgMaxTotalMsgs'))       $('msgCfgMaxTotalMsgs').value = String(c.max_total_messages || 0);
       if ($('msgCfgDailyLimit'))         $('msgCfgDailyLimit').value  = String(c.daily_limit || 0);
       if ($('msgCfgWelcomeNote'))        $('msgCfgWelcomeNote').value = String(c.welcome_note || '');
+      Portal.syncMsgAccessModeUi();
       Portal.updateMsgCfgReadouts();
     },
 
@@ -5664,9 +6335,16 @@
           (tooSmall ? ('<br><span style="color:var(--rose);font-weight:900">⚠️ سقف حجم فعلی (' + toFa(aMb) + ' MB) ممکن است برای ضبط کامل کم باشد — پیشنهاد: ' + toFa(recNeededMb) + ' MB</span>') : ' <span style="color:var(--emerald);font-weight:900">✓ سقف حجم مناسب است</span>');
       }
 
+      var accModeNow = $('msgCfgAccessMode') ? $('msgCfgAccessMode').value : 'all';
       var bdg = $('msgCfgSummaryBadge');
       if (bdg) {
-        if (paused) {
+        if (accModeNow === 'none') {
+          bdg.className = 'pill pill-rose';
+          bdg.textContent = '🚫 بخش پیام بسته برای همه کاربران';
+        } else if (accModeNow === 'selective') {
+          bdg.className = 'pill pill-purple';
+          bdg.textContent = '🎯 گزینشی (' + toFa((state.draftMsgAllowedIds || []).length) + ' کاربر مجاز)';
+        } else if (paused) {
           bdg.className = 'pill pill-amber';
           bdg.textContent = '⏸️ ثبت پیام جدید در حالت مکث موقت';
         } else {
@@ -5709,6 +6387,7 @@
 
     resetAdminMsgConfigDefaults: function () {
       state.msgConfig = {
+        access_mode: 'all', allowed_user_ids: [], blocked_user_ids: [],
         enabled: true, pause_new_messages: false, pause_notice: '',
         allow_voice_record: true, allow_audio_upload: true, allow_voice: true,
         allow_image: true, allow_student_reply: true, allow_urgent_priority: true,
@@ -5727,7 +6406,11 @@
       var allowRec = $('msgCfgVoiceRec') ? $('msgCfgVoiceRec').checked : true;
       var allowUpl = $('msgCfgAudioUpl') ? $('msgCfgAudioUpl').checked : true;
       var imgPres  = $('msgCfgImgQuality') ? $('msgCfgImgQuality').value : 'medium';
+      var accModeSave = $('msgCfgAccessMode') ? $('msgCfgAccessMode').value : 'all';
       var payload = {
+        access_mode:           (accModeSave === 'selective' || accModeSave === 'none') ? accModeSave : 'all',
+        allowed_user_ids:      (state.draftMsgAllowedIds || []).slice(),
+        blocked_user_ids:      (state.draftMsgBlockedIds || []).slice(),
         enabled:               !paused,
         pause_new_messages:    paused,
         pause_notice:          ($('msgCfgPauseNotice') ? $('msgCfgPauseNotice').value : '').trim(),
@@ -8385,7 +9068,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v22429_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v24403_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -8534,6 +9217,6 @@
     }
   };
 
-  document.addEventListener('click', function () { Portal.closeJalaliPicker(); Portal.closeMsgCleanupCal(); });
+  document.addEventListener('click', function () { Portal.closeJalaliPicker(); Portal.closeMsgCleanupCal(); Portal.closeStuProfCal(); });
   document.addEventListener('DOMContentLoaded', function () { bootstrap(0); });
 })();

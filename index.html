@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=22429">
+  <link rel="stylesheet" href="assets/portal.css?v=24403">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -163,6 +163,25 @@
             </div>
           </div>
 
+          <!-- UNIFIED USER PROFILE COMPLETION & SYNC BANNER -->
+          <div id="stuProfileBanner" class="stu-profile-banner hidden">
+            <div class="stu-prof-info">
+              <div class="stu-prof-title">
+                <span id="stuProfBannerIcon">👤</span>
+                <span id="stuProfBannerTitle">تکمیل مشخصات واحد کاربری</span>
+                <span id="stuProfPctPill" class="pill pill-indigo">۰٪</span>
+              </div>
+              <div id="stuProfBannerSub" class="stu-prof-sub">مشخصات خود را یک‌بار وارد کنید تا در تمام سامانه‌های فعلی و آینده به‌طور خودکار ثبت شود.</div>
+              <div class="stu-prof-prog-row">
+                <div class="stu-prof-prog-track"><div id="stuProfProgFill" class="stu-prof-prog-fill" style="width:0%"></div></div>
+                <span id="stuProfSyncedNote" style="font-size:0.74em;color:var(--muted);font-weight:700">همگام خودکار با همه سامانه‌ها</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <button type="button" id="btnOpenStuProfile" class="btn btn-primary btn-sm" onclick="Portal.openUserProfileModal()">✏️ تکمیل / ویرایش مشخصات</button>
+            </div>
+          </div>
+
           <div class="card-header-row" style="margin-bottom:9px;padding:0 2px">
             <h3 class="card-title" style="margin:0">🧩 سامانه‌های فعال من</h3>
             <span id="stuModCountPill" class="pill pill-indigo">—</span>
@@ -300,20 +319,41 @@
 
         <!-- MODULE IFRAME HOST -->
         <section id="secModuleHost" class="hidden" style="display:flex;flex-direction:column;flex:1;height:100%">
-          <div class="iframe-toolbar">
-            <div class="iframe-toolbar-title">
-              <strong id="iframeTitle">در حال بارگذاری...</strong>
-              <span id="iframeSyncBadge" class="pill pill-green hide-xs">✓ ذخیره خودکار</span>
+          <iframe id="moduleIframe" class="module-iframe" title="سامانه" allowfullscreen></iframe>
+
+          <!-- SLEEK DRAGGABLE & COLLAPSIBLE FLOATING RETURN DOCK -->
+          <div id="moduleFloatNav" class="mod-float-nav" data-ve-ignore="1">
+            <!-- Expandable Quick Tools Popover -->
+            <div id="modFloatMenu" class="mod-float-menu hidden">
+              <div class="mod-float-menu-hdr">
+                <span id="iframeTitle" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">در حال بارگذاری...</span>
+                <button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;min-height:24px" onclick="Portal.toggleModuleFloatMenu(false)">✕</button>
+              </div>
+              <div class="mod-float-menu-grid">
+                <button type="button" id="btnIframeMyProfile" class="btn btn-primary btn-sm hidden" onclick="Portal.toggleModuleFloatMenu(false);Portal.openUserProfileModal()" title="ویرایش مشخصات واحد و همگام‌سازی زنده با همین سامانه">👤 مشخصات من</button>
+                <button type="button" id="btnIframeForceSave" class="btn btn-emerald btn-sm" onclick="Portal.forceModuleSync()" title="ذخیره فوری در سرور">💾 ذخیره</button>
+                <button type="button" id="btnIframeReportMsg" class="btn btn-soft btn-sm hidden" onclick="Portal.toggleModuleFloatMenu(false);Portal.openStudentMessagesForCurrentModule()" title="ارسال پیام یا گزارش مشکل در همین سامانه">💬 گزارش / پیام</button>
+                <button type="button" id="btnIframeClearPreview" class="btn btn-amber btn-sm hidden" onclick="Portal.clearStudentPreviewData(false)" title="پاک‌سازی داده‌های آزمایشی حالت پیش‌نمایش">🧹 پاک‌سازی تست</button>
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.toggleModuleFloatMenu(false);Portal.reloadCurrentModule()" title="تازه‌سازی سامانه">🔄 تازه‌سازی</button>
+                <button type="button" id="btnIframeNativeFs" class="btn btn-soft btn-sm" onclick="Portal.toggleNativeFullscreen()" title="تمام‌صفحه واقعی مرورگر (F11)">⛶ تمام‌صفحه</button>
+              </div>
+              <div class="mod-float-shortcut-hint">میانبر بازگشت سریع: <code dir="ltr">Alt + Backspace</code> یا <code dir="ltr">Alt + Home</code></div>
             </div>
-            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
-              <button type="button" id="btnIframeClearPreview" class="btn btn-amber btn-sm hidden" onclick="Portal.clearStudentPreviewData(false)" title="پاک‌سازی داده‌های آزمایشی حالت پیش‌نمایش و شروع مجدد">🧹 <span class="hide-xs">پاک‌سازی تست</span></button>
-              <button type="button" id="btnIframeReportMsg" class="btn btn-soft btn-sm hidden" onclick="Portal.openStudentMessagesForCurrentModule()" title="ارسال پیام یا گزارش مشکل در همین سامانه به مدیر">💬 <span class="hide-xs">گزارش / پیام</span></button>
-              <button type="button" id="btnIframeForceSave" class="btn btn-soft btn-sm" onclick="Portal.forceModuleSync()" title="ذخیره فوری در فضای ابری">💾 <span class="hide-xs">ذخیره</span></button>
-              <button type="button" class="btn btn-soft btn-sm" onclick="Portal.reloadCurrentModule()" title="تازه‌سازی">🔄</button>
-              <button type="button" class="btn btn-amber btn-sm" onclick="Portal.goHome()">بازگشت</button>
+
+            <!-- Compact Floating Bar -->
+            <div class="mod-float-bar" id="modFloatBar">
+              <span class="mod-float-drag" id="modFloatDragHandle" title="برای جابه‌جایی نوار شناور بکشید">⠿</span>
+              <button type="button" class="mod-float-back" onclick="Portal.goHome()" title="بازگشت به سامانه جامع (میانبر: Alt + Backspace)">
+                ↩️ <span>بازگشت به سامانه جامع</span>
+              </button>
+              <span id="iframeSyncBadge" class="mod-float-pill-sync pill pill-green">✓ ذخیره خودکار</span>
+              <button type="button" class="mod-float-ico-btn" onclick="Portal.toggleModuleFloatMenu()" title="ابزارهای سامانه (ذخیره، مشخصات من، پیام، تمام‌صفحه)">⋯</button>
+              <button type="button" class="mod-float-ico-btn" onclick="Portal.toggleModuleFloatCollapse(true)" title="کوچک کردن نوار شناور">–</button>
             </div>
+
+            <!-- Tiny Collapsed Floating FAB -->
+            <button type="button" id="modFloatFab" class="mod-float-fab" onclick="Portal.toggleModuleFloatCollapse(false)" ondblclick="Portal.goHome()" title="باز کردن نوار بازگشت به سامانه جامع (دوبار کلیک = بازگشت فوری)">🏠</button>
           </div>
-          <iframe id="moduleIframe" class="module-iframe" title="سامانه"></iframe>
         </section>
 
         <!-- ADMIN TAB 1: CENTRAL DASHBOARD -->
@@ -1214,6 +1254,47 @@
               <span id="msgCfgSummaryBadge" class="pill pill-indigo" style="font-size:0.84em">🎙️ کاربر: ۳د • مدیر: ۱۰د • ۵ MB</span>
             </summary>
             <div class="msg-cfg-body">
+              <!-- SECTION 0: GLOBAL & SELECTIVE (PER-USER) MESSAGING ACCESS CONTROL -->
+              <div class="msg-cfg-sec-hdr">۰. کنترل دسترسی بخش پیام (کلی یا نفری / گزینشی)</div>
+              <div class="msg-access-mode-grid" id="msgAccessModeGrid">
+                <button type="button" class="msg-access-mode-btn active" data-amode="all" onclick="Portal.setMsgAccessMode('all')">
+                  <span class="msg-access-mode-title">🌐 باز برای همه کاربران</span>
+                  <span class="msg-access-mode-sub">همه کاربران به بخش پیام دسترسی دارند (با امکان مسدودسازی نفری در پایین).</span>
+                </button>
+                <button type="button" class="msg-access-mode-btn" data-amode="selective" onclick="Portal.setMsgAccessMode('selective')">
+                  <span class="msg-access-mode-title">🎯 فقط کاربران منتخب (نفری / گزینشی)</span>
+                  <span class="msg-access-mode-sub">بخش پیام برای همه بسته است و فقط برای کاربران انتخاب‌شده باز می‌شود.</span>
+                </button>
+                <button type="button" class="msg-access-mode-btn is-none" data-amode="none" onclick="Portal.setMsgAccessMode('none')">
+                  <span class="msg-access-mode-title">🚫 بسته برای همه کاربران</span>
+                  <span class="msg-access-mode-sub">بخش پیام به‌طور کامل برای همه کاربران مخفی و غیرفعال می‌شود.</span>
+                </button>
+              </div>
+              <input type="hidden" id="msgCfgAccessMode" value="all">
+
+              <div id="msgCfgUserAccessBox" class="msg-user-access-box">
+                <div class="msg-user-access-hdr">
+                  <div>
+                    <div id="msgUserAccessTitle" style="font-size:0.86em;font-weight:900;color:var(--text)">🚫 مسدودسازی نفری (استثنا از دسترسی عمومی)</div>
+                    <div id="msgUserAccessSub" style="font-size:0.75em;color:var(--muted)">در حالت «باز برای همه»، تیک زدن هر کاربر دسترسی او به بخش پیام را می‌بندد.</div>
+                  </div>
+                  <span id="msgUserAccessCountPill" class="pill pill-indigo">۰ کاربر انتخاب‌شده</span>
+                </div>
+                <div class="msg-user-access-tools">
+                  <input type="text" id="msgCfgUserSearch" class="filter-input" oninput="Portal.renderMsgAccessUsersList()" placeholder="🔍 جستجو نام، کد ملی یا مدرسه کاربر...">
+                  <select id="msgCfgUserSchoolFilter" class="filter-input" onchange="Portal.renderMsgAccessUsersList()">
+                    <option value="">🏫 همه مدارس</option>
+                  </select>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-soft btn-sm" onclick="Portal.bulkToggleMsgAccessUsers(true)">✓ انتخاب همه</button>
+                    <button type="button" class="btn btn-soft btn-sm" onclick="Portal.bulkToggleMsgAccessUsers(false)">✕ لغو همه</button>
+                  </div>
+                </div>
+                <div id="msgCfgUsersList" class="msg-user-access-list">
+                  <div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:12px;font-size:0.82em">در حال بارگذاری فهرست کاربران...</div>
+                </div>
+              </div>
+
               <!-- SECTION 1: TOOL & RULE TOGGLES -->
               <div class="msg-cfg-sec-hdr">۱. کلیدهای کنترل ابزارها و قوانین ارسال پیام</div>
               <div class="msg-cfg-toggles-grid">
@@ -1529,6 +1610,117 @@
   </div>
 
   <!-- MODAL 1: ADD / EDIT FULL STUDENT DOSSIER & PER-CODE ACCESS -->
+  <!-- UNIFIED USER PROFILE COMPLETION MODAL (AUTO-SYNCS ACROSS ALL CURRENT & FUTURE SYSTEMS!) -->
+  <div id="stuProfileModal" class="modal-backdrop hidden" data-ve-ignore="1">
+    <div class="modal-box" style="max-width:740px">
+      <div class="card-header-row" style="margin-bottom:10px">
+        <div>
+          <h3 class="card-title" style="margin:0">👤 تکمیل و ویرایش مشخصات واحد من</h3>
+          <p class="card-sub" style="margin-bottom:0">اطلاعات این فرم یک‌بار ذخیره می‌شود و به‌طور خودکار در تمام سامانه‌های فعلی و سامانه‌هایی که در آینده اضافه می‌شوند ثبت خواهد شد.</p>
+        </div>
+        <button type="button" class="btn btn-soft btn-sm" onclick="Portal.closeUserProfileModal()">✕</button>
+      </div>
+      <div id="stuProfileAlert" class="alert hidden"></div>
+
+      <form onsubmit="Portal.saveUserProfile(event)">
+        <div class="grid-3" style="margin-bottom:10px">
+          <div class="field">
+            <label>کد ملی (ثبت‌شده توسط مدیر)</label>
+            <input type="text" id="up_nationalId" dir="ltr" readonly style="opacity:0.78;cursor:not-allowed">
+          </div>
+          <div class="field">
+            <label>نام <span class="req">*</span></label>
+            <input type="text" id="up_firstName" required maxlength="80" placeholder="مثلاً: علی">
+          </div>
+          <div class="field">
+            <label>نام خانوادگی <span class="req">*</span></label>
+            <input type="text" id="up_lastName" required maxlength="80" placeholder="مثلاً: رضایی">
+          </div>
+
+          <div class="field">
+            <label>نام پدر</label>
+            <input type="text" id="up_fatherName" maxlength="80" placeholder="مثلاً: محمد">
+          </div>
+          <div class="field date-field-wrap">
+            <label>تاریخ تولد (شمسی)</label>
+            <div class="date-input-row">
+              <input type="text" id="up_birthDate" dir="ltr" placeholder="۱۳۸۸/۰۵/۱۵" autocomplete="off">
+              <button type="button" class="date-cal-btn" onclick="Portal.toggleStuProfCal(event)" title="انتخاب از تقویم شمسی">📅</button>
+            </div>
+            <div id="stuProfCalPop" class="jpicker-pop hidden" onclick="event.stopPropagation()"></div>
+          </div>
+          <div class="field">
+            <label>نام مدرسه / مرکز</label>
+            <input type="text" id="up_schoolName" maxlength="120" placeholder="مثلاً: دبیرستان میرداماد">
+          </div>
+
+          <div class="field">
+            <label>پایه تحصیلی</label>
+            <select id="up_grade">
+              <option value="">انتخاب کنید...</option>
+              <option value="پایه هفتم">پایه هفتم</option>
+              <option value="پایه هشتم">پایه هشتم</option>
+              <option value="پایه نهم">پایه نهم</option>
+              <option value="پایه دهم">پایه دهم</option>
+              <option value="پایه یازدهم">پایه یازدهم</option>
+              <option value="پایه دوازدهم">پایه دوازدهم</option>
+              <option value="سایر">سایر</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>رشته تحصیلی</label>
+            <select id="up_major">
+              <option value="">انتخاب کنید...</option>
+              <option value="ریاضی فیزیک">ریاضی فیزیک</option>
+              <option value="علوم تجربی">علوم تجربی</option>
+              <option value="علوم انسانی">علوم انسانی</option>
+              <option value="فنی و حرفه‌ای">فنی و حرفه‌ای</option>
+              <option value="کاردانش">کاردانش</option>
+              <option value="متوسطه اول">متوسطه اول</option>
+              <option value="سایر">سایر</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>معدل کل</label>
+            <input type="text" id="up_gpa" dir="ltr" maxlength="16" placeholder="مثلاً: 19.25">
+          </div>
+
+          <div class="field">
+            <label>شماره تماس کاربر</label>
+            <input type="text" id="up_studentMobile" dir="ltr" maxlength="24" placeholder="09...">
+          </div>
+          <div class="field">
+            <label>شماره تماس ولی / اضطراری</label>
+            <input type="text" id="up_parentMobile" dir="ltr" maxlength="24" placeholder="09...">
+          </div>
+          <div class="field">
+            <label>محل سکونت / آدرس کوتاه</label>
+            <input type="text" id="up_address" maxlength="240" placeholder="شهر / منطقه...">
+          </div>
+        </div>
+
+        <div class="prof-custom-box">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div>
+              <div style="font-size:0.86em;font-weight:900;color:var(--text)">🧩 مشخصات تکمیلی همگام‌شده با سامانه‌ها</div>
+              <div style="font-size:0.75em;color:var(--muted)">هر اطلاعات اضافه‌ای که داخل یک سامانه وارد کنید (مثل شهر، ایمیل، رشته هدف، نام کلاس و...) اینجا ذخیره و در بقیه سامانه‌ها خودکار پر می‌شود.</div>
+            </div>
+            <button type="button" class="btn btn-soft btn-sm" onclick="Portal.addCustomProfileFieldRow()">➕ افزودن فیلد دلخواه</button>
+          </div>
+          <div id="stuProfCustomFieldsList" class="prof-custom-list"></div>
+        </div>
+
+        <div class="inline-action-row" style="justify-content:space-between;margin-top:12px">
+          <span id="stuProfileInlineStatus" class="inline-status hidden"></span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-right:auto">
+            <button type="button" class="btn btn-soft btn-sm" onclick="Portal.closeUserProfileModal()">بعداً تکمیل می‌کنم</button>
+            <button type="submit" id="btnSaveStuProfile" class="btn btn-emerald btn-sm">💾 ذخیره و همگام‌سازی در همه سامانه‌ها</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div id="studentModal" class="modal-backdrop hidden" onclick="if(event.target===this) Portal.closeStudentModal()">
     <div class="modal-box modal-lg">
       <div class="modal-hdr">
@@ -2311,10 +2503,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=22429"></script>
-  <script src="assets/security-shield.js?v=22429"></script>
-  <script src="assets/student-importer.js?v=22429"></script>
-  <script src="assets/msg-center.js?v=22429"></script>
-  <script src="assets/portal.js?v=22429"></script>
+  <script src="config.js?v=24403"></script>
+  <script src="assets/security-shield.js?v=24403"></script>
+  <script src="assets/student-importer.js?v=24403"></script>
+  <script src="assets/msg-center.js?v=24403"></script>
+  <script src="assets/portal.js?v=24403"></script>
 </body>
 </html>
