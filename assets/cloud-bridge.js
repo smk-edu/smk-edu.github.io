@@ -520,7 +520,7 @@
   });
 
   var sdk = {
-    hubVersion: ctx.hub_version || '24403',
+    hubVersion: ctx.hub_version || '24418',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '24403';
+  var HUB_FRONTEND_VERSION = '24418';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -998,10 +998,10 @@
     res.logo_data_url = extractEmbeddedLogoClient(txt);
 
     // 5. Auto-detect internal student/admin/theme capabilities & admin elements to hide for students
-    res.checks.hasStudent = txt.indexOf('id="studentPanelView"') !== -1;
-    res.checks.hasAdmin = txt.indexOf('id="adminPanelView"') !== -1;
+    res.checks.hasStudent = /id\s*=\s*["']studentPanelView["']/i.test(txt);
+    res.checks.hasAdmin = /id\s*=\s*["']adminPanelView["']/i.test(txt);
     res.checks.hasTheme = /function\s+setDisplayThemeMode\b/.test(txt);
-    res.has_admin_view = res.checks.hasAdmin;
+    res.has_admin_view = true;
 
     var candidateHideIds = ['btnSwitchAdmin', 'headerModeSwitcher', 'adminPanelView', 'portableControlBar', 'adminLoginModal', 'adminPasswordModal'];
     for (var h = 0; h < candidateHideIds.length; h++) {
@@ -2735,8 +2735,8 @@
         }
       }
 
-      var adminMods = state.modules.filter(function (m) {
-        return m.has_admin_view !== false && isAdminModuleAllowed(m.module_key);
+      var adminMods = (state.modules || []).filter(function (m) {
+        return isAdminModuleAllowed(m.module_key);
       });
       if (adminMods.length) {
         sbHtml += '<div class="sb-section-lbl">' + escHtml(modsLbl) + '</div>';
@@ -7332,7 +7332,6 @@
       var modMap = (p.allowed_admin_modules && typeof p.allowed_admin_modules === 'object') ? p.allowed_admin_modules : {};
       var canModOpen = p.mod_open_admin !== false;
       for (var m = 0; m < mods.length; m++) {
-        if (mods[m].has_admin_view === false) continue;
         total++;
         var mAllow = Object.prototype.hasOwnProperty.call(modMap, mods[m].module_key) ? Boolean(modMap[mods[m].module_key]) : true;
         if (canModOpen && mAllow) enabled++;
@@ -7643,7 +7642,7 @@
       }
 
       // Dynamic Card 8: Per-Module Admin Access
-      var mods = (state.modules || []).filter(function (m) { return m.has_admin_view !== false; });
+      var mods = (state.modules || []).slice();
       var modMap = (p.allowed_admin_modules && typeof p.allowed_admin_modules === 'object') ? p.allowed_admin_modules : {};
       var canModOpen = p.mod_open_admin !== false;
       var modRowsHtml = '';
@@ -7818,7 +7817,7 @@
             '</div>' +
             '<div class="mod-footer">' +
               (m.enabled ? '<span class="pill pill-green">فعال</span>' : '<span class="pill pill-rose">مخفی</span>') +
-              (m.has_admin_view && isAdminModuleAllowed(m.module_key) ? '<button type="button" class="btn ' + colorBtnClass(m.color_theme) + ' btn-sm" onclick="Portal.openModule(\'' + escHtml(m.module_key) + '\', true)">پنل مدیریت ←</button>' : '<span style="font-size:0.84em;color:var(--muted)">' + (m.has_admin_view ? 'محدودشده' : 'فقط کاربر') + '</span>') +
+              (isAdminModuleAllowed(m.module_key) ? '<button type="button" class="btn ' + colorBtnClass(m.color_theme) + ' btn-sm" onclick="Portal.openModule(\'' + escHtml(m.module_key) + '\', true)">' + (m.has_admin_view !== false ? 'پنل مدیریت ←' : 'ورود به سامانه ←') + '</button>' : '<span style="font-size:0.84em;color:var(--muted)">محدودشده</span>') +
             '</div>' +
           '</div>';
         }
@@ -7884,6 +7883,7 @@
         state.adminStudents = res.students || [];
         state.adminStudentsLoaded = true;
         syncDynamicModuleSelectors();
+        renderNav();
         syncDynamicSchoolOptions();
         if (state.adminStudentPreview) populatePreviewStudentDropdown();
         if (!silent || state.activeSection === 'adm_students') {
@@ -8611,7 +8611,7 @@
               '</div>' +
             '</div>' +
             '<div class="mod-footer" style="justify-content:flex-end">' +
-              (m.has_admin_view && isAdminModuleAllowed(m.module_key) ? '<button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openModule(\'' + escHtml(m.module_key) + '\', true)">ورود</button>' : '') +
+              (isAdminModuleAllowed(m.module_key) ? '<button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openModule(\'' + escHtml(m.module_key) + '\', true)">ورود</button>' : '') +
               (hasAdmPerm('mod_toggle_visible') ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.toggleModuleEnabled(\'' + escHtml(m.module_key) + '\', ' + (!m.enabled) + ')">' + (m.enabled ? 'مخفی' : 'فعال') + '</button>' : '') +
               (hasAdmPerm('mod_edit') ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.openModuleEditModal(\'' + escHtml(m.module_key) + '\')">✏️ ویرایش</button>' : '') +
               (hasAdmPerm('mod_update_core') ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.selectModuleForUpdate(\'' + escHtml(m.module_key) + '\')">🔄 آپدیت</button>' : '') +
@@ -8649,7 +8649,10 @@
     toggleModuleEnabled: function (mk, nextEnabled) {
       vaultCall('admin_module_update_meta', { module_key: mk, enabled: !!nextEnabled }).then(function (res) {
         showAlert('modAlert', res.ok ? res.message : res.error, res.ok ? 'ok' : 'err');
-        if (res.ok) Portal.loadAdminModules();
+        if (res && res.ok) {
+          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
+          Portal.loadAdminModules();
+        }
       });
     },
 
@@ -8758,6 +8761,7 @@
             showAlert('emModalAlert', errMsg, 'err');
             return;
           }
+          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
           Portal.closeModuleEditModal();
           showAlert('modAlert', res.message || 'تغییرات سامانه ذخیره شد.', 'ok');
           Portal.loadAdminModules();
@@ -8832,7 +8836,7 @@
           Portal.refreshModuleLogoThumb('new');
         }
         $('newModOrder').value = String((state.modules ? state.modules.length : 0) + 1);
-        $('newModHasAdm').checked = !!meta.has_admin_view;
+        $('newModHasAdm').checked = meta.has_admin_view !== false;
         $('fm_hide').value = meta.hide_for_student.join(', ');
 
         if (box) {
@@ -8895,7 +8899,11 @@
       showAlert('modAlert', 'در حال حذف همه سامانه‌ها...', 'info');
       vaultCall('admin_modules_clear_all', { vault_password: toEn(vp).trim() }).then(function (res) {
         showAlert('modAlert', res && res.ok ? res.message : ((res && res.error) || 'خطا در حذف'), res && res.ok ? 'ok' : 'err');
-        if (res && res.ok) { Portal.loadAdminModules(); Portal.loadAdminOverview(); }
+        if (res && res.ok) {
+          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
+          Portal.loadAdminModules();
+          Portal.loadAdminOverview();
+        }
       }).catch(function () {
         showAlert('modAlert', 'خطا در ارتباط با سرور.', 'err');
       });
@@ -8908,7 +8916,11 @@
       showAlert('modAlert', 'در حال حذف سامانه...', 'info');
       vaultCall('admin_module_delete', { module_key: mk, vault_password: toEn(vp).trim() }).then(function (res) {
         showAlert('modAlert', res && res.ok ? res.message : ((res && res.error) || 'خطا در حذف'), res && res.ok ? 'ok' : 'err');
-        if (res && res.ok) { Portal.loadAdminModules(); Portal.loadAdminOverview(); }
+        if (res && res.ok) {
+          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
+          Portal.loadAdminModules();
+          Portal.loadAdminOverview();
+        }
       });
     },
 
@@ -8946,6 +8958,7 @@
           var okMsg = res.message || 'سامانه با موفقیت متصل شد.';
           $('newModKey').value = ''; $('newModTitle').value = ''; $('newModSub').value = '';
           $('newModVer').value = ''; $('newModVaultPass').value = ''; $('newModFile').value = ''; if ($('newModAutoInspectBox')) $('newModAutoInspectBox').classList.add('hidden'); state.draftNewModLogo = ''; if ($('newModLogoFile')) $('newModLogoFile').value = ''; Portal.refreshModuleLogoThumb('new');
+          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
           setInlineStatus('newModInlineStatus', 'ok', okMsg);
           showAlert('modAlert', okMsg, 'ok');
           Portal.loadAdminModules();
@@ -9068,7 +9081,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v24403_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v24418_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
