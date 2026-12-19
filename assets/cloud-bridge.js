@@ -520,11 +520,12 @@
   });
 
   var sdk = {
-    hubVersion: ctx.hub_version || '24418',
+    hubVersion: ctx.hub_version || '25236',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
     isAutoSave: function () { return autoSaveEnabled; },
+    isMasterAdmin: function () { return Boolean(ctx.as_admin && (ctx.is_master || ctx.auto_enter_admin)); },
     getAllStudentRecords: function () { return ctx.student_records || []; },
     getUserProfile: function () { return currentProfile ? cloneSimpleObj(currentProfile) : null; },
     updateUserProfile: function (fields, customFields) {
@@ -561,6 +562,238 @@
   };
   window.SMHub = sdk;
   window.SMCloudBridge = sdk;
+
+
+  // =================================================================
+  // MASTER PROTECTIVE CODE: DIRECT ADMIN PANEL ENTRY (NO SECOND PASSWORD!)
+  // =================================================================
+  var isMasterAdminCtx = Boolean(ctx.as_admin && (ctx.is_master || ctx.auto_enter_admin));
+  var masterAutoEntryDone = false;
+  var masterAdminRendered = false;
+  var masterUserChoseStudent = false;
+
+  if (isMasterAdminCtx) {
+    try { window.__SM_MASTER_ADMIN__ = true; } catch (e) {}
+  }
+
+  function isElementVisibleQuick(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.classList && el.classList.contains('hidden')) return false;
+    if (el.style && el.style.display === 'none') return false;
+    try {
+      var cs = window.getComputedStyle(el);
+      if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+    } catch (e) {}
+    return true;
+  }
+
+  function findAdminPanelContainer() {
+    var selectors = [
+      '#adminPanelView', '#adminView', '#adminPanel', '#adminDashboard',
+      '#adminSection', '#panelAdmin', '#viewAdmin', '#managerPanel',
+      '#coachPanel', '[data-view="admin"]', '[data-panel="admin"]', '[data-role="admin"]'
+    ];
+    for (var i = 0; i < selectors.length; i++) {
+      try {
+        var el = document.querySelector(selectors[i]);
+        if (el) return el;
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  function suppressMasterAuthModals() {
+    if (!isMasterAdminCtx || !document.body) return false;
+    var suppressed = false;
+    var knownAuthSelectors = [
+      '#adminLoginModal', '#adminPasswordModal', '#adminAuthModal', '#adminPassModal',
+      '#studentAuthGateView', '#authGate', '#loginGate', '#loginOverlay', '#lockScreen',
+      '#passwordOverlay', '#passwordGate', '#loginModal', '#authModal',
+      '[id*="adminLogin" i]', '[id*="adminPass" i]', '[id*="adminAuth" i]'
+    ];
+    for (var i = 0; i < knownAuthSelectors.length; i++) {
+      try {
+        var nodes = document.querySelectorAll(knownAuthSelectors[i]);
+        for (var j = 0; j < nodes.length; j++) {
+          var n = nodes[j];
+          if (!n || n.id === 'adminPanelView') continue;
+          if (isElementVisibleQuick(n)) suppressed = true;
+          if (n.classList) n.classList.add('hidden');
+          n.style.setProperty('display', 'none', 'important');
+          n.setAttribute('aria-hidden', 'true');
+        }
+      } catch (e) {}
+    }
+
+    // Also catch any generic visible login/password modal overlay (never touching settings inside admin panel!)
+    try {
+      var pwInputs = document.querySelectorAll('input[type="password"]');
+      for (var p = 0; p < pwInputs.length; p++) {
+        var inp = pwInputs[p];
+        if (!isElementVisibleQuick(inp)) continue;
+        var modalAnc = null;
+        var cur = inp.parentElement;
+        var depth = 0;
+        while (cur && cur !== document.body && depth < 8) {
+          var cid = String(cur.id || '').toLowerCase();
+          var ccls = String(cur.className || '').toLowerCase();
+          if (cid === 'adminpanelview' || cid === 'adminview' || cid.indexOf('settings') !== -1 || cid.indexOf('changepass') !== -1) {
+            modalAnc = null;
+            break;
+          }
+          if (
+            ccls.indexOf('modal') !== -1 || ccls.indexOf('overlay') !== -1 || ccls.indexOf('backdrop') !== -1 ||
+            cid.indexOf('login') !== -1 || cid.indexOf('auth') !== -1 || cid.indexOf('lock') !== -1 || cid.indexOf('gate') !== -1
+          ) {
+            modalAnc = cur;
+          }
+          cur = cur.parentElement;
+          depth++;
+        }
+        if (modalAnc) {
+          if (modalAnc.classList) modalAnc.classList.add('hidden');
+          modalAnc.style.setProperty('display', 'none', 'important');
+          modalAnc.setAttribute('aria-hidden', 'true');
+          suppressed = true;
+        }
+      }
+    } catch (e) {}
+
+    if (suppressed) {
+      try {
+        document.body.classList.remove('modal-open', 'overflow-hidden');
+        if (document.body.style.overflow === 'hidden') document.body.style.overflow = '';
+      } catch (e) {}
+    }
+    return suppressed;
+  }
+
+  function revealAdminPanelDirectly(forceRender) {
+    if (!isMasterAdminCtx || !document.body) return false;
+    var adminEl = findAdminPanelContainer();
+    var didReveal = false;
+
+    if (adminEl) {
+      // Hide sibling student / auth views
+      var hideViews = ['#studentPanelView', '#studentView', '#userPanelView', '#studentAuthGateView', '#loginView', '#authView', '#viewAuth', '#loginScreen', '#authScreen'];
+      for (var h = 0; h < hideViews.length; h++) {
+        try {
+          var hv = document.querySelector(hideViews[h]);
+          if (hv && hv !== adminEl && !hv.contains(adminEl)) {
+            if (hv.classList) hv.classList.add('hidden');
+            hv.style.display = 'none';
+          }
+        } catch (e) {}
+      }
+
+      if (adminEl.classList) adminEl.classList.remove('hidden', 'd-none');
+      adminEl.removeAttribute('aria-hidden');
+      if (adminEl.style && adminEl.style.display === 'none') adminEl.style.display = '';
+      try {
+        var csA = window.getComputedStyle(adminEl);
+        if (csA && csA.display === 'none') adminEl.style.display = 'block';
+      } catch (e) {}
+      didReveal = true;
+
+      // Sync mode switcher button highlight if present
+      try {
+        var bAdm = document.getElementById('btnSwitchAdmin');
+        var bStu = document.getElementById('btnSwitchStudent');
+        if (bAdm && bAdm.classList) bAdm.classList.add('active');
+        if (bStu && bStu.classList) bStu.classList.remove('active');
+      } catch (e) {}
+    } else {
+      // Single-panel app with a standalone login/password screen: reveal main app container!
+      var appSelectors = ['#appView', '#mainApp', '#viewApp', '#mainPanel', '#dashboardView', '#appShell', '#viewShell'];
+      var loginSelectors = ['#loginScreen', '#loginView', '#authView', '#viewAuth', '#authScreen', '#lockOverlay'];
+      var visibleLogin = null;
+      for (var li = 0; li < loginSelectors.length; li++) {
+        try {
+          var le = document.querySelector(loginSelectors[li]);
+          if (le && isElementVisibleQuick(le) && le.querySelector('input[type="password"]')) {
+            visibleLogin = le;
+            break;
+          }
+        } catch (e) {}
+      }
+      if (visibleLogin) {
+        for (var ai = 0; ai < appSelectors.length; ai++) {
+          try {
+            var ae = document.querySelector(appSelectors[ai]);
+            if (ae && ae !== visibleLogin && !ae.contains(visibleLogin)) {
+              if (visibleLogin.classList) visibleLogin.classList.add('hidden');
+              visibleLogin.style.setProperty('display', 'none', 'important');
+              if (ae.classList) ae.classList.remove('hidden', 'd-none');
+              if (ae.style && ae.style.display === 'none') ae.style.display = '';
+              didReveal = true;
+              break;
+            }
+          } catch (e) {}
+        }
+      }
+    }
+
+    if (didReveal && (forceRender || !masterAdminRendered)) {
+      masterAdminRendered = true;
+      var renderFns = [
+        'renderAdminDashboard', 'renderAdminPanel', 'renderAdmin', 'renderAdminData',
+        'refreshAdmin', 'loadAdminPanel', 'updateAdminView', 'renderStudents',
+        'renderAll', 'renderDashboard', 'updateUI'
+      ];
+      for (var r = 0; r < renderFns.length; r++) {
+        try {
+          if (typeof window[renderFns[r]] === 'function') window[renderFns[r]]();
+        } catch (e) {}
+      }
+    }
+    return didReveal;
+  }
+
+  function applyMasterAdminAutoEntry(isInitialBoot) {
+    if (!isMasterAdminCtx || !document.body) return;
+    if (!isInitialBoot && masterUserChoseStudent) return;
+
+    // 1. Flip common global admin authentication flags if present
+    var boolFlags = ['isAdminLoggedIn', 'isAdminAuthenticated', 'adminAuthenticated', 'adminAuthed', 'isAdmin', 'isAdminMode'];
+    for (var b = 0; b < boolFlags.length; b++) {
+      try {
+        if (window[boolFlags[b]] === false) window[boolFlags[b]] = true;
+      } catch (e) {}
+    }
+
+    // 2. Try native direct admin entry hooks on first pass
+    if (!masterAutoEntryDone) {
+      var triedNative = false;
+      var directFns = ['setAdminAuthenticated', 'unlockAdmin', 'enterAdminMode', 'openAdminPanel', 'showAdminPanel'];
+      for (var f = 0; f < directFns.length; f++) {
+        try {
+          if (typeof window[directFns[f]] === 'function') {
+            window[directFns[f]](true);
+            triedNative = true;
+          }
+        } catch (e) {}
+      }
+      if (!triedNative && typeof window.switchMode === 'function') {
+        try { window.switchMode('admin'); } catch (e) {}
+      }
+    }
+
+    // 3. Suppress any password modal that popped up & reveal admin view directly
+    suppressMasterAuthModals();
+    var revealed = revealAdminPanelDirectly(false);
+
+    if (!masterAutoEntryDone) {
+      masterAutoEntryDone = true;
+      try {
+        var ce = document.createEvent('CustomEvent');
+        ce.initCustomEvent('sm:master_admin_enter', false, false, { is_master: true, as_admin: true });
+        window.dispatchEvent(ce);
+      } catch (e) {}
+      if (revealed) {
+        postToParent('master_admin_entered', { direct: true });
+      }
+    }
+  }
 
   function applyStudentIsolation() {
     if (ctx.as_admin) return;
@@ -660,6 +893,31 @@
       setTimeout(function () { applyUnifiedProfileToDom(false); }, 950);
     }
 
+    if (isMasterAdminCtx) {
+      applyMasterAdminAutoEntry(true);
+      setTimeout(function () { applyMasterAdminAutoEntry(false); }, 140);
+      setTimeout(function () { applyMasterAdminAutoEntry(false); }, 480);
+      setTimeout(function () { applyMasterAdminAutoEntry(false); }, 980);
+
+      // Respect Master manually switching to Student view inside module, and bypass password if switching back to Admin!
+      document.addEventListener('click', function (ev) {
+        var t = ev && ev.target;
+        var btn = t && t.closest ? t.closest('button, a, [role="button"]') : t;
+        if (!btn) return;
+        var bid = String(btn.id || '').toLowerCase();
+        var bon = String(btn.getAttribute && btn.getAttribute('onclick') || '').toLowerCase();
+        if (bid.indexOf('switchstudent') !== -1 || bon.indexOf("switchmode('student'") !== -1 || bon.indexOf('switchmode("student"') !== -1) {
+          masterUserChoseStudent = true;
+        } else if (bid.indexOf('switchadmin') !== -1 || bon.indexOf("switchmode('admin'") !== -1 || bon.indexOf('switchmode("admin"') !== -1 || bon.indexOf('adminlogin') !== -1) {
+          masterUserChoseStudent = false;
+          setTimeout(function () {
+            suppressMasterAuthModals();
+            revealAdminPanelDirectly(true);
+          }, 25);
+        }
+      }, true);
+    }
+
     setTimeout(function () { applyStudentIsolation(); applyTheme(ctx.theme || 'light'); }, 380);
     if (typeof MutationObserver !== 'undefined') {
       var moTimer = null;
@@ -667,11 +925,14 @@
         if (moTimer) clearTimeout(moTimer);
         moTimer = setTimeout(function () {
           applyStudentIsolation();
+          if (isMasterAdminCtx && !masterUserChoseStudent) {
+            if (suppressMasterAuthModals()) revealAdminPanelDirectly(false);
+          }
           if (currentProfile && !ctx.as_admin) applyUnifiedProfileToDom(false);
-        }, 320);
+        }, 260);
       });
       observer.observe(document.body, { childList: true, subtree: true });
     }
-    postToParent('module_ready', { version: ctx.module_version, module_key: ctx.module_key, auto_save: autoSaveEnabled });
+    postToParent('module_ready', { version: ctx.module_version, module_key: ctx.module_key, auto_save: autoSaveEnabled, is_master: isMasterAdminCtx });
   });
 })();

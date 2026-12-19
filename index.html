@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=24418">
+  <link rel="stylesheet" href="assets/portal.css?v=25236">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -319,6 +319,20 @@
 
         <!-- MODULE IFRAME HOST -->
         <section id="secModuleHost" class="hidden" style="display:flex;flex-direction:column;flex:1;height:100%">
+          <!-- FULLSCREEN MODULE LOADING OVERLAY (SHOWS IMMEDIATELY ON MODULE CLICK!) -->
+          <div id="moduleLoadingOverlay" class="mod-load-overlay hidden" data-ve-ignore="1" role="status" aria-live="polite">
+            <div class="mod-load-card">
+              <div class="mod-load-ring-wrap">
+                <div class="mod-load-spinner"></div>
+                <div id="modLoadIcon" class="mod-load-icon">🧩</div>
+              </div>
+              <div id="modLoadModePill" class="pill pill-indigo" style="margin-bottom:4px">در حال ورود به سامانه</div>
+              <div id="modLoadTitle" class="mod-load-title">در حال بارگذاری سامانه...</div>
+              <div id="modLoadStatus" class="mod-load-sub">در حال دریافت و رمزگشایی فایل سامانه از سرور...</div>
+              <div class="mod-load-bar-track"><div class="mod-load-bar-fill"></div></div>
+              <button type="button" class="btn btn-soft btn-sm" style="margin-top:6px" onclick="Portal.goHome()">↩️ انصراف و بازگشت به سامانه جامع</button>
+            </div>
+          </div>
           <iframe id="moduleIframe" class="module-iframe" title="سامانه" allowfullscreen></iframe>
 
           <!-- SLEEK DRAGGABLE & COLLAPSIBLE FLOATING RETURN DOCK -->
@@ -391,7 +405,7 @@
               <div class="kpi-icon theme-purple">🧩</div>
             </div>
             <div class="kpi kpi-amber">
-              <div class="kpi-meta"><span class="kpi-lbl">ورود / خروج کاربران</span><span class="kpi-val" id="kpiIoTotal" style="font-size:1.15em">۰ / ۰</span></div>
+              <div class="kpi-meta"><span class="kpi-lbl">ورود / خروج کاربران</span><span class="kpi-val kpi-val-io" id="kpiIoTotal"><span class="kpi-io-part">۰ ورود</span><span class="kpi-io-sep">/</span><span class="kpi-io-part">۰ خروج</span></span></div>
               <div class="kpi-icon theme-amber">📊</div>
             </div>
           </div>
@@ -800,8 +814,15 @@
               </div>
 
               <div class="grid-3" style="margin-bottom:10px">
-                <div class="field"><label>عنوان فارسی سامانه <span class="req">*</span></label><input type="text" id="newModTitle" required placeholder="با انتخاب فایل خودکار پر می‌شود (قابل ویرایش)"></div>
-                <div class="field"><label>شناسه انگلیسی (تولید خودکار — قابل ویرایش)</label><input type="text" id="newModKey" dir="ltr" placeholder="با انتخاب فایل خودکار پر می‌شود"></div>
+                <div class="field"><label>عنوان فارسی سامانه <span class="req">*</span></label><input type="text" id="newModTitle" required oninput="Portal.onModTitleChanged('new')" placeholder="با انتخاب فایل خودکار پر می‌شود (قابل ویرایش)"></div>
+                <div class="field">
+                  <label>نام مختصر در منوی سمت راست</label>
+                  <input type="text" id="newModShortTitle" maxlength="40" oninput="Portal.onModShortTitleInput('new')" placeholder="پیش‌فرض خودکار از عنوان سامانه...">
+                  <div class="short-title-hint-row">
+                    <span id="newModShortTitleHint">پیش‌فرض منو: —</span>
+                    <button type="button" class="short-title-reset-link" onclick="Portal.resetModShortTitleToDefault('new')">↩️ پیش‌فرض</button>
+                  </div>
+                </div>
                 <div class="field">
                   <label>لوگوی سامانه و رنگ کارت</label>
                   <div class="mod-logo-picker-row">
@@ -816,8 +837,11 @@
                   </div>
                 </div>
               </div>
-              <div class="grid-3" style="margin-bottom:10px">
+              <div class="grid-2" style="margin-bottom:10px">
                 <div class="field"><label>توضیح کوتاه سامانه</label><input type="text" id="newModSub" placeholder="با انتخاب فایل خودکار پر می‌شود (قابل ویرایش)"></div>
+                <div class="field"><label>شناسه انگلیسی (تولید خودکار — قابل ویرایش)</label><input type="text" id="newModKey" dir="ltr" placeholder="با انتخاب فایل خودکار پر می‌شود"></div>
+              </div>
+              <div class="grid-2" style="margin-bottom:10px">
                 <div class="field"><label>ترتیب نمایش در منو</label><input type="number" id="newModOrder" value="1" min="1" max="99"></div>
                 <div class="field"><label>نسخه اولیه</label><input type="text" id="newModVer" placeholder="با انتخاب فایل خودکار پر می‌شود (مثلاً v34.5)"></div>
               </div>
@@ -842,7 +866,7 @@
             <h2 class="card-title">🔄 بروزرسانی مجزای هسته هر سامانه</h2>
             <form onsubmit="Portal.uploadModuleToVault(event)" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px">
               <div class="grid-3" style="margin-bottom:10px">
-                <div class="field"><label>سامانه مقصد</label><select id="upModKey" required></select></div>
+                <div class="field"><label>سامانه مقصد</label><select id="upModKey" required onchange="Portal.syncUpdateModShortTitle()"></select></div>
                 <div class="field"><label>شماره نسخه</label><input type="text" id="upModVer" placeholder="v41.6 یا v34.2"></div>
                 <div class="field">
                   <label>رمز اختصاصی گاوصندوق <span class="req">*</span></label>
@@ -852,8 +876,16 @@
                   </div>
                 </div>
               </div>
-              <div class="grid-2" style="margin-bottom:10px">
+              <div class="grid-3" style="margin-bottom:10px">
                 <div class="field"><label>فایل سامانه (.html / .smvault) <span class="req">*</span></label><input type="file" id="upModFile" accept=".html,.htm,.smvault" required onchange="Portal.handleUpdateModFileSelected(event, 'upModVer', 'upModInlineStatus')"></div>
+                <div class="field">
+                  <label>نام مختصر در منوی سمت راست</label>
+                  <input type="text" id="upModShortTitle" maxlength="40" oninput="Portal.onModShortTitleInput('up')" placeholder="نام مختصر در منوی راست...">
+                  <div class="short-title-hint-row">
+                    <span id="upModShortTitleHint">پیش‌فرض منو: —</span>
+                    <button type="button" class="short-title-reset-link" onclick="Portal.resetModShortTitleToDefault('up')">↩️ پیش‌فرض</button>
+                  </div>
+                </div>
                 <div class="field"><label>توضیحات بروزرسانی</label><input type="text" id="upModNotes" placeholder="نصب نسخه جدید..."></div>
               </div>
               <div class="inline-action-row">
@@ -1937,8 +1969,15 @@
         <input type="hidden" id="em_key" value="">
 
         <div class="grid-3" style="margin-bottom:10px">
-          <div class="field"><label>عنوان فارسی سامانه <span class="req">*</span></label><input type="text" id="em_title" required placeholder="عنوان فارسی..."></div>
-          <div class="field"><label>شناسه سیستمی (ثابت)</label><input type="text" id="em_keyView" dir="ltr" disabled style="opacity:0.75;cursor:not-allowed"></div>
+          <div class="field"><label>عنوان فارسی سامانه <span class="req">*</span></label><input type="text" id="em_title" required oninput="Portal.onModTitleChanged('edit')" placeholder="عنوان فارسی..."></div>
+          <div class="field">
+            <label>نام مختصر در منوی سمت راست</label>
+            <input type="text" id="em_shortTitle" maxlength="40" oninput="Portal.onModShortTitleInput('edit')" placeholder="پیش‌فرض خودکار از عنوان...">
+            <div class="short-title-hint-row">
+              <span id="emShortTitleHint">پیش‌فرض منو: —</span>
+              <button type="button" class="short-title-reset-link" onclick="Portal.resetModShortTitleToDefault('edit')">↩️ پیش‌فرض</button>
+            </div>
+          </div>
           <div class="field">
             <label>لوگوی سامانه و رنگ کارت</label>
             <div class="mod-logo-picker-row">
@@ -1954,8 +1993,11 @@
           </div>
         </div>
 
-        <div class="grid-3" style="margin-bottom:10px">
+        <div class="grid-2" style="margin-bottom:10px">
           <div class="field"><label>توضیح کوتاه سامانه</label><input type="text" id="em_subtitle" placeholder="توضیح یک خطی روی کارت..."></div>
+          <div class="field"><label>شناسه سیستمی (ثابت)</label><input type="text" id="em_keyView" dir="ltr" disabled style="opacity:0.75;cursor:not-allowed"></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:10px">
           <div class="field"><label>ترتیب نمایش در منو</label><input type="number" id="em_order" value="1" min="1" max="99"></div>
           <div class="field"><label>شماره نسخه</label><input type="text" id="em_version" placeholder="مثلاً v34"></div>
         </div>
@@ -2503,10 +2545,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=24418"></script>
-  <script src="assets/security-shield.js?v=24418"></script>
-  <script src="assets/student-importer.js?v=24418"></script>
-  <script src="assets/msg-center.js?v=24418"></script>
-  <script src="assets/portal.js?v=24418"></script>
+  <script src="config.js?v=25236"></script>
+  <script src="assets/security-shield.js?v=25236"></script>
+  <script src="assets/student-importer.js?v=25236"></script>
+  <script src="assets/msg-center.js?v=25236"></script>
+  <script src="assets/portal.js?v=25236"></script>
 </body>
 </html>

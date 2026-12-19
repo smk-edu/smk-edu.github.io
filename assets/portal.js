@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '24418';
+  var HUB_FRONTEND_VERSION = '25236';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -273,6 +273,8 @@
     securityPolicy: extendObj(DEFAULT_SECURITY_POLICY, {}),
     pending2faChallenge: '',
     currentBridgeNonce: '',
+    moduleLoadSeq: 0,
+    moduleLoadTimer: null,
     idleLastActivity: Date.now(),
     idleCheckInterval: null,
     apAutoSaveTimer: null
@@ -533,6 +535,16 @@
       else break;
     }
     return acc.length > limit ? (acc.slice(0, limit - 1) + '…') : acc;
+  }
+
+  function getModuleShortTitle(mod, forBottomBar) {
+    if (!mod) return 'سامانه';
+    var custom = String(mod.short_title || '').trim();
+    if (custom) {
+      if (forBottomBar && custom.length > 14) return shortModuleTitle(custom, true);
+      return custom;
+    }
+    return shortModuleTitle(mod.title || mod.module_key || '', !!forBottomBar);
   }
 
   function getEndpointConfig() {
@@ -1556,6 +1568,7 @@
     state.userProfile = null;
     state.profilePromptShown = false;
     document.body.classList.remove('module-fullscreen-active');
+    if (typeof Portal !== 'undefined' && Portal.hideModuleLoader) Portal.hideModuleLoader(true);
     state.adminStudents = [];
     state.adminStudentsLoaded = false;
     state.adminOverviewLoaded = false;
@@ -1659,7 +1672,9 @@
     msStorTotal: 1, msStorAudio: 1, msStorImage: 1, msStorText: 1, cmMsgKb: 1,
     dashMsgStorageBadge: 1, dashMsgUnreadBadge: 1, stuPreviewBarText: 1,
     stuProfBannerTitle: 1, stuProfBannerSub: 1, stuProfPctPill: 1, stuProfSyncedNote: 1,
-    iframeTitle: 1, iframeSyncBadge: 1
+    iframeTitle: 1, iframeSyncBadge: 1,
+    newModShortTitleHint: 1, emShortTitleHint: 1, upModShortTitleHint: 1,
+    modLoadIcon: 1, modLoadModePill: 1, modLoadTitle: 1, modLoadStatus: 1
   };
 
   function hashTextKey(str) {
@@ -2624,7 +2639,7 @@
       var fHtml = '<option value="">همه سامانه‌ها</option>';
       for (var i = 0; i < mods.length; i++) {
         var m = mods[i];
-        var st = shortModuleTitle(m.title, false);
+        var st = getModuleShortTitle(m, false);
         fHtml += '<option value="has:' + escHtml(m.module_key) + '">✓ دارای ' + escHtml(st) + '</option>';
         fHtml += '<option value="no:' + escHtml(m.module_key) + '">✕ فاقد ' + escHtml(st) + '</option>';
       }
@@ -2742,7 +2757,7 @@
         sbHtml += '<div class="sb-section-lbl">' + escHtml(modsLbl) + '</div>';
         for (var a = 0; a < adminMods.length; a++) {
           var am = adminMods[a];
-          pushSb('adm_mod_' + am.module_key, am.icon || '📦', shortModuleTitle(am.title, false), am.title, "Portal.openModule('" + escHtml(am.module_key) + "', true)", am.logo_data_url);
+          pushSb('adm_mod_' + am.module_key, am.icon || '📦', getModuleShortTitle(am, false), am.title, "Portal.openModule('" + escHtml(am.module_key) + "', true)", am.logo_data_url);
         }
       }
 
@@ -2781,24 +2796,24 @@
       sbHtml += '<div class="sb-section-lbl">' + escHtml(modsLbl) + '</div>';
       for (var m = 0; m < activeMods.length; m++) {
         var mod = activeMods[m];
-        pushSb('mod_' + mod.module_key, mod.icon || '📦', shortModuleTitle(mod.title, false), mod.title, "Portal.openModule('" + escHtml(mod.module_key) + "', false)", mod.logo_data_url);
+        pushSb('mod_' + mod.module_key, mod.icon || '📦', getModuleShortTitle(mod, false), mod.title, "Portal.openModule('" + escHtml(mod.module_key) + "', false)", mod.logo_data_url);
       }
 
       if (activeMods.length <= 3) {
         for (var k = 0; k < activeMods.length; k++) {
           var sm = activeMods[k];
-          mobItems.push({ id: 'mod_' + sm.module_key, icon: sm.icon || '📦', logo: sm.logo_data_url || '', label: shortModuleTitle(sm.title, true), fn: "Portal.openModule('" + escHtml(sm.module_key) + "', false)" });
+          mobItems.push({ id: 'mod_' + sm.module_key, icon: sm.icon || '📦', logo: sm.logo_data_url || '', label: getModuleShortTitle(sm, true), fn: "Portal.openModule('" + escHtml(sm.module_key) + "', false)" });
         }
         if (allowStuMsgNav) mobItems.push({ id: 'stu_messages', icon: '💬', label: 'پیام', fn: "Portal.showStudentMessages()" });
       } else if (activeMods.length === 4) {
         for (var k4 = 0; k4 < activeMods.length; k4++) {
           var sm4 = activeMods[k4];
-          mobItems.push({ id: 'mod_' + sm4.module_key, icon: sm4.icon || '📦', logo: sm4.logo_data_url || '', label: shortModuleTitle(sm4.title, true), fn: "Portal.openModule('" + escHtml(sm4.module_key) + "', false)" });
+          mobItems.push({ id: 'mod_' + sm4.module_key, icon: sm4.icon || '📦', logo: sm4.logo_data_url || '', label: getModuleShortTitle(sm4, true), fn: "Portal.openModule('" + escHtml(sm4.module_key) + "', false)" });
         }
       } else {
         for (var k2 = 0; k2 < 3; k2++) {
           var sm2 = activeMods[k2];
-          mobItems.push({ id: 'mod_' + sm2.module_key, icon: sm2.icon || '📦', logo: sm2.logo_data_url || '', label: shortModuleTitle(sm2.title, true), fn: "Portal.openModule('" + escHtml(sm2.module_key) + "', false)" });
+          mobItems.push({ id: 'mod_' + sm2.module_key, icon: sm2.icon || '📦', logo: sm2.logo_data_url || '', label: getModuleShortTitle(sm2, true), fn: "Portal.openModule('" + escHtml(sm2.module_key) + "', false)" });
         }
         mobItems.push({ id: '__drawer__', icon: '🧩', label: 'همه', fn: "Portal.toggleMobileDrawer()" });
       }
@@ -3094,7 +3109,15 @@
     }
 
     var badge = $('iframeSyncBadge');
+    if (msg.type === 'master_admin_entered') {
+      if (badge) {
+        badge.className = 'mod-float-pill-sync pill pill-green';
+        badge.textContent = '👑 ورود مستقیم مدیریت';
+      }
+      return;
+    }
     if (msg.type === 'module_ready') {
+      Portal.hideModuleLoader(false);
       if (badge) {
         if (isSpecificStudentPreview()) {
           var roStu = state.previewStudentObj;
@@ -3245,7 +3268,7 @@
     var names = [];
     for (var i = 0; i < state.modules.length; i++) {
       var m = state.modules[i];
-      if (allowed[m.module_key] !== false) names.push(shortModuleTitle(m.title, false));
+      if (allowed[m.module_key] !== false) names.push(getModuleShortTitle(m, false));
     }
     return names.length ? names.join('، ') : 'غیرفعال';
   }
@@ -3786,6 +3809,64 @@
       });
     },
 
+    showModuleLoader: function (mod, asAdmin) {
+      if (state.moduleLoadTimer) { clearTimeout(state.moduleLoadTimer); state.moduleLoadTimer = null; }
+      var ov = $('moduleLoadingOverlay');
+      if (!ov) return;
+      ov.classList.remove('hidden', 'is-fading');
+      var mFullTitle = (mod && mod.title) ? mod.title : (state.currentModule || 'سامانه');
+      var icoBox = $('modLoadIcon');
+      if (icoBox) {
+        if (mod && isValidLogoDataUrl(mod.logo_data_url)) {
+          icoBox.innerHTML = '<img src="' + escHtml(mod.logo_data_url) + '" alt="">';
+        } else {
+          icoBox.textContent = (mod && mod.icon) ? mod.icon : '🧩';
+        }
+      }
+      if ($('modLoadTitle')) $('modLoadTitle').textContent = mFullTitle;
+      var mp = $('modLoadModePill');
+      if (mp) {
+        if (asAdmin && isMasterUser()) {
+          mp.className = 'pill pill-green';
+          mp.textContent = '👑 ورود مستقیم به پنل مدیریت (رمز مادر)';
+        } else if (asAdmin) {
+          mp.className = 'pill pill-indigo';
+          mp.textContent = '🛡️ در حال ورود به پنل مدیریت سامانه';
+        } else if (isSpecificStudentPreview()) {
+          mp.className = 'pill pill-amber';
+          mp.textContent = '👁️ در حال باز کردن پیش‌نمایش پرونده کاربر';
+        } else {
+          mp.className = 'pill pill-indigo';
+          mp.textContent = '🧩 در حال ورود به سامانه انتخاب‌شده';
+        }
+      }
+      if ($('modLoadStatus')) {
+        $('modLoadStatus').textContent = 'در حال دریافت و رمزگشایی فایل سامانه از سرور...';
+      }
+    },
+
+    updateModuleLoaderStatus: function (statusTxt) {
+      if ($('modLoadStatus')) $('modLoadStatus').textContent = statusTxt || 'در حال آماده‌سازی محیط سامانه...';
+    },
+
+    hideModuleLoader: function (immediate) {
+      if (state.moduleLoadTimer) { clearTimeout(state.moduleLoadTimer); state.moduleLoadTimer = null; }
+      var ov = $('moduleLoadingOverlay');
+      if (!ov || ov.classList.contains('hidden')) return;
+      if (immediate) {
+        ov.classList.remove('is-fading');
+        ov.classList.add('hidden');
+        return;
+      }
+      ov.classList.add('is-fading');
+      setTimeout(function () {
+        if (ov && ov.classList.contains('is-fading')) {
+          ov.classList.add('hidden');
+          ov.classList.remove('is-fading');
+        }
+      }, 240);
+    },
+
     openModule: function (moduleKey, asAdmin) {
       Portal.closeMobileDrawer();
       var mod = findModule(moduleKey);
@@ -3793,12 +3874,15 @@
       state.activeSection = asAdmin ? ('adm_mod_' + moduleKey) : ('mod_' + moduleKey);
       state.currentModule = moduleKey;
       state.currentAsAdmin = !!asAdmin;
+      state.moduleLoadSeq = (state.moduleLoadSeq || 0) + 1;
+      var myLoadSeq = state.moduleLoadSeq;
 
       $('mainViewport').classList.add('iframe-mode');
       $('secModuleHost').classList.remove('hidden');
       document.body.classList.add('module-fullscreen-active');
       if ($('modFloatMenu')) $('modFloatMenu').classList.add('hidden');
       Portal.bindModuleFloatDragOnce();
+      Portal.showModuleLoader(mod, !!asAdmin);
 
       var isSpecRO = !asAdmin && isSpecificStudentPreview();
       var isRealStu = Boolean(state.user && state.user.role === 'student' && !asAdmin);
@@ -3807,7 +3891,7 @@
       if ($('btnIframeClearPreview')) $('btnIframeClearPreview').classList.toggle('hidden', !(state.user && state.user.role === 'admin' && !asAdmin && !isSpecRO));
       if ($('btnIframeForceSave')) $('btnIframeForceSave').classList.toggle('hidden', isSpecRO);
 
-      var mName = mod ? shortModuleTitle(mod.title, false) : moduleKey;
+      var mName = mod ? getModuleShortTitle(mod, false) : moduleKey;
       var mGfx = mod ? renderModuleMiniHtml(mod) : '📦';
       $('iframeTitle').innerHTML = '<span style="display:inline-flex;align-items:center;gap:6px">' + mGfx + '<span>' + escHtml(asAdmin ? ('مدیریت: ' + mName) : mName) + '</span></span>';
       $('iframeSyncBadge').className = 'mod-float-pill-sync pill pill-indigo';
@@ -3816,6 +3900,9 @@
 
       var frameEl = $('moduleIframe');
       if (frameEl) {
+        frameEl.onload = null;
+        frameEl.removeAttribute('srcdoc');
+        frameEl.src = 'about:blank';
         if (!asAdmin && state.securityPolicy && state.securityPolicy.iframe_sandbox_strict) {
           frameEl.setAttribute('sandbox', 'allow-scripts allow-forms allow-same-origin allow-downloads allow-modals allow-popups');
         } else {
@@ -3833,17 +3920,37 @@
       };
       if (isSpecRO) openPayload.preview_student_id = state.previewStudentId;
       vaultCall('module_open', openPayload).then(function (res) {
+        if (myLoadSeq !== state.moduleLoadSeq) return;
         if (!res || !res.ok) {
+          Portal.hideModuleLoader(true);
           $('iframeSyncBadge').className = 'mod-float-pill-sync pill pill-rose';
           $('iframeSyncBadge').textContent = '⚠️ خطا';
           var isDk = (state.theme === 'dark');
           $('moduleIframe').srcdoc = '<!DOCTYPE html><html lang="fa" dir="rtl"><body style="margin:0;padding:28px;font-family:Vazirmatn,Tahoma,sans-serif;text-align:center;background:' + (isDk ? '#070c1b' : '#f8fafc') + ';color:' + (isDk ? '#fda4af' : '#991b1b') + '"><div style="max-width:420px;margin:20px auto;padding:18px;border-radius:14px;border:1px solid ' + (isDk ? 'rgba(251,113,133,0.4)' : '#fecdd3') + ';background:' + (isDk ? '#0f172a' : '#fff1f2') + '">' + escHtml((res && res.error) || 'خطای دسترسی') + '</div></body></html>';
           return;
         }
-        $('moduleIframe').srcdoc = res.html;
+        Portal.updateModuleLoaderStatus((asAdmin && isMasterUser()) ? 'در حال ورود مستقیم به پنل مدیریت سامانه...' : 'در حال آماده‌سازی محیط و بارگذاری سامانه...');
+        if (frameEl) {
+          frameEl.onload = function () {
+            if (myLoadSeq !== state.moduleLoadSeq) return;
+            setTimeout(function () {
+              if (myLoadSeq === state.moduleLoadSeq) Portal.hideModuleLoader(false);
+            }, 180);
+          };
+          frameEl.srcdoc = res.html;
+        }
+        state.moduleLoadTimer = setTimeout(function () {
+          if (myLoadSeq === state.moduleLoadSeq) Portal.hideModuleLoader(false);
+        }, 8500);
       }).catch(function () {
+        if (myLoadSeq !== state.moduleLoadSeq) return;
+        Portal.hideModuleLoader(true);
         $('iframeSyncBadge').className = 'mod-float-pill-sync pill pill-rose';
         $('iframeSyncBadge').textContent = '⚠️ خطای شبکه';
+        var isDk2 = (state.theme === 'dark');
+        if (frameEl) {
+          frameEl.srcdoc = '<!DOCTYPE html><html lang="fa" dir="rtl"><body style="margin:0;padding:28px;font-family:Vazirmatn,Tahoma,sans-serif;text-align:center;background:' + (isDk2 ? '#070c1b' : '#f8fafc') + ';color:' + (isDk2 ? '#fda4af' : '#991b1b') + '"><div style="max-width:420px;margin:20px auto;padding:18px;border-radius:14px;border:1px solid ' + (isDk2 ? 'rgba(251,113,133,0.4)' : '#fecdd3') + ';background:' + (isDk2 ? '#0f172a' : '#fff1f2') + '">خطا در ارتباط با سرور هنگام بارگذاری سامانه. لطفاً اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.</div></body></html>';
+        }
       });
     },
 
@@ -7796,7 +7903,7 @@
         $('kpiStuTotal').textContent = toFa(res.kpis.total_students) + ' نفر';
         $('kpiStuActive').textContent = toFa(res.kpis.active_students) + ' کد';
         $('kpiModTotal').textContent = toFa(res.kpis.total_modules) + ' سامانه';
-        $('kpiIoTotal').textContent = toFa(res.kpis.total_student_logins || 0) + ' ورود / ' + toFa(res.kpis.total_student_logouts || 0) + ' خروج';
+        $('kpiIoTotal').innerHTML = '<span class="kpi-io-part">' + toFa(res.kpis.total_student_logins || 0) + ' ورود</span><span class="kpi-io-sep">/</span><span class="kpi-io-part">' + toFa(res.kpis.total_student_logouts || 0) + ' خروج</span>';
 
         if (res.cloud_space) renderCloudSpaceMetrics(res.cloud_space);
 
@@ -7970,11 +8077,11 @@
           if (canToggleMod) {
             modChips += '<button type="button" class="mini-toggle ' + (isOn ? 'on' : 'off') + '" ' +
               'onclick="Portal.toggleStudentModule(' + s.id + ', \'' + escHtml(mod.module_key) + '\', ' + (!isOn) + ')">' +
-              (isOn ? '✓ ' : '✕ ') + escHtml(shortModuleTitle(mod.title, false)) +
+              (isOn ? '✓ ' : '✕ ') + escHtml(getModuleShortTitle(mod, false)) +
             '</button>';
           } else {
             modChips += '<span class="mini-toggle ' + (isOn ? 'on' : 'off') + '" style="cursor:default">' +
-              (isOn ? '✓ ' : '✕ ') + escHtml(shortModuleTitle(mod.title, false)) +
+              (isOn ? '✓ ' : '✕ ') + escHtml(getModuleShortTitle(mod, false)) +
             '</span>';
           }
         }
@@ -8606,7 +8713,7 @@
                 '<div style="font-size:0.86em;line-height:1.8">' +
                   (m.is_starter ? '<span class="pill pill-amber">نسخه اولیه</span> ' : '<span class="pill pill-green">نصب کامل ✓</span> ') +
                   (m.enabled ? '<span class="pill pill-green">فعال</span>' : '<span class="pill pill-rose">مخفی</span>') +
-                  '<br>نسخه: <b>' + escHtml(m.version) + '</b> • حجم: <b>' + toFa(kb) + ' KB</b>' +
+                  '<br>نام در منوی راست: <b>' + escHtml(getModuleShortTitle(m, false)) + '</b>' + (m.short_title ? ' <span class="pill pill-indigo" style="font-size:0.78em;padding:1px 6px">سفارشی</span>' : '') + '<br>نسخه: <b>' + escHtml(m.version) + '</b> • حجم: <b>' + toFa(kb) + ' KB</b>' +
                 '</div>' +
               '</div>' +
             '</div>' +
@@ -8621,6 +8728,7 @@
         }
         $('admModulesManagerList').innerHTML = html || '<div style="color:var(--muted)">هنوز سامانه‌ای متصل نشده است.</div>';
         $('upModKey').innerHTML = selOpts;
+        Portal.syncUpdateModShortTitle();
         applyAllVisualOverrides();
 
         var rps = res.restore_points || [];
@@ -8642,8 +8750,78 @@
 
     selectModuleForUpdate: function (mk) {
       $('upModKey').value = mk;
+      Portal.syncUpdateModShortTitle();
       $('upModVer').focus();
       $('upModKey').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+
+    onModTitleChanged: function (which) {
+      var isNew = (which === 'new');
+      var titleEl = $(isNew ? 'newModTitle' : 'em_title');
+      var shortEl = $(isNew ? 'newModShortTitle' : 'em_shortTitle');
+      var hintEl  = $(isNew ? 'newModShortTitleHint' : 'emShortTitleHint');
+      var titleVal = titleEl ? titleEl.value.trim() : '';
+      var defShort = titleVal ? shortModuleTitle(titleVal, false) : '';
+      if (hintEl) {
+        hintEl.textContent = defShort ? ('پیش‌فرض منو: «' + defShort + '»') : 'پیش‌فرض منو: —';
+      }
+      if (shortEl && shortEl.dataset.manual !== '1') {
+        shortEl.value = defShort;
+      }
+    },
+
+    onModShortTitleInput: function (which) {
+      var idMap = { new: 'newModShortTitle', edit: 'em_shortTitle', up: 'upModShortTitle' };
+      var el = $(idMap[which]);
+      if (el) el.dataset.manual = el.value.trim() ? '1' : '0';
+    },
+
+    resetModShortTitleToDefault: function (which) {
+      if (which === 'up') {
+        var mod = findModule($('upModKey') ? $('upModKey').value : '');
+        var defUp = mod ? shortModuleTitle(mod.title || mod.module_key, false) : '';
+        if ($('upModShortTitle')) {
+          $('upModShortTitle').value = defUp;
+          $('upModShortTitle').dataset.manual = '0';
+        }
+        if ($('upModShortTitleHint')) {
+          $('upModShortTitleHint').textContent = defUp ? ('پیش‌فرض منو: «' + defUp + '»') : 'پیش‌فرض منو: —';
+        }
+        return;
+      }
+      var isNew = (which === 'new');
+      var titleEl = $(isNew ? 'newModTitle' : 'em_title');
+      var shortEl = $(isNew ? 'newModShortTitle' : 'em_shortTitle');
+      var hintEl  = $(isNew ? 'newModShortTitleHint' : 'emShortTitleHint');
+      var defVal  = (titleEl && titleEl.value.trim()) ? shortModuleTitle(titleEl.value.trim(), false) : '';
+      if (shortEl) {
+        shortEl.value = defVal;
+        shortEl.dataset.manual = '0';
+      }
+      if (hintEl) {
+        hintEl.textContent = defVal ? ('پیش‌فرض منو: «' + defVal + '»') : 'پیش‌فرض منو: —';
+      }
+    },
+
+    syncUpdateModShortTitle: function () {
+      var mk = $('upModKey') ? $('upModKey').value : '';
+      var mod = findModule(mk);
+      var shortEl = $('upModShortTitle');
+      var hintEl  = $('upModShortTitleHint');
+      if (!mod) {
+        if (shortEl) { shortEl.value = ''; shortEl.dataset.manual = '0'; }
+        if (hintEl) hintEl.textContent = 'پیش‌فرض منو: —';
+        return;
+      }
+      var autoDef = shortModuleTitle(mod.title || mod.module_key, false);
+      var curDisp = String(mod.short_title || '').trim() || autoDef;
+      if (shortEl) {
+        shortEl.value = curDisp;
+        shortEl.dataset.manual = mod.short_title ? '1' : '0';
+      }
+      if (hintEl) {
+        hintEl.textContent = 'پیش‌فرض منو: «' + autoDef + '»';
+      }
     },
 
     toggleModuleEnabled: function (mk, nextEnabled) {
@@ -8707,6 +8885,14 @@
       $('em_key').value = mod.module_key;
       $('em_keyView').value = mod.module_key;
       $('em_title').value = mod.title || '';
+      var autoEmShort = shortModuleTitle(mod.title || mod.module_key, false);
+      if ($('em_shortTitle')) {
+        $('em_shortTitle').value = String(mod.short_title || '').trim() || autoEmShort;
+        $('em_shortTitle').dataset.manual = mod.short_title ? '1' : '0';
+      }
+      if ($('emShortTitleHint')) {
+        $('emShortTitleHint').textContent = 'پیش‌فرض منو: «' + autoEmShort + '»';
+      }
       $('em_icon').value = mod.icon || '📦';
       $('em_color').value = mod.color_theme || 'indigo';
       $('em_subtitle').value = mod.subtitle || '';
@@ -8737,6 +8923,13 @@
       var basePayload = {
         module_key: $('em_key').value,
         title: $('em_title').value.trim(),
+        short_title: (function () {
+          var el = $('em_shortTitle');
+          var v = el ? el.value.trim() : '';
+          var autoD = shortModuleTitle($('em_title').value.trim(), false);
+          if (!v || (v === autoD && el && el.dataset.manual !== '1')) return '';
+          return v;
+        })(),
         subtitle: $('em_subtitle').value.trim(),
         icon: $('em_icon').value.trim() || '📦',
         logo_data_url: state.draftEditModLogo || '',
@@ -8821,6 +9014,8 @@
           return;
         }
         $('newModTitle').value = meta.title;
+        if ($('newModShortTitle')) $('newModShortTitle').dataset.manual = '0';
+        Portal.onModTitleChanged('new');
         $('newModKey').value = meta.module_key;
         $('newModSub').value = meta.subtitle;
         $('newModVer').value = meta.version;
@@ -8932,6 +9127,13 @@
       var basePayload = {
         module_key: toEn($('newModKey').value.trim()).toLowerCase(),
         title: $('newModTitle').value.trim(),
+        short_title: (function () {
+          var el = $('newModShortTitle');
+          var v = el ? el.value.trim() : '';
+          var autoD = shortModuleTitle($('newModTitle').value.trim(), false);
+          if (!v || (v === autoD && el && el.dataset.manual !== '1')) return '';
+          return v;
+        })(),
         subtitle: $('newModSub').value.trim(),
         icon: $('newModIcon').value.trim() || '📦',
         logo_data_url: state.draftNewModLogo || '',
@@ -8956,7 +9158,7 @@
             return;
           }
           var okMsg = res.message || 'سامانه با موفقیت متصل شد.';
-          $('newModKey').value = ''; $('newModTitle').value = ''; $('newModSub').value = '';
+          $('newModKey').value = ''; $('newModTitle').value = ''; $('newModSub').value = ''; if ($('newModShortTitle')) { $('newModShortTitle').value = ''; $('newModShortTitle').dataset.manual = '0'; } if ($('newModShortTitleHint')) $('newModShortTitleHint').textContent = 'پیش‌فرض منو: —';
           $('newModVer').value = ''; $('newModVaultPass').value = ''; $('newModFile').value = ''; if ($('newModAutoInspectBox')) $('newModAutoInspectBox').classList.add('hidden'); state.draftNewModLogo = ''; if ($('newModLogoFile')) $('newModLogoFile').value = ''; Portal.refreshModuleLogoThumb('new');
           if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
           setInlineStatus('newModInlineStatus', 'ok', okMsg);
@@ -9008,6 +9210,14 @@
           return vaultCall('admin_vault_upload_module', extendObj({
             module_key: $('upModKey').value,
             version: $('upModVer').value.trim(),
+            short_title: (function () {
+              var el = $('upModShortTitle');
+              var v = el ? el.value.trim() : '';
+              var mod = findModule($('upModKey').value);
+              var autoD = mod ? shortModuleTitle(mod.title || mod.module_key, false) : '';
+              if (!v || (v === autoD && el && el.dataset.manual !== '1')) return '';
+              return v;
+            })(),
             notes: $('upModNotes').value.trim(),
             logo_data_url: state.draftUpModLogo || '',
             vault_password: toEn($('upVaultPass').value).trim()
@@ -9022,6 +9232,7 @@
           }
           var okMsg = (res.message || 'بروزرسانی انجام شد.') + (res.version ? (' (' + res.version + ')') : '');
           $('upVaultPass').value = ''; fi.value = ''; state.draftUpModLogo = '';
+          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
           setInlineStatus('upModInlineStatus', 'ok', okMsg);
           showAlert('modAlert', okMsg, 'ok');
           Portal.loadAdminModules();
@@ -9081,7 +9292,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v24418_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v25236_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
