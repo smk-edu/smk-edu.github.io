@@ -1,4 +1,4 @@
-var CACHE_NAME = 'samane-hub-rel-25236-shell';
+var CACHE_NAME = 'samane-hub-rel-25133-shell';
 var SHELL_ASSETS = [
   './',
   './index.html',

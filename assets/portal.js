@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '25236';
+  var HUB_FRONTEND_VERSION = '25133';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -75,11 +75,11 @@
     single_session_student: true,
     single_session_admin: false,
     admin_2fa_enabled: false,
-    ua_binding_enabled: true,
+    ua_binding_enabled: false,
     max_login_attempts: 5,
     lockout_minutes: 15,
     idle_timeout_min: 25,
-    session_storage_mode: 'session_only',
+    session_storage_mode: 'remember',
     block_right_click: true,
     block_shortcuts: true,
     block_text_select: true,
@@ -196,6 +196,7 @@
     stuProfCalMonth: 1,
     modFloatCollapsed: false,
     modFloatDragBound: false,
+    moduleHistoryPushed: false,
     portalConfig: { auto_save_enabled: true },
     autoSaveEnabled: true,
     cloudSpace: null,
@@ -571,23 +572,27 @@
 
   function loadStoredSession() {
     try {
-      var mode = (state.securityPolicy && state.securityPolicy.session_storage_mode) || 'session_only';
-      if (mode === 'remember') {
-        state.sessionToken = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY) || '';
-      } else {
-        state.sessionToken = sessionStorage.getItem(SESSION_KEY) || '';
-        localStorage.removeItem(SESSION_KEY);
+      state.sessionToken = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY) || '';
+      if (state.sessionToken && !sessionStorage.getItem(SESSION_KEY)) {
+        try { sessionStorage.setItem(SESSION_KEY, state.sessionToken); } catch (e2) {}
       }
     } catch (e) { state.sessionToken = ''; }
   }
 
+  function shouldRememberSession() {
+    var mode = (state.securityPolicy && state.securityPolicy.session_storage_mode) || 'remember';
+    if (mode === 'session_only') return false;
+    var chk = $('chkRememberDevice');
+    if (chk && !chk.checked) return false;
+    return true;
+  }
+
   function saveStoredSession(tok) {
     state.sessionToken = tok || '';
-    var mode = (state.securityPolicy && state.securityPolicy.session_storage_mode) || 'session_only';
     try {
       if (tok) {
         sessionStorage.setItem(SESSION_KEY, tok);
-        if (mode === 'remember') localStorage.setItem(SESSION_KEY, tok);
+        if (shouldRememberSession()) localStorage.setItem(SESSION_KEY, tok);
         else localStorage.removeItem(SESSION_KEY);
       } else {
         sessionStorage.removeItem(SESSION_KEY);
@@ -1511,6 +1516,7 @@
   function startIdleMonitor() {
     stopIdleMonitor();
     if (!state.user) return;
+    if (isMasterUser()) return;
     var mins = Number((state.securityPolicy && state.securityPolicy.idle_timeout_min) || 0);
     if (!mins || mins <= 0) return;
 
@@ -3026,6 +3032,7 @@
       state.user = res.authenticated ? res.user : null;
       state.userProfile = (res.authenticated && res.user_profile && typeof res.user_profile === 'object') ? res.user_profile : null;
       if (!res.authenticated && state.sessionToken) saveStoredSession('');
+      else if (res.authenticated && state.sessionToken) saveStoredSession(state.sessionToken);
       if (res.kicked_reason) showAlert('authAlert', res.kicked_reason, 'warn');
 
       var serverAp = (res.hub_appearance && typeof res.hub_appearance === 'object') ? extendObj({}, res.hub_appearance) : {};
@@ -3682,9 +3689,28 @@
       renderNav();
     },
 
-    goHome: function () {
+    goHome: function (fromPopstate) {
+      state.moduleLoadSeq = (state.moduleLoadSeq || 0) + 1;
+      Portal.hideModuleLoader(true);
+      var fEl = $('moduleIframe');
+      if (fEl) {
+        fEl.onload = null;
+        fEl.removeAttribute('srcdoc');
+        fEl.removeAttribute('src');
+      }
+      state.currentModule = '';
+      if (!fromPopstate && state.moduleHistoryPushed) {
+        state.moduleHistoryPushed = false;
+        try {
+          if (window.history && window.history.state && window.history.state.smModule) {
+            window.history.replaceState(null, '', window.location.href.split('#')[0]);
+          }
+        } catch (e) {}
+      } else {
+        state.moduleHistoryPushed = false;
+      }
       if (isEffectiveStudentView()) Portal.showStudentHome();
-      else if (state.user && state.user.role === 'admin') Portal.showAdminTab(getFirstAllowedAdminTab());
+      else if (state.user && state.user.role === 'admin') Portal.showAdminTab(state.lastAdminTab || getFirstAllowedAdminTab());
       else Portal.showStudentHome();
     },
 
@@ -3898,11 +3924,18 @@
       $('iframeSyncBadge').textContent = '⏳ بارگذاری...';
       renderNav();
 
+      try {
+        if (!state.moduleHistoryPushed && window.history && typeof window.history.pushState === 'function') {
+          window.history.pushState({ smModule: moduleKey }, '');
+          state.moduleHistoryPushed = true;
+        }
+      } catch (e) {}
+
       var frameEl = $('moduleIframe');
       if (frameEl) {
         frameEl.onload = null;
+        frameEl.removeAttribute('src');
         frameEl.removeAttribute('srcdoc');
-        frameEl.src = 'about:blank';
         if (!asAdmin && state.securityPolicy && state.securityPolicy.iframe_sandbox_strict) {
           frameEl.setAttribute('sandbox', 'allow-scripts allow-forms allow-same-origin allow-downloads allow-modals allow-popups');
         } else {
@@ -3937,6 +3970,7 @@
               if (myLoadSeq === state.moduleLoadSeq) Portal.hideModuleLoader(false);
             }, 180);
           };
+          frameEl.removeAttribute('src');
           frameEl.srcdoc = res.html;
         }
         state.moduleLoadTimer = setTimeout(function () {
@@ -5587,7 +5621,7 @@
       $('sec_single_adm').checked = !!sp.single_session_admin;
       $('sec_admin_2fa').checked = !!sp.admin_2fa_enabled;
       $('sec_ua_bind').checked = !!sp.ua_binding_enabled;
-      $('sec_storage_mode').value = sp.session_storage_mode || 'session_only';
+      $('sec_storage_mode').value = sp.session_storage_mode || 'remember';
       $('sec_idle_min').value = String(sp.idle_timeout_min !== undefined ? sp.idle_timeout_min : 25);
       $('sec_max_attempts').value = String(sp.max_login_attempts || 5);
       $('sec_lock_min').value = String(sp.lockout_minutes || 15);
@@ -9292,7 +9326,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v25236_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v25133_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -9442,5 +9476,11 @@
   };
 
   document.addEventListener('click', function () { Portal.closeJalaliPicker(); Portal.closeMsgCleanupCal(); Portal.closeStuProfCal(); });
+  window.addEventListener('popstate', function () {
+    if (document.body.classList.contains('module-fullscreen-active')) {
+      state.moduleHistoryPushed = false;
+      Portal.goHome(true);
+    }
+  });
   document.addEventListener('DOMContentLoaded', function () { bootstrap(0); });
 })();
