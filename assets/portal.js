@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '26861';
+  var HUB_FRONTEND_VERSION = '26940';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -9813,7 +9813,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v26861_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v26940_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

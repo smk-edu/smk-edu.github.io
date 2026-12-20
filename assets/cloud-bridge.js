@@ -632,7 +632,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '26861',
+    hubVersion: ctx.hub_version || '26940',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -725,7 +725,7 @@
   }
 
   function findModuleAdminPanelEl() {
-    var sels = ['#adminPanelView', '#adminView', '#adminPanel', '#panelAdmin', '#viewAdmin', '#adminDashboard', '#adminSection', '#managerPanel', '[data-view="admin"]', '[data-panel="admin"]'];
+    var sels = ['#adminPanelView', '#coachPanelView', '#adminView', '#adminPanel', '#panelAdmin', '#viewAdmin', '#adminDashboard', '#adminSection', '#managerPanel', '[data-view="admin"]', '[data-panel="admin"]'];
     for (var i = 0; i < sels.length; i++) {
       try {
         var el = document.querySelector(sels[i]);
@@ -884,10 +884,39 @@
     return false;
   }
 
+  var masterBootPollTries = 0;
+
+  function finalizeMasterEntered() {
+    masterEntrySucceeded = true;
+    try {
+      var ce = document.createEvent('CustomEvent');
+      ce.initCustomEvent('sm:master_admin_enter', false, false, { is_master: true, as_admin: true });
+      window.dispatchEvent(ce);
+    } catch (e3) {}
+    postToParent('master_admin_entered', { direct: true });
+  }
+
   function runSafeMasterAdminEntry(isRetry) {
     if (!isMasterAdminCtx || !document.body) return;
-    if (masterEntrySucceeded && isRetry) return;
+    if (masterEntrySucceeded && isRetry) {
+      // Re-verify FitPro gate did not re-lock after delayed async IndexedDB finishAppBoot()
+      var lateGate = document.getElementById('unifiedEntryGate');
+      var lateCoach = document.getElementById('coachPanelView');
+      if (lateCoach && (document.body.classList.contains('app-gate-locked') || (lateGate && !lateGate.classList.contains('hidden')) || !isVisEl(lateCoach))) {
+        masterEntrySucceeded = false;
+      } else {
+        return;
+      }
+    }
     if (masterEntryRunning) return;
+
+    // Wait cleanly if module is still inside its async startup curtain (e.g. FitPro IndexedDB boot)
+    if (document.body.classList.contains('app-boot-pending') && masterBootPollTries < 22) {
+      masterBootPollTries++;
+      setTimeout(function () { runSafeMasterAdminEntry(false); }, 160);
+      return;
+    }
+
     masterEntryRunning = true;
     masterPromptBypassUntil = Date.now() + 3500;
 
@@ -904,7 +933,41 @@
         } catch (e) {}
       }
 
-      // 2. If an initial login/auth gate is already visible on screen, unlock it natively FIRST!
+      // 2A. Native Path 1 — Ravanshenasi & similar IIFE modules exposing window.requestAdminPanel()
+      if (typeof window.requestAdminPanel === 'function' && document.getElementById('adminView')) {
+        try {
+          window.requestAdminPanel();
+          var rvAdm = document.getElementById('adminView');
+          if (rvAdm && isVisEl(rvAdm) && !findVisibleLoginBox()) {
+            finalizeMasterEntered();
+            masterEntryRunning = false;
+            return;
+          }
+        } catch (eRv) {}
+      }
+
+      // 2B. Native Path 2 — FitPro & similar modules exposing unlockShellAfterAuth() + switchRole('admin')
+      if (typeof window.switchRole === 'function' && document.getElementById('coachPanelView')) {
+        try {
+          if (typeof window.unlockShellAfterAuth === 'function') window.unlockShellAfterAuth();
+          else {
+            var uGate = document.getElementById('unifiedEntryGate');
+            if (uGate && uGate.classList) uGate.classList.add('hidden');
+            document.body.classList.remove('app-gate-locked', 'app-boot-pending');
+          }
+          window.switchRole('admin');
+          if (typeof window.syncSessionControlsVisibility === 'function') window.syncSessionControlsVisibility();
+          if (typeof window.syncQuickEntryGateBarButton === 'function') window.syncQuickEntryGateBarButton();
+          var fpAdm = document.getElementById('coachPanelView');
+          if (fpAdm && isVisEl(fpAdm) && !findVisibleLoginBox()) {
+            finalizeMasterEntered();
+            masterEntryRunning = false;
+            return;
+          }
+        } catch (eFp) {}
+      }
+
+      // 3. If an initial login/auth gate is visible on screen, unlock it natively first
       var initLogin = findVisibleLoginBox();
       if (initLogin) {
         if (!tryNativeLoginBoxUnlock(initLogin)) {
@@ -912,15 +975,15 @@
         }
       }
 
-      // 3. Check if admin panel is already visible & unobstructed
+      // 4. Check if admin panel is already visible & unobstructed
       var admEl = findModuleAdminPanelEl();
       if (admEl && isVisEl(admEl) && !findVisibleLoginBox()) {
-        masterEntrySucceeded = true;
-        postToParent('master_admin_entered', { direct: true });
+        finalizeMasterEntered();
+        masterEntryRunning = false;
         return;
       }
 
-      // 4. Call native admin entry hooks or switchMode('admin') / click #btnSwitchAdmin
+      // 5. Call generic native admin entry hooks or switchMode('admin') / click admin switcher
       var invoked = false;
       var nativeHooks = ['setAdminAuthenticated', 'unlockAdmin', 'enterAdminMode', 'openAdminPanel', 'showAdminPanel'];
       for (var h = 0; h < nativeHooks.length; h++) {
@@ -936,14 +999,17 @@
         if (typeof window.switchMode === 'function') {
           try { window.switchMode('admin'); invoked = true; } catch (e) {}
         } else {
-          var swBtn = document.getElementById('btnSwitchAdmin') || document.querySelector('[data-mode="admin"], [onclick*="switchMode(\'admin\')"], [onclick*="openAdmin"]');
+          var swBtn = document.getElementById('btnSwitchAdmin') ||
+            document.getElementById('btnPanelToggle') ||
+            document.getElementById('btnRoleToggleSingle') ||
+            document.querySelector('[data-mode="admin"], [onclick*="switchMode(\'admin\')"], [onclick*="openAdmin"]');
           if (swBtn && isVisEl(swBtn)) {
             try { swBtn.click(); invoked = true; } catch (e) {}
           }
         }
       }
 
-      // 5. After 70ms, if switching triggered an admin password modal, unlock it natively with the module's own submit handler!
+      // 6. After 90ms, if switching triggered a password modal, unlock it natively
       setTimeout(function () {
         try {
           var modalLogin = findVisibleLoginBox();
@@ -956,20 +1022,11 @@
             if (a2 && !isVisEl(a2)) unlockedNow = softRevealModuleAdminFallback(null);
             else if (a2 && isVisEl(a2)) unlockedNow = true;
           }
-
-          if (unlockedNow) {
-            masterEntrySucceeded = true;
-            try {
-              var ce = document.createEvent('CustomEvent');
-              ce.initCustomEvent('sm:master_admin_enter', false, false, { is_master: true, as_admin: true });
-              window.dispatchEvent(ce);
-            } catch (e3) {}
-            postToParent('master_admin_entered', { direct: true });
-          }
+          if (unlockedNow) finalizeMasterEntered();
         } finally {
           masterEntryRunning = false;
         }
-      }, 75);
+      }, 90);
     } catch (err) {
       masterEntryRunning = false;
     }
@@ -1115,6 +1172,7 @@
     if (isMasterAdminCtx) {
       setTimeout(function () { runSafeMasterAdminEntry(false); }, 120);
       setTimeout(function () { runSafeMasterAdminEntry(true); }, 650);
+      setTimeout(function () { runSafeMasterAdminEntry(true); }, 1500);
 
       document.addEventListener('click', function (ev) {
         var t = ev && ev.target;
@@ -1122,14 +1180,26 @@
         if (!btn) return;
         var bid = String(btn.id || '').toLowerCase();
         var bon = String((btn.getAttribute && btn.getAttribute('onclick')) || '').toLowerCase();
-        if (bid.indexOf('switchadmin') !== -1 || bon.indexOf("switchmode('admin'") !== -1 || bon.indexOf('switchmode("admin"') !== -1 || bon.indexOf('openadmin') !== -1) {
+        if (
+          bid.indexOf('switchadmin') !== -1 ||
+          bid === 'btnpaneltoggle' ||
+          bid === 'btnroletogglesingle' ||
+          bon.indexOf("switchmode('admin'") !== -1 ||
+          bon.indexOf('switchmode("admin"') !== -1 ||
+          bon.indexOf("switchrole('admin'") !== -1 ||
+          bon.indexOf('switchrole("admin"') !== -1 ||
+          bon.indexOf('togglepanelmode') !== -1 ||
+          bon.indexOf('toggleroleswitch') !== -1 ||
+          bon.indexOf('requestadminpanel') !== -1 ||
+          bon.indexOf('openadmin') !== -1
+        ) {
           masterPromptBypassUntil = Date.now() + 3000;
           setTimeout(function () {
             var ml = findVisibleLoginBox();
             if (ml) {
               if (!tryNativeLoginBoxUnlock(ml)) softRevealModuleAdminFallback(ml);
             }
-          }, 70);
+          }, 80);
         }
       }, true);
     }
