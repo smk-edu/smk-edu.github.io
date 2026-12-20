@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=26940">
+  <link rel="stylesheet" href="assets/portal.css?v=27186">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -2545,11 +2545,45 @@
     </div>
   </div>
 
-  <script src="config.js?v=26940"></script>
-  <script src="assets/security-shield.js?v=26940"></script>
-  <script src="assets/student-importer.js?v=26940"></script>
-  <script src="assets/msg-center.js?v=26940"></script>
-  <script src="assets/portal.js?v=26940"></script>
+  <!-- GRAPHICAL VAULT PASSWORD CONFIRMATION MODAL (REPLACES PLAIN BROWSER PROMPT!) -->
+  <div id="vaultPassModal" class="modal-backdrop hidden" data-ve-ignore="1" onclick="if(event.target===this) Portal.closeVaultPassModal()">
+    <div class="modal-box vault-confirm-modal" data-ve-ignore="1">
+      <div class="modal-hdr" style="margin-bottom:10px">
+        <div class="vp-modal-hdr-title">
+          <span id="vpModalIcon" class="vp-modal-icon-ring is-danger">🗑️</span>
+          <h3 id="vpModalTitle" class="card-title" style="margin:0">تأیید امنیتی عملیات</h3>
+        </div>
+        <button type="button" class="modal-close" onclick="Portal.closeVaultPassModal()">✕</button>
+      </div>
+
+      <div id="vpModalDesc" class="vp-modal-desc">لطفاً برای ادامه، رمز اختصاصی گاوصندوق را وارد کنید.</div>
+      <div id="vpModalAlert" class="alert hidden"></div>
+
+      <form onsubmit="Portal.submitVaultPassModal(event)">
+        <div class="field" style="margin-bottom:12px">
+          <label for="vpModalInput">رمز اختصاصی گاوصندوق (یا رمز مدیر ارشد) <span class="req">*</span></label>
+          <div class="pw-wrap vp-pw-wrap">
+            <input type="password" id="vpModalInput" dir="ltr" required autocomplete="off" placeholder="••••••••••">
+            <button type="button" id="btnVpModalEye" class="pw-eye" onclick="Portal.toggleFieldEye('vpModalInput', this)" title="نمایش / مخفی کردن رمز" aria-label="نمایش یا مخفی کردن رمز">👁️</button>
+          </div>
+        </div>
+
+        <div class="inline-action-row" style="justify-content:space-between;margin-top:6px">
+          <span id="vpModalInlineStatus" class="inline-status hidden"></span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-right:auto">
+            <button type="button" class="btn btn-soft btn-sm" onclick="Portal.closeVaultPassModal()">انصراف</button>
+            <button type="submit" id="btnVpModalConfirm" class="btn btn-rose btn-sm">🗑️ تأیید و اجرا</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="config.js?v=27186"></script>
+  <script src="assets/security-shield.js?v=27186"></script>
+  <script src="assets/student-importer.js?v=27186"></script>
+  <script src="assets/msg-center.js?v=27186"></script>
+  <script src="assets/portal.js?v=27186"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 

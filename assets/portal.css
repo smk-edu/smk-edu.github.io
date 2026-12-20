@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 26940 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 27186 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -6396,4 +6396,97 @@ body.mode-eyecare .sm-export-pop {
     max-width: 42px !important;
     flex: 0 0 42px !important;
   }
+}
+
+
+/* =====================================================================
+ * GRAPHICAL VAULT PASSWORD CONFIRMATION MODAL (LIGHT / EYE-CARE / DARK)
+ * ===================================================================== */
+#vaultPassModal {
+  z-index: 160;
+}
+.modal-box.vault-confirm-modal {
+  max-width: 445px;
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 0 24px 56px -12px rgba(2, 6, 23, 0.52);
+}
+.vp-modal-hdr-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.vp-modal-icon-ring {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.12em;
+  flex-shrink: 0;
+  border: 1.5px solid transparent;
+}
+.vp-modal-icon-ring.is-danger {
+  background: var(--rose-soft);
+  color: var(--rose);
+  border-color: rgba(225, 29, 72, 0.34);
+}
+.vp-modal-icon-ring.is-warn {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-color: rgba(245, 158, 11, 0.38);
+}
+.vp-modal-desc {
+  font-size: 0.84em;
+  line-height: 1.72;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-right: 3.5px solid var(--rose);
+  border-radius: 11px;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  word-break: break-word;
+}
+.vp-modal-desc.is-warn {
+  border-right-color: var(--amber);
+}
+.vp-pw-wrap input {
+  text-align: center;
+  font-size: 1.04em !important;
+  letter-spacing: 0.12em;
+  font-weight: 800;
+  padding-left: 42px !important;
+  padding-right: 42px !important;
+  min-height: 44px;
+}
+.vp-pw-wrap .pw-eye {
+  left: 7px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  font-size: 16px;
+}
+body.mode-dark .modal-box.vault-confirm-modal {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.36);
+}
+body.mode-dark .vp-modal-desc {
+  background: #142038;
+  border-color: rgba(148, 163, 184, 0.22);
+  border-right-color: #fb7185;
+}
+body.mode-dark .vp-modal-desc.is-warn {
+  border-right-color: #fbbf24;
+}
+body.mode-eyecare .modal-box.vault-confirm-modal {
+  background: #fbf6ea;
+  border-color: #cfc0a2;
+}
+body.mode-eyecare .vp-modal-desc {
+  background: #f3ebd9;
 }

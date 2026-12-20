@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '26940';
+  var HUB_FRONTEND_VERSION = '27186';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -199,6 +199,7 @@
     moduleHistoryPushed: false,
     activeExportTrigger: null,
     activeExportKey: '',
+    vaultPassHandler: null,
     portalConfig: { auto_save_enabled: true },
     autoSaveEnabled: true,
     cloudSpace: null,
@@ -1884,7 +1885,8 @@
     iframeTitle: 1,
     newModShortTitleHint: 1, emShortTitleHint: 1, upModShortTitleHint: 1,
     modLoadIcon: 1, modLoadModePill: 1, modLoadTitle: 1, modLoadStatus: 1,
-    iframeRoleBadge: 1, smExportMenuPop: 1
+    iframeRoleBadge: 1, smExportMenuPop: 1,
+    vpModalIcon: 1, vpModalTitle: 1, vpModalDesc: 1, btnVpModalConfirm: 1
   };
 
   function hashTextKey(str) {
@@ -3558,6 +3560,7 @@
       if ($('adminAccountModal') && !$('adminAccountModal').classList.contains('hidden')) { Portal.closeAdminAccountModal(); return; }
       if ($('importStudentsModal') && !$('importStudentsModal').classList.contains('hidden')) { Portal.closeImportStudentsModal(); return; }
       if ($('studentModal') && !$('studentModal').classList.contains('hidden')) { Portal.closeStudentModal(); return; }
+      if ($('vaultPassModal') && !$('vaultPassModal').classList.contains('hidden')) { Portal.closeVaultPassModal(); return; }
       if ($('smExportMenuPop') && !$('smExportMenuPop').classList.contains('hidden')) { Portal.closeExportMenu(); return; }
       if ($('stuProfCalPop') && !$('stuProfCalPop').classList.contains('hidden')) { Portal.closeStuProfCal(); return; }
       if ($('stuProfileModal') && !$('stuProfileModal').classList.contains('hidden')) { Portal.closeUserProfileModal(); return; }
@@ -9604,38 +9607,139 @@
       reader.readAsText(file, 'UTF-8');
     },
 
+    openVaultPassModal: function (opts) {
+      var o = opts || {};
+      var modal = $('vaultPassModal');
+      if (!modal) return;
+      state.vaultPassHandler = (typeof o.onConfirm === 'function') ? o.onConfirm : null;
+
+      var isWarn = (o.tone === 'warn');
+      if ($('vpModalIcon')) {
+        $('vpModalIcon').textContent = o.icon || (isWarn ? '⏪' : '🗑️');
+        $('vpModalIcon').className = 'vp-modal-icon-ring ' + (isWarn ? 'is-warn' : 'is-danger');
+      }
+      if ($('vpModalTitle')) $('vpModalTitle').textContent = o.title || 'تأیید امنیتی با رمز گاوصندوق';
+      if ($('vpModalDesc')) {
+        $('vpModalDesc').innerHTML = o.descHtml || escHtml(o.desc || 'برای انجام این عملیات، رمز اختصاصی گاوصندوق را وارد کنید.');
+        $('vpModalDesc').className = 'vp-modal-desc' + (isWarn ? ' is-warn' : '');
+      }
+      var btn = $('btnVpModalConfirm');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = o.confirmText || 'تأیید و اجرا';
+        btn.className = 'btn ' + (o.btnClass || (isWarn ? 'btn-amber' : 'btn-rose')) + ' btn-sm';
+      }
+      var inp = $('vpModalInput');
+      if (inp) {
+        inp.value = '';
+        inp.type = 'password';
+      }
+      if ($('btnVpModalEye')) $('btnVpModalEye').textContent = '👁️';
+      hideAlert('vpModalAlert');
+      setInlineStatus('vpModalInlineStatus', '', '');
+      modal.classList.remove('hidden');
+      setTimeout(function () { if (inp) inp.focus(); }, 60);
+    },
+
+    closeVaultPassModal: function () {
+      state.vaultPassHandler = null;
+      var inp = $('vpModalInput');
+      if (inp) {
+        inp.value = '';
+        inp.type = 'password';
+      }
+      if ($('btnVpModalEye')) $('btnVpModalEye').textContent = '👁️';
+      if ($('btnVpModalConfirm')) $('btnVpModalConfirm').disabled = false;
+      hideAlert('vpModalAlert');
+      setInlineStatus('vpModalInlineStatus', '', '');
+      if ($('vaultPassModal')) $('vaultPassModal').classList.add('hidden');
+    },
+
+    submitVaultPassModal: function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var inp = $('vpModalInput');
+      var vp = inp ? toEn(inp.value).trim() : '';
+      if (!vp) {
+        showAlert('vpModalAlert', 'وارد کردن رمز اختصاصی گاوصندوق (یا رمز مدیر ارشد) الزامی است.', 'err');
+        if (inp) inp.focus();
+        return;
+      }
+      var handler = state.vaultPassHandler;
+      if (typeof handler !== 'function') {
+        Portal.closeVaultPassModal();
+        return;
+      }
+      var btn = $('btnVpModalConfirm');
+      if (btn) btn.disabled = true;
+      hideAlert('vpModalAlert');
+      setInlineStatus('vpModalInlineStatus', 'loading', 'در حال بررسی رمز و اجرای عملیات...');
+
+      var done = function (ok, errMsg) {
+        if (btn) btn.disabled = false;
+        if (ok) {
+          Portal.closeVaultPassModal();
+        } else {
+          var em = errMsg || 'رمز واردشده نادرست است یا خطایی رخ داد.';
+          setInlineStatus('vpModalInlineStatus', 'err', em);
+          showAlert('vpModalAlert', em, 'err');
+          if (inp) { inp.focus(); inp.select(); }
+        }
+      };
+      handler(vp, done);
+    },
+
     clearAllModules: function () {
       if (!state.modules || !state.modules.length) {
         showAlert('modAlert', 'در حال حاضر هیچ سامانه‌ای ثبت نشده است.', 'warn');
         return;
       }
-      if (!confirm('⚠️ آیا از حذف کامل تمام سامانه‌های فعلی (' + toFa(state.modules.length) + ' سامانه) مطمئن هستید؟\n(کاربران، کدهای ورود و تنظیمات پوسته حفظ می‌شوند.)')) return;
-      var vp = prompt('برای تأیید، رمز اختصاصی گاوصندوق را وارد کنید:');
-      if (!vp) return;
-      showAlert('modAlert', 'در حال حذف همه سامانه‌ها...', 'info');
-      vaultCall('admin_modules_clear_all', { vault_password: toEn(vp).trim() }).then(function (res) {
-        showAlert('modAlert', res && res.ok ? res.message : ((res && res.error) || 'خطا در حذف'), res && res.ok ? 'ok' : 'err');
-        if (res && res.ok) {
-          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
-          Portal.loadAdminModules();
-          Portal.loadAdminOverview();
+      Portal.openVaultPassModal({
+        tone: 'danger',
+        icon: '🗑️',
+        title: 'حذف کامل همه سامانه‌ها (' + toFa(state.modules.length) + ' سامانه)',
+        descHtml: '⚠️ آیا از حذف کامل تمام <b>' + toFa(state.modules.length) + ' سامانه فعلی</b> مطمئن هستید؟<br><span style="font-size:0.9em;opacity:0.86">کاربران، کدهای ورود و تنظیمات پوسته بدون تغییر حفظ می‌شوند.</span>',
+        confirmText: '🗑️ تأیید و حذف همه سامانه‌ها',
+        btnClass: 'btn-rose',
+        onConfirm: function (vp, done) {
+          vaultCall('admin_modules_clear_all', { vault_password: vp }).then(function (res) {
+            if (!res || !res.ok) {
+              done(false, (res && res.error) || 'خطا در حذف سامانه‌ها');
+              return;
+            }
+            done(true);
+            showAlert('modAlert', res.message || 'تمامی سامانه‌ها حذف شدند.', 'ok');
+            if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
+            Portal.loadAdminModules();
+            Portal.loadAdminOverview();
+          }).catch(function () {
+            done(false, 'خطا در ارتباط با سرور.');
+          });
         }
-      }).catch(function () {
-        showAlert('modAlert', 'خطا در ارتباط با سرور.', 'err');
       });
     },
 
     deleteModule: function (mk, title) {
-      if (!confirm('حذف کامل سامانه «' + title + '»؟')) return;
-      var vp = prompt('رمز اختصاصی گاوصندوق را وارد کنید:');
-      if (!vp) return;
-      showAlert('modAlert', 'در حال حذف سامانه...', 'info');
-      vaultCall('admin_module_delete', { module_key: mk, vault_password: toEn(vp).trim() }).then(function (res) {
-        showAlert('modAlert', res && res.ok ? res.message : ((res && res.error) || 'خطا در حذف'), res && res.ok ? 'ok' : 'err');
-        if (res && res.ok) {
-          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
-          Portal.loadAdminModules();
-          Portal.loadAdminOverview();
+      Portal.openVaultPassModal({
+        tone: 'danger',
+        icon: '🗑️',
+        title: 'حذف سامانه «' + (title || mk) + '»',
+        descHtml: '⚠️ با تأیید این عملیات، سامانه <b>«' + escHtml(title || mk) + '»</b> به‌طور کامل از فهرست سامانه‌ها حذف می‌شود. برای تأیید، رمز گاوصندوق را وارد کنید.',
+        confirmText: '🗑️ تأیید و حذف سامانه',
+        btnClass: 'btn-rose',
+        onConfirm: function (vp, done) {
+          vaultCall('admin_module_delete', { module_key: mk, vault_password: vp }).then(function (res) {
+            if (!res || !res.ok) {
+              done(false, (res && res.error) || 'خطا در حذف سامانه');
+              return;
+            }
+            done(true);
+            showAlert('modAlert', res.message || 'سامانه با موفقیت حذف شد.', 'ok');
+            if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
+            Portal.loadAdminModules();
+            Portal.loadAdminOverview();
+          }).catch(function () {
+            done(false, 'خطا در ارتباط با سرور.');
+          });
         }
       });
     },
@@ -9773,11 +9877,26 @@
     },
 
     rollbackModule: function (filename) {
-      var vp = prompt('رمز اختصاصی گاوصندوق را وارد کنید:');
-      if (!vp) return;
-      vaultCall('admin_vault_restore_point', { filename: filename, vault_password: vp }).then(function (res) {
-        showAlert('modAlert', res.ok ? ('✓ ' + res.message) : res.error, res.ok ? 'ok' : 'err');
-        if (res.ok) Portal.loadAdminModules();
+      Portal.openVaultPassModal({
+        tone: 'warn',
+        icon: '⏪',
+        title: 'بازگردانی نسخه قبلی سامانه',
+        descHtml: 'فایل نسخه قبلی <code dir="ltr">' + escHtml(filename) + '</code> بازیابی می‌شود (تمامی پرونده‌ها و اطلاعات کاربران دست‌نخورده حفظ خواهند شد).',
+        confirmText: '⏪ تأیید و بازگردانی نسخه',
+        btnClass: 'btn-amber',
+        onConfirm: function (vp, done) {
+          vaultCall('admin_vault_restore_point', { filename: filename, vault_password: vp }).then(function (res) {
+            if (!res || !res.ok) {
+              done(false, (res && res.error) || 'خطا در بازگردانی نسخه');
+              return;
+            }
+            done(true);
+            showAlert('modAlert', '✓ ' + (res.message || 'نسخه قبلی بازگردانی شد.'), 'ok');
+            Portal.loadAdminModules();
+          }).catch(function () {
+            done(false, 'خطا در ارتباط با سرور.');
+          });
+        }
       });
     },
 
@@ -9813,7 +9932,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v26940_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v27186_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
