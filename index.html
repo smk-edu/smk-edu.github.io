@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=25202">
+  <link rel="stylesheet" href="assets/portal.css?v=25470">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -88,7 +88,7 @@
         <div id="authFooterNote" class="auth-footer-note hidden"></div>
 
         <div style="margin-top:12px;display:flex;justify-content:center">
-          <button type="button" id="btnAuthTheme" class="btn btn-soft btn-sm" onclick="Portal.toggleTheme()">🌙 حالت تاریک</button>
+          <button type="button" id="btnAuthTheme" class="btn btn-soft auth-theme-icon-btn" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای تغییر (روشن / راحتی چشم / تاریک)" aria-label="تغییر حالت نمایش">☀️</button>
         </div>
       </div>
     </div>
@@ -105,9 +105,9 @@
       </div>
       <div class="hdr-actions">
         <button type="button" id="btnHeaderMessages" class="hdr-btn hdr-btn-msg hidden" onclick="Portal.showAdminTab('messages')" title="صندوق پیام‌ها و گزارش‌های کاربران">🔔 <span class="btn-lbl-hide-xs">پیام‌ها</span> <span id="hdrMsgUnreadBadge" class="hdr-msg-badge hidden">۰</span></button>
-        <button type="button" id="btnRoleViewSwitch" class="hdr-btn hdr-btn-role hidden" onclick="Portal.toggleAdminStudentView()" title="تغییر حالت سریع به پنل کاربر و بازگشت به پنل مدیریت">🎓 <span class="btn-lbl-hide-xs">نمای کاربر</span></button>
+        <button type="button" id="btnRoleViewSwitch" class="hdr-btn hdr-btn-icon-only hdr-btn-role hidden" onclick="Portal.toggleAdminStudentView()" title="حالت مدیریت — کلیک برای رفتن به نمای کاربر" aria-label="تغییر حالت مدیریت و کاربر">🛡️</button>
         <button type="button" id="btnInstallPwa" class="hdr-btn hdr-btn-install" onclick="Portal.installPwa()" title="نصب وب‌اپ">📲 <span class="btn-lbl-hide-xs">نصب</span></button>
-        <button type="button" id="btnThemeToggle" class="hdr-btn" onclick="Portal.toggleTheme()" title="تغییر تم">🌙 <span class="btn-lbl-hide-xs">تاریک</span></button>
+        <button type="button" id="btnThemeToggle" class="hdr-btn hdr-btn-icon-only hdr-btn-theme" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای راحتی چشم" aria-label="تغییر حالت نمایش (روشن / راحتی چشم / تاریک)">☀️</button>
         <button type="button" class="hdr-btn hdr-btn-danger" onclick="Portal.logout()" title="خروج">🚪 <span class="btn-lbl-hide-xs">خروج</span></button>
       </div>
     </header>
@@ -335,41 +335,37 @@
           </div>
           <iframe id="moduleIframe" class="module-iframe" title="سامانه" allowfullscreen></iframe>
 
-          <!-- SLEEK DRAGGABLE & COLLAPSIBLE FLOATING RETURN DOCK -->
+          <!-- ULTRA-COMPACT VERTICAL DRAGGABLE & COLLAPSIBLE FLOATING RETURN DOCK -->
           <div id="moduleFloatNav" class="mod-float-nav" data-ve-ignore="1">
-            <!-- Expandable Quick Tools Popover -->
+            <!-- Compact Vertical Floating Bar -->
+            <div class="mod-float-bar" id="modFloatBar">
+              <span class="mod-float-drag" id="modFloatDragHandle" title="برای جابه‌جایی نوار شناور بکشید">⠿</span>
+              <button type="button" class="mod-float-back" onclick="Portal.goHome()" title="بازگشت به سامانه جامع (میانبر: Alt + Backspace)" aria-label="بازگشت به سامانه جامع">↩️</button>
+              <span id="iframeRoleBadge" class="mod-float-role-badge is-student" title="کاربر" aria-label="کاربر">🎓</span>
+              <button type="button" class="mod-float-ico-btn" onclick="Portal.toggleModuleFloatMenu()" title="ابزارهای سامانه" aria-label="ابزارهای سامانه">⋯</button>
+              <button type="button" class="mod-float-ico-btn mod-float-min-btn" onclick="Portal.toggleModuleFloatCollapse(true)" title="کوچک کردن نوار شناور" aria-label="کوچک کردن">–</button>
+            </div>
+
+            <!-- Tiny Collapsed Floating FAB -->
+            <button type="button" id="modFloatFab" class="mod-float-fab" onclick="Portal.toggleModuleFloatCollapse(false)" ondblclick="Portal.goHome()" title="باز کردن نوار بازگشت (دوبار کلیک = بازگشت فوری)" aria-label="بازگشت به سامانه جامع">🏠</button>
+
+            <!-- Smart Quick Tools Popover (no auto-save clutter) -->
             <div id="modFloatMenu" class="mod-float-menu hidden">
               <div class="mod-float-menu-hdr">
                 <span id="iframeTitle" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">در حال بارگذاری...</span>
                 <button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;min-height:24px" onclick="Portal.toggleModuleFloatMenu(false)">✕</button>
               </div>
-              <div class="mod-float-menu-sync-row">
-                <span id="iframeRoleBadge" class="mod-float-role-badge is-student" title="حالت کاربر" aria-label="حالت کاربر">🎓</span>
-              </div>
+              <button type="button" class="btn btn-primary btn-sm" style="width:100%;justify-content:center" onclick="Portal.toggleModuleFloatMenu(false);Portal.goHome()">↩️ بازگشت به سامانه جامع</button>
               <div class="mod-float-menu-grid">
-                <button type="button" id="btnIframeMyProfile" class="btn btn-primary btn-sm hidden" onclick="Portal.toggleModuleFloatMenu(false);Portal.openUserProfileModal()" title="ویرایش مشخصات واحد و همگام‌سازی زنده با همین سامانه">👤 مشخصات من</button>
-                <button type="button" id="btnIframeForceSave" class="btn btn-emerald btn-sm" onclick="Portal.forceModuleSync()" title="ذخیره فوری در سرور">💾 ذخیره</button>
+                <button type="button" id="btnIframeMyProfile" class="btn btn-soft btn-sm hidden" onclick="Portal.toggleModuleFloatMenu(false);Portal.openUserProfileModal()" title="ویرایش مشخصات واحد و همگام‌سازی زنده با همین سامانه">👤 مشخصات من</button>
+                <button type="button" id="btnIframeForceSave" class="btn btn-emerald btn-sm" onclick="Portal.toggleModuleFloatMenu(false);Portal.forceModuleSync()" title="ذخیره فوری در سرور">💾 ذخیره</button>
                 <button type="button" id="btnIframeReportMsg" class="btn btn-soft btn-sm hidden" onclick="Portal.toggleModuleFloatMenu(false);Portal.openStudentMessagesForCurrentModule()" title="ارسال پیام یا گزارش مشکل در همین سامانه">💬 گزارش / پیام</button>
                 <button type="button" id="btnIframeClearPreview" class="btn btn-amber btn-sm hidden" onclick="Portal.clearStudentPreviewData(false)" title="پاک‌سازی داده‌های آزمایشی حالت پیش‌نمایش">🧹 پاک‌سازی تست</button>
                 <button type="button" class="btn btn-soft btn-sm" onclick="Portal.toggleModuleFloatMenu(false);Portal.reloadCurrentModule()" title="تازه‌سازی سامانه">🔄 تازه‌سازی</button>
                 <button type="button" id="btnIframeNativeFs" class="btn btn-soft btn-sm" onclick="Portal.toggleNativeFullscreen()" title="تمام‌صفحه واقعی مرورگر (F11)">⛶ تمام‌صفحه</button>
               </div>
-              <div class="mod-float-shortcut-hint">میانبر بازگشت سریع: <code dir="ltr">Alt + Backspace</code> یا <code dir="ltr">Alt + Home</code></div>
+              <div class="mod-float-shortcut-hint">میانبر بازگشت: <code dir="ltr">Alt + Backspace</code></div>
             </div>
-
-            <!-- Compact Floating Bar -->
-            <div class="mod-float-bar" id="modFloatBar">
-              <span class="mod-float-drag" id="modFloatDragHandle" title="برای جابه‌جایی نوار شناور بکشید">⠿</span>
-              <button type="button" class="mod-float-back" onclick="Portal.goHome()" title="بازگشت به سامانه جامع (میانبر: Alt + Backspace)">
-                ↩️ <span>بازگشت به سامانه جامع</span>
-              </button>
-              <span id="iframeSyncBadge" class="mod-float-pill-sync pill pill-green">✓ ذخیره خودکار</span>
-              <button type="button" class="mod-float-ico-btn" onclick="Portal.toggleModuleFloatMenu()" title="ابزارهای سامانه (ذخیره، مشخصات من، پیام، تمام‌صفحه)">⋯</button>
-              <button type="button" class="mod-float-ico-btn" onclick="Portal.toggleModuleFloatCollapse(true)" title="کوچک کردن نوار شناور">–</button>
-            </div>
-
-            <!-- Tiny Collapsed Floating FAB -->
-            <button type="button" id="modFloatFab" class="mod-float-fab" onclick="Portal.toggleModuleFloatCollapse(false)" ondblclick="Portal.goHome()" title="باز کردن نوار بازگشت به سامانه جامع (دوبار کلیک = بازگشت فوری)">🏠</button>
           </div>
         </section>
 
@@ -612,6 +608,7 @@
                   <label>تم پیش‌فرض</label>
                   <select id="ap_default_mode" onchange="Portal.previewAppearance(true)">
                     <option value="light">☀️ روشن (روز)</option>
+                    <option value="eyecare">👓 راحتی چشم (گرم)</option>
                     <option value="dark">🌙 تاریک (شب)</option>
                     <option value="auto">🔄 خودکار دستگاه</option>
                   </select>
@@ -2548,10 +2545,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=25202"></script>
-  <script src="assets/security-shield.js?v=25202"></script>
-  <script src="assets/student-importer.js?v=25202"></script>
-  <script src="assets/msg-center.js?v=25202"></script>
-  <script src="assets/portal.js?v=25202"></script>
+  <script src="config.js?v=25470"></script>
+  <script src="assets/security-shield.js?v=25470"></script>
+  <script src="assets/student-importer.js?v=25470"></script>
+  <script src="assets/msg-center.js?v=25470"></script>
+  <script src="assets/portal.js?v=25470"></script>
 </body>
 </html>

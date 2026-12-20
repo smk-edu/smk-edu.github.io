@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 25202 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 25470 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -5761,16 +5761,82 @@ body.mode-dark .mod-load-card {
   }
 }
 
-
-/* Icon-Only Role Logo Badge on Floating Return Bar (Master / Admin / User) */
+/* =====================================================================
+ * ULTRA-COMPACT VERTICAL FLOATING RETURN DOCK (DESKTOP ~34px / MOBILE ~30px)
+ * Icon-only Return + Role Logo (👑/🛡️/🎓) — ZERO Auto-Save Clutter!
+ * ===================================================================== */
+.mod-float-nav {
+  position: fixed;
+  bottom: 14px;
+  left: 8px;
+  z-index: 75;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: auto;
+  touch-action: none;
+  user-select: none;
+}
+.mod-float-bar {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.84);
+  color: #ffffff;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  box-shadow: 0 8px 22px -6px rgba(2, 6, 23, 0.52);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.16s ease, background-color 0.16s ease;
+}
+.mod-float-bar:hover {
+  background: rgba(15, 23, 42, 0.95);
+}
+.mod-float-drag {
+  cursor: grab;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 0.72em;
+  line-height: 1;
+  padding: 1px 2px;
+  letter-spacing: 0;
+}
+.mod-float-drag:active {
+  cursor: grabbing;
+}
+.mod-float-back {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.84em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px -3px rgba(var(--accent-rgb), 0.65);
+  transition: transform 0.13s ease, filter 0.13s ease;
+}
+.mod-float-back:hover {
+  filter: brightness(1.1);
+  transform: scale(1.06);
+}
 .mod-float-role-badge {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.96em;
+  font-size: 0.8em;
   line-height: 1;
   flex-shrink: 0;
   border: 1.5px solid rgba(255, 255, 255, 0.34);
@@ -5779,31 +5845,214 @@ body.mode-dark .mod-load-card {
   cursor: default;
 }
 .mod-float-role-badge.is-master {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.32), rgba(217, 119, 6, 0.45));
-  border-color: rgba(251, 191, 36, 0.78);
-  box-shadow: 0 0 12px -2px rgba(251, 191, 36, 0.55);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.34), rgba(217, 119, 6, 0.48));
+  border-color: rgba(251, 191, 36, 0.84);
+  box-shadow: 0 0 10px -2px rgba(251, 191, 36, 0.55);
 }
 .mod-float-role-badge.is-admin {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.42));
-  border-color: rgba(52, 211, 153, 0.72);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.30), rgba(5, 150, 105, 0.45));
+  border-color: rgba(52, 211, 153, 0.76);
 }
 .mod-float-role-badge.is-student {
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.30), rgba(37, 99, 235, 0.42));
-  border-color: rgba(165, 180, 252, 0.68);
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.32), rgba(37, 99, 235, 0.45));
+  border-color: rgba(165, 180, 252, 0.72);
 }
-.mod-float-menu-sync-row {
-  display: flex;
+.mod-float-ico-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-size: 0.78em;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+  flex-shrink: 0;
 }
-.mod-float-menu-sync-row .mod-float-pill-sync {
-  display: inline-flex !important;
-  max-width: 100%;
+.mod-float-ico-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+.mod-float-min-btn {
+  width: 22px;
+  height: 18px;
+  font-size: 0.74em;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.mod-float-fab {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #ffffff;
+  font-size: 0.96em;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -4px rgba(2, 6, 23, 0.55);
+  transition: transform 0.14s ease;
+  padding: 0;
+}
+.mod-float-fab:hover {
+  transform: scale(1.07);
+}
+.mod-float-menu {
+  position: fixed;
+  bottom: 14px;
+  left: 48px;
+  z-index: 78;
+  background: var(--surface);
+  color: var(--text);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 13px;
+  padding: 9px;
+  width: 218px;
+  max-width: calc(100vw - 24px);
+  box-shadow: 0 16px 40px -10px rgba(2, 6, 23, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mod-float-menu-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.82em;
+  font-weight: 900;
+}
+.mod-float-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.mod-float-menu-grid .btn {
+  width: 100%;
+  justify-content: center;
+  font-size: 0.76em;
+  padding: 5px 7px;
+  min-height: 28px;
+}
+.mod-float-shortcut-hint {
+  font-size: 0.7em;
+  color: var(--muted);
+  text-align: center;
+  padding-top: 3px;
+  border-top: 1px dashed var(--border);
 }
 @media screen and (max-width: 640px) {
-  .mod-float-role-badge {
-    width: 28px;
-    height: 28px;
-    font-size: 0.92em;
-  }
+  .mod-float-nav { bottom: 10px; left: 5px; }
+  .mod-float-bar { gap: 3px; padding: 4px 3px; }
+  .mod-float-drag { font-size: 0.66em; }
+  .mod-float-back { width: 23px; height: 23px; font-size: 0.76em; }
+  .mod-float-role-badge { width: 21px; height: 21px; font-size: 0.74em; }
+  .mod-float-ico-btn { width: 21px; height: 21px; font-size: 0.72em; }
+  .mod-float-min-btn { width: 20px; height: 16px; font-size: 0.68em; }
+  .mod-float-fab { width: 28px; height: 28px; font-size: 0.86em; }
+  .mod-float-menu { left: 40px; bottom: 10px; width: 204px; padding: 8px; }
+}
+
+
+/* =====================================================================
+ * COMPACT ICON-ONLY THEME & ROLE BUTTONS + EYE-CARE WARM THEME (راحتی چشم)
+ * ===================================================================== */
+.hdr-btn-icon-only {
+  width: 2.32em;
+  height: 2.32em;
+  padding: 0 !important;
+  justify-content: center;
+  gap: 0 !important;
+  font-size: 1.02em;
+  line-height: 1;
+  border-radius: 0.62em;
+  flex-shrink: 0;
+}
+.hdr-btn-theme.is-eyecare {
+  background: rgba(251, 191, 36, 0.30) !important;
+  border-color: rgba(253, 224, 71, 0.66) !important;
+  box-shadow: 0 3px 12px -4px rgba(245, 158, 11, 0.55);
+}
+.hdr-btn-theme.is-dark {
+  background: rgba(99, 102, 241, 0.30) !important;
+  border-color: rgba(165, 180, 252, 0.58) !important;
+}
+.auth-theme-icon-btn {
+  width: 38px;
+  height: 38px;
+  min-height: 38px !important;
+  padding: 0 !important;
+  border-radius: 11px;
+  font-size: 1.15em;
+  line-height: 1;
+  justify-content: center;
+}
+.auth-theme-icon-btn.is-eyecare {
+  background: #fef3c7 !important;
+  border-color: #f59e0b !important;
+  color: #92400e !important;
+}
+
+/* Eye-Care Mode (Warm Low-Blue-Light Reading Palette — راحتی چشم) */
+body.mode-eyecare {
+  color-scheme: light;
+  --bg: #f3ecdc;
+  --bg-mesh: radial-gradient(circle at 14% 10%, rgba(217, 119, 6, 0.09), transparent 44%),
+             radial-gradient(circle at 86% 88%, rgba(101, 163, 13, 0.08), transparent 46%),
+             #f3ecdc;
+  --surface: #fbf6ea;
+  --surface-2: #f3ebd9;
+  --surface-hover: #ebe1ca;
+  --input-bg: #f8f2e4;
+  --input-focus-bg: #fdfaf2;
+  --placeholder: #8d7f6b;
+  --border: #dfd3bc;
+  --border-strong: #c9b99c;
+  --text: #2c2319;
+  --text-2: #4b3e2e;
+  --muted: #766652;
+  --code-bg: #efe4cc;
+  --code-text: #7c3f0c;
+
+  --accent-soft: rgba(var(--accent-rgb), 0.12);
+  --emerald: #15803d;
+  --emerald-soft: #e6f2e4;
+  --amber: #b45309;
+  --amber-soft: #f9eccb;
+  --rose: #be123c;
+  --rose-soft: #f9e4e2;
+  --sky: #0369a1;
+  --sky-soft: #e4eff4;
+  --purple: #6d28d9;
+  --purple-soft: #eee6f7;
+
+  --shadow-sm: 0 3px 10px -4px rgba(78, 56, 26, 0.09);
+  --shadow: 0 10px 26px -10px rgba(78, 56, 26, 0.15);
+  --shadow-lg: 0 18px 44px -16px rgba(78, 56, 26, 0.22);
+}
+body.mode-eyecare.shadow-flat     { --shadow-sm: none; --shadow: 0 2px 6px rgba(78, 56, 26, 0.08); --shadow-lg: 0 6px 14px rgba(78, 56, 26, 0.12); }
+body.mode-eyecare.shadow-soft     { --shadow-sm: 0 3px 10px -4px rgba(78, 56, 26, 0.09); --shadow: 0 10px 26px -10px rgba(78, 56, 26, 0.15); --shadow-lg: 0 18px 44px -16px rgba(78, 56, 26, 0.22); }
+body.mode-eyecare.shadow-elevated { --shadow-sm: 0 8px 20px -6px rgba(78, 56, 26, 0.14); --shadow: 0 18px 40px -14px rgba(78, 56, 26, 0.24); --shadow-lg: 0 26px 56px -16px rgba(78, 56, 26, 0.30); }
+body.mode-eyecare .top-header {
+  filter: sepia(0.22) saturate(0.92) brightness(0.96);
+}
+body.mode-eyecare .hero-banner {
+  filter: sepia(0.18) saturate(0.90) brightness(0.97);
+}
+body.mode-eyecare .card,
+body.mode-eyecare .kpi,
+body.mode-eyecare .mod-card,
+body.mode-eyecare .modal-box,
+body.mode-eyecare .sidebar,
+body.mode-eyecare .mobile-nav,
+body.mode-eyecare .auth-card {
+  background-color: var(--surface);
 }

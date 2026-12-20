@@ -554,7 +554,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '25202',
+    hubVersion: ctx.hub_version || '25470',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -691,16 +691,37 @@
     }
   }
 
-  function applyTheme(mode) {
+  function syncEyeCareOverlay(enabled) {
     try {
-      if (typeof window.setDisplayThemeMode === 'function') window.setDisplayThemeMode(mode);
-      else {
-        document.body.classList.remove('mode-light', 'mode-dark');
-        document.body.classList.add(mode === 'dark' ? 'mode-dark' : 'mode-light');
+      var id = '__sm_eyecare_tint__';
+      var el = document.getElementById(id);
+      if (enabled) {
+        if (!el && document.body) {
+          el = document.createElement('div');
+          el.id = id;
+          el.setAttribute('aria-hidden', 'true');
+          el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483640;background:rgba(255,196,110,0.16);mix-blend-mode:multiply;';
+          document.body.appendChild(el);
+        }
+      } else if (el && el.parentNode) {
+        el.parentNode.removeChild(el);
       }
     } catch (e) {}
+  }
+
+  function applyTheme(mode) {
+    var m = (mode === 'dark' || mode === 'eyecare') ? mode : 'light';
+    try {
+      var nativeMode = (m === 'dark') ? 'dark' : 'light';
+      if (typeof window.setDisplayThemeMode === 'function') window.setDisplayThemeMode(nativeMode);
+      if (document.body) {
+        document.body.classList.remove('mode-light', 'mode-dark', 'mode-eyecare');
+        document.body.classList.add('mode-' + m);
+      }
+      syncEyeCareOverlay(m === 'eyecare');
+    } catch (e) {}
     for (var i = 0; i < themeListeners.length; i++) {
-      try { themeListeners[i](mode); } catch (e) {}
+      try { themeListeners[i](m); } catch (e) {}
     }
   }
 
