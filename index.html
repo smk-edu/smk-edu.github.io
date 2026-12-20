@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=27899">
+  <link rel="stylesheet" href="assets/portal.css?v=28001">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -908,7 +908,7 @@
                   <div id="upModDropIcon" class="mod-dz-ico">🔄</div>
                   <div class="mod-dz-body">
                     <div id="upModDropTitle" class="mod-dz-title">فایل نسخه جدید سامانه (.html یا .smvault) را بکشید و اینجا رها کنید</div>
-                    <div id="upModDropSub" class="mod-dz-sub">یا برای انتخاب فایل کلیک کنید — شماره نسخه و لوگو به‌طور خودکار شناسایی می‌شوند</div>
+                    <div id="upModDropSub" class="mod-dz-sub">یا برای انتخاب فایل کلیک کنید — نام سامانه، توضیح کوتاه، شماره نسخه و لوگو به‌طور خودکار شناسایی و بروزرسانی می‌شوند</div>
                   </div>
                   <div class="mod-dz-actions">
                     <span id="upModDropBadge" class="pill pill-indigo">انتخاب فایل</span>
@@ -918,6 +918,10 @@
               </div>
               <div class="grid-2" style="margin-bottom:10px">
                 <div class="field">
+                  <label>عنوان فارسی سامانه (بروزرسانی خودکار از فایل جدید)</label>
+                  <input type="text" id="upModTitle" maxlength="80" oninput="Portal.onModTitleChanged('up')" placeholder="نام فعلی یا نام جدید سامانه...">
+                </div>
+                <div class="field">
                   <label>نام مختصر در منوی سمت راست</label>
                   <input type="text" id="upModShortTitle" maxlength="40" oninput="Portal.onModShortTitleInput('up')" placeholder="نام مختصر در منوی راست...">
                   <div class="short-title-hint-row">
@@ -925,6 +929,9 @@
                     <button type="button" class="short-title-reset-link" onclick="Portal.resetModShortTitleToDefault('up')">↩️ پیش‌فرض</button>
                   </div>
                 </div>
+              </div>
+              <div class="grid-2" style="margin-bottom:10px">
+                <div class="field"><label>توضیح کوتاه سامانه</label><input type="text" id="upModSub" maxlength="160" placeholder="توضیح کوتاه کارت سامانه (قابل ویرایش)"></div>
                 <div class="field"><label>توضیحات بروزرسانی</label><input type="text" id="upModNotes" placeholder="نصب نسخه جدید..."></div>
               </div>
               <div class="inline-action-row">
@@ -2674,11 +2681,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=27899"></script>
-  <script src="assets/security-shield.js?v=27899"></script>
-  <script src="assets/student-importer.js?v=27899"></script>
-  <script src="assets/msg-center.js?v=27899"></script>
-  <script src="assets/portal.js?v=27899"></script>
+  <script src="config.js?v=28001"></script>
+  <script src="assets/security-shield.js?v=28001"></script>
+  <script src="assets/student-importer.js?v=28001"></script>
+  <script src="assets/msg-center.js?v=28001"></script>
+  <script src="assets/portal.js?v=28001"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 

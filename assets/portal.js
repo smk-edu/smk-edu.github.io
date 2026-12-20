@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '27899';
+  var HUB_FRONTEND_VERSION = '28001';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -214,6 +214,8 @@
     droppedFiles: {},
     draftEditModLogo: '',
     draftUpModLogo: '',
+    draftUpModIcon: '',
+    draftUpModColor: '',
     hubApiVersion: '—',
     hubSchemaVersion: '—',
     todayIran: '',
@@ -9439,9 +9441,10 @@
 
     onModTitleChanged: function (which) {
       var isNew = (which === 'new');
-      var titleEl = $(isNew ? 'newModTitle' : 'em_title');
-      var shortEl = $(isNew ? 'newModShortTitle' : 'em_shortTitle');
-      var hintEl  = $(isNew ? 'newModShortTitleHint' : 'emShortTitleHint');
+      var isUp  = (which === 'up');
+      var titleEl = $(isNew ? 'newModTitle' : (isUp ? 'upModTitle' : 'em_title'));
+      var shortEl = $(isNew ? 'newModShortTitle' : (isUp ? 'upModShortTitle' : 'em_shortTitle'));
+      var hintEl  = $(isNew ? 'newModShortTitleHint' : (isUp ? 'upModShortTitleHint' : 'emShortTitleHint'));
       var titleVal = titleEl ? titleEl.value.trim() : '';
       var defShort = titleVal ? shortModuleTitle(titleVal, false) : '';
       if (hintEl) {
@@ -9489,8 +9492,9 @@
 
     resetModShortTitleToDefault: function (which) {
       if (which === 'up') {
+        var upT = $('upModTitle') ? $('upModTitle').value.trim() : '';
         var mod = findModule($('upModKey') ? $('upModKey').value : '');
-        var defUp = mod ? shortModuleTitle(mod.title || mod.module_key, false) : '';
+        var defUp = upT ? shortModuleTitle(upT, false) : (mod ? shortModuleTitle(mod.title || mod.module_key, false) : '');
         if ($('upModShortTitle')) {
           $('upModShortTitle').value = defUp;
           $('upModShortTitle').dataset.manual = '0';
@@ -9517,13 +9521,21 @@
     syncUpdateModShortTitle: function () {
       var mk = $('upModKey') ? $('upModKey').value : '';
       var mod = findModule(mk);
+      var titleEl = $('upModTitle');
+      var subEl   = $('upModSub');
       var shortEl = $('upModShortTitle');
       var hintEl  = $('upModShortTitleHint');
+      state.draftUpModIcon = '';
+      state.draftUpModColor = '';
       if (!mod) {
+        if (titleEl) titleEl.value = '';
+        if (subEl) subEl.value = '';
         if (shortEl) { shortEl.value = ''; shortEl.dataset.manual = '0'; }
         if (hintEl) hintEl.textContent = 'پیش‌فرض منو: —';
         return;
       }
+      if (titleEl) titleEl.value = mod.title || '';
+      if (subEl) subEl.value = mod.subtitle || '';
       var autoDef = shortModuleTitle(mod.title || mod.module_key, false);
       var curDisp = String(mod.short_title || '').trim() || autoDef;
       if (shortEl) {
@@ -9863,7 +9875,7 @@
         upModFile: {
           zone: 'upModDropZone', ico: 'upModDropIcon', ttl: 'upModDropTitle', sub: 'upModDropSub', bdg: 'upModDropBadge', clr: 'btnClearUpModFile',
           defIco: '🔄', defTtl: 'فایل نسخه جدید سامانه (.html یا .smvault) را بکشید و اینجا رها کنید',
-          defSub: 'یا برای انتخاب فایل کلیک کنید — شماره نسخه و لوگو به‌طور خودکار شناسایی می‌شوند'
+          defSub: 'یا برای انتخاب فایل کلیک کنید — نام سامانه، توضیح کوتاه، شماره نسخه و لوگو به‌طور خودکار شناسایی و بروزرسانی می‌شوند'
         },
         em_file: {
           zone: 'emFileDropZone', ico: 'emFileDropIcon', ttl: 'emFileDropTitle', sub: 'emFileDropSub', bdg: 'emFileDropBadge', clr: 'btnClearEmFile',
@@ -9908,7 +9920,7 @@
       if (state.droppedFiles) delete state.droppedFiles[inputId];
       var fi = $(inputId);
       if (fi) fi.value = '';
-      if (inputId === 'upModFile') { state.draftUpModLogo = ''; setInlineStatus('upModInlineStatus', '', ''); }
+      if (inputId === 'upModFile') { state.draftUpModLogo = ''; state.draftUpModIcon = ''; state.draftUpModColor = ''; setInlineStatus('upModInlineStatus', '', ''); }
       else if (inputId === 'em_file') { setInlineStatus('emInlineStatus', '', ''); }
       else if (inputId === 'bakRestoreFile') { setInlineStatus('bakInlineStatus', '', ''); }
       Portal.syncGenericDropZoneUi(inputId, null, false);
@@ -10036,20 +10048,76 @@
           setInlineStatus(statusElId, 'err', meta.error);
           return;
         }
+        var isEditModal = (verInputId === 'em_version');
         var verEl = $(verInputId);
         if (verEl && meta.version) verEl.value = meta.version;
-        if (meta.logo_data_url) {
-          compressModuleLogoDataUrl(meta.logo_data_url, function (optLogo) {
-            if (verInputId === 'em_version') {
+
+        var detectedChanges = [];
+        var isGenericSub = !meta.subtitle || meta.subtitle === 'بخش آموزشی متصل به سامانه جامع هوشمند' || meta.subtitle === 'بسته رمزنگاری‌شده آماده نصب در گاوصندوق';
+        var isRealTitle = meta.title && meta.title !== 'سامانه جدید' && !/\.smvault$/i.test(file.name || '');
+
+        if (isEditModal) {
+          var emTitleEl = $('em_title');
+          var prevEmTitle = emTitleEl ? emTitleEl.value.trim() : '';
+          if (isRealTitle && emTitleEl) {
+            if (meta.title !== prevEmTitle) {
+              emTitleEl.value = meta.title;
+              if ($('em_shortTitle')) $('em_shortTitle').dataset.manual = '0';
+              Portal.onModTitleChanged('edit');
+              detectedChanges.push('نام جدید: «' + meta.title + '»');
+            }
+          }
+          var emSubEl = $('em_subtitle');
+          if (!isGenericSub && emSubEl && meta.subtitle !== emSubEl.value.trim()) {
+            emSubEl.value = meta.subtitle;
+            detectedChanges.push('توضیح کوتاه بروز شد');
+          }
+          if (meta.icon && meta.icon !== '📦' && $('em_icon')) {
+            $('em_icon').value = meta.icon;
+          }
+          if (meta.color_theme && $('em_color')) {
+            $('em_color').value = meta.color_theme;
+          }
+          if (meta.logo_data_url) {
+            compressModuleLogoDataUrl(meta.logo_data_url, function (optLogo) {
               state.draftEditModLogo = optLogo;
               Portal.refreshModuleLogoThumb('edit');
+            });
+            detectedChanges.push('لوگو شناسایی شد');
+          } else {
+            Portal.refreshModuleLogoThumb('edit');
+          }
+        } else {
+          var upTitleEl = $('upModTitle');
+          var prevUpTitle = upTitleEl ? upTitleEl.value.trim() : '';
+          if (isRealTitle && upTitleEl) {
+            if (meta.title !== prevUpTitle) {
+              upTitleEl.value = meta.title;
+              if ($('upModShortTitle')) $('upModShortTitle').dataset.manual = '0';
+              Portal.onModTitleChanged('up');
+              detectedChanges.push('نام جدید: «' + meta.title + '»');
             } else {
-              state.draftUpModLogo = optLogo;
+              Portal.onModTitleChanged('up');
             }
-          });
+          }
+          var upSubEl = $('upModSub');
+          if (!isGenericSub && upSubEl && meta.subtitle !== upSubEl.value.trim()) {
+            upSubEl.value = meta.subtitle;
+            detectedChanges.push('توضیح کوتاه بروز شد');
+          }
+          state.draftUpModIcon = (meta.icon && meta.icon !== '📦') ? meta.icon : '';
+          state.draftUpModColor = meta.color_theme || '';
+          if (meta.logo_data_url) {
+            compressModuleLogoDataUrl(meta.logo_data_url, function (optLogo) {
+              state.draftUpModLogo = optLogo;
+            });
+            detectedChanges.push('لوگو شناسایی شد');
+          }
         }
+
         Portal.syncGenericDropZoneUi(inputKey, file, false);
-        setInlineStatus(statusElId, 'ok', 'فایل تأیید شد (نسخه ' + meta.version + ' — ' + toFa(meta.checks.sizeKb) + ' KB' + (meta.logo_data_url ? ' • لوگو شناسایی شد' : '') + ')');
+        var infoSummary = 'فایل تأیید شد (نسخه ' + meta.version + ' — ' + toFa(meta.checks.sizeKb) + ' KB' + (detectedChanges.length ? (' • ' + detectedChanges.join(' • ')) : '') + ')';
+        setInlineStatus(statusElId, 'ok', infoSummary);
       };
       reader.readAsText(file, 'UTF-8');
     },
@@ -10283,17 +10351,24 @@
       var reader = new FileReader();
       reader.onload = function (e) {
         prepareUploadFilePayload(file.name, String(e.target.result || '')).then(function (filePart) {
+          var upTitleVal = $('upModTitle') ? $('upModTitle').value.trim() : '';
+          var upSubVal = $('upModSub') ? $('upModSub').value.trim() : '';
+          var upModRef = findModule($('upModKey').value);
+          var effTitleForShort = upTitleVal || (upModRef ? (upModRef.title || upModRef.module_key) : '');
           return vaultCall('admin_vault_upload_module', extendObj({
             module_key: $('upModKey').value,
+            title: upTitleVal,
+            subtitle: upSubVal,
             version: $('upModVer').value.trim(),
             short_title: (function () {
               var el = $('upModShortTitle');
               var v = el ? el.value.trim() : '';
-              var mod = findModule($('upModKey').value);
-              var autoD = mod ? shortModuleTitle(mod.title || mod.module_key, false) : '';
+              var autoD = effTitleForShort ? shortModuleTitle(effTitleForShort, false) : '';
               if (!v || (v === autoD && el && el.dataset.manual !== '1')) return '';
               return v;
             })(),
+            icon: state.draftUpModIcon || '',
+            color_theme: state.draftUpModColor || '',
             notes: $('upModNotes').value.trim(),
             logo_data_url: state.draftUpModLogo || '',
             vault_password: toEn($('upVaultPass').value).trim()
@@ -10307,8 +10382,8 @@
             return;
           }
           var okMsg = (res.message || 'بروزرسانی انجام شد.') + (res.version ? (' (' + res.version + ')') : '');
-          $('upVaultPass').value = ''; Portal.clearDroppedFile('upModFile'); state.draftUpModLogo = '';
-          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
+          $('upVaultPass').value = ''; Portal.clearDroppedFile('upModFile'); state.draftUpModLogo = ''; state.draftUpModIcon = ''; state.draftUpModColor = '';
+          if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); Portal.syncUpdateModShortTitle(); }
           setInlineStatus('upModInlineStatus', 'ok', okMsg);
           showAlert('modAlert', okMsg, 'ok');
           Portal.loadAdminModules();
@@ -10383,7 +10458,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v27899_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v28001_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
