@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 27598 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 27899 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -6606,5 +6606,47 @@ body.mode-eyecare .mod-dropzone.has-file {
   .mod-dz-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+}
+
+
+/* =====================================================================
+ * UNIVERSAL DRAG & DROP SURFACES & COMPACT DROPZONES (ALL UPLOAD AREAS)
+ * ===================================================================== */
+.mod-dropzone.is-compact {
+  padding: 9px 11px;
+  gap: 9px;
+}
+.mod-dropzone.is-compact .mod-dz-ico {
+  width: 36px;
+  height: 36px;
+  font-size: 1.15em;
+  border-radius: 10px;
+}
+.mod-dropzone.is-compact .mod-dz-title {
+  font-size: 0.85em;
+}
+.mod-dropzone.is-compact .mod-dz-sub {
+  font-size: 0.74em;
+}
+.dnd-surface {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+.dnd-surface.is-dragover {
+  border-color: var(--accent) !important;
+  background: var(--accent-soft) !important;
+  box-shadow: 0 0 0 3.5px rgba(var(--accent-rgb), 0.28) !important;
+  transform: scale(1.012);
+}
+.dnd-inline-hint {
+  font-size: 0.76em;
+  font-weight: 700;
+  color: var(--muted);
+  margin-right: auto;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .dnd-inline-hint {
+    display: none;
   }
 }

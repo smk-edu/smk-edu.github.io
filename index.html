@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=27598">
+  <link rel="stylesheet" href="assets/portal.css?v=27899">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -257,12 +257,13 @@
                 <textarea id="stuMsgText" rows="3" maxlength="1800" oninput="Portal.updateStuMsgCharCount()" placeholder="شرح کوتاه و دقیق موضوع یا مشکل را بنویسید (یا از ضبط صدا / پیوست عکس زیر استفاده کنید)..."></textarea>
               </div>
 
-              <div class="msg-media-bar" id="stuMsgMediaBar">
+              <div class="msg-media-bar dnd-surface" id="stuMsgMediaBar" ondragenter="Portal.onAnyFileDragOver(event, 'stuMsgMediaBar')" ondragover="Portal.onAnyFileDragOver(event, 'stuMsgMediaBar')" ondragleave="Portal.onAnyFileDragLeave(event, 'stuMsgMediaBar')" ondrop="Portal.onMessageMediaDrop(event, 'stu', 'stuMsgMediaBar')">
                 <button type="button" id="btnStuRecVoice" class="btn btn-primary btn-sm" onclick="Portal.toggleVoiceRecord('stu')">🎙️ ضبط صدا (ویس)</button>
                 <input type="file" id="stuAudioFileInput" accept="audio/*" class="hidden" onchange="Portal.handleAudioFilePicked(event, 'stu')">
                 <button type="button" id="btnStuPickAudio" class="btn btn-soft btn-sm" onclick="document.getElementById('stuAudioFileInput').click()" title="آپلود فایل صوتی از دستگاه">📎 آپلود صوت</button>
                 <input type="file" id="stuImgFileInput" accept="image/*" class="hidden" onchange="Portal.handleImageFilePicked(event, 'stu')">
                 <button type="button" id="btnStuPickImg" class="btn btn-emerald btn-sm" onclick="document.getElementById('stuImgFileInput').click()" title="آپلود و فشرده‌سازی خودکار تصویر یا اسکرین‌شات">🖼️ پیوست تصویر</button>
+                <span class="dnd-inline-hint">📥 یا صوت/تصویر را اینجا بکشید</span>
               </div>
 
               <!-- Live Recording HUD (Student) -->
@@ -579,7 +580,7 @@
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:6px" data-ve-ignore="1">
                 <input type="file" id="apImportJsonInput" accept=".json" class="hidden" onchange="Portal.importAppearanceJson(event)">
-                <button type="button" id="btnApExportMenu" data-adm-perm="ap_export_import" class="btn btn-soft btn-sm export-dd-btn" onclick="Portal.openExportMenu(event, 'appearance')" aria-haspopup="menu" aria-expanded="false" title="خروجی و درون‌ریزی فایل تنظیمات پوسته (JSON)">📤 خروجی / درون‌ریزی <span class="dd-caret">▾</span></button>
+                <button type="button" id="btnApExportMenu" data-adm-perm="ap_export_import" class="btn btn-soft btn-sm export-dd-btn dnd-surface" ondragenter="Portal.onAnyFileDragOver(event, 'btnApExportMenu')" ondragover="Portal.onAnyFileDragOver(event, 'btnApExportMenu')" ondragleave="Portal.onAnyFileDragLeave(event, 'btnApExportMenu')" ondrop="Portal.onAnyFileDrop(event, 'apImportJsonInput', 'btnApExportMenu')" onclick="Portal.openExportMenu(event, 'appearance')" aria-haspopup="menu" aria-expanded="false" title="خروجی و درون‌ریزی فایل تنظیمات پوسته (JSON)">📤 خروجی / درون‌ریزی <span class="dd-caret">▾</span></button>
                 <button type="button" data-adm-perm="ap_export_import" class="btn btn-soft btn-sm" onclick="Portal.resetAppearance()">↩️ پیش‌فرض</button>
                 <button type="button" class="btn btn-emerald btn-sm" onclick="Portal.saveAppearance()">💾 ذخیره پوسته</button>
               </div>
@@ -705,12 +706,12 @@
             <!-- 5. LOGO & TEXTS -->
             <div data-collapsible="1" class="cp-sub-panel" style="padding-top:11px;border-top:1px solid var(--border)">
               <div class="cp-sub-title">۵. لوگو و ویرایش نوشته‌ها</div>
-              <div class="logo-studio-row" data-adm-perm="ap_logo_texts">
+              <div id="apLogoDropZone" class="logo-studio-row dnd-surface" data-adm-perm="ap_logo_texts" ondragenter="Portal.onAnyFileDragOver(event, 'apLogoDropZone')" ondragover="Portal.onAnyFileDragOver(event, 'apLogoDropZone')" ondragleave="Portal.onAnyFileDragLeave(event, 'apLogoDropZone')" ondrop="Portal.onAnyFileDrop(event, 'apLogoInput', 'apLogoDropZone')">
                 <div class="logo-preview-frame"><img id="apLogoPreview" src="assets/icon.svg" alt="لوگو"></div>
                 <div style="flex:1;min-width:160px">
                   <input type="file" id="apLogoInput" accept="image/*" class="hidden" onchange="Portal.handleLogoUpload(event)">
                   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
-                    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('apLogoInput').click()">🖼️ آپلود لوگو</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('apLogoInput').click()" title="کلیک یا کشیدن و رها کردن تصویر لوگو روی این کادر">🖼️ آپلود یا کشیدن لوگو</button>
                     <button type="button" class="btn btn-soft btn-sm" onclick="Portal.clearCustomLogo()">لوگوی پیش‌فرض</button>
                   </div>
                   <div class="grid-2">
@@ -837,7 +838,7 @@
                 <div class="field">
                   <label>لوگوی سامانه و رنگ کارت</label>
                   <div class="mod-logo-picker-row">
-                    <div id="newModLogoThumb" class="mod-logo-thumb" onclick="document.getElementById('newModLogoFile').click()" title="کلیک برای تغییر لوگوی سامانه">📝</div>
+                    <div id="newModLogoThumb" class="mod-logo-thumb dnd-surface" onclick="document.getElementById('newModLogoFile').click()" ondragenter="Portal.onAnyFileDragOver(event, 'newModLogoThumb')" ondragover="Portal.onAnyFileDragOver(event, 'newModLogoThumb')" ondragleave="Portal.onAnyFileDragLeave(event, 'newModLogoThumb')" ondrop="Portal.onAnyFileDrop(event, 'newModLogoFile', 'newModLogoThumb')" title="کلیک یا کشیدن و رها کردن تصویر لوگو">📝</div>
                     <input type="file" id="newModLogoFile" accept="image/*" class="hidden" onchange="Portal.handleModuleCustomLogoUpload(event, 'new')">
                     <input type="text" id="newModIcon" value="📝" class="icon-pick-input" oninput="Portal.refreshModuleLogoThumb('new')" title="آیکون جایگزین (در صورت نبود لوگو)">
                     <select id="newModColor" style="flex:1">
@@ -895,8 +896,27 @@
                   </div>
                 </div>
               </div>
-              <div class="grid-3" style="margin-bottom:10px">
-                <div class="field"><label>فایل سامانه (.html / .smvault) <span class="req">*</span></label><input type="file" id="upModFile" accept=".html,.htm,.smvault" required onchange="Portal.handleUpdateModFileSelected(event, 'upModVer', 'upModInlineStatus')"></div>
+              <div style="margin-bottom:10px">
+                <input type="file" id="upModFile" accept=".html,.htm,.smvault" class="hidden" onchange="Portal.handleUpdateModFileSelected(event, 'upModVer', 'upModInlineStatus')">
+                <div id="upModDropZone" class="mod-dropzone" tabindex="0" role="button" aria-label="کشیدن و رها کردن یا انتخاب فایل بروزرسانی سامانه"
+                     onclick="document.getElementById('upModFile').click()"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('upModFile').click();}"
+                     ondragenter="Portal.onAnyFileDragOver(event, 'upModDropZone')"
+                     ondragover="Portal.onAnyFileDragOver(event, 'upModDropZone')"
+                     ondragleave="Portal.onAnyFileDragLeave(event, 'upModDropZone')"
+                     ondrop="Portal.onAnyFileDrop(event, 'upModFile', 'upModDropZone')">
+                  <div id="upModDropIcon" class="mod-dz-ico">🔄</div>
+                  <div class="mod-dz-body">
+                    <div id="upModDropTitle" class="mod-dz-title">فایل نسخه جدید سامانه (.html یا .smvault) را بکشید و اینجا رها کنید</div>
+                    <div id="upModDropSub" class="mod-dz-sub">یا برای انتخاب فایل کلیک کنید — شماره نسخه و لوگو به‌طور خودکار شناسایی می‌شوند</div>
+                  </div>
+                  <div class="mod-dz-actions">
+                    <span id="upModDropBadge" class="pill pill-indigo">انتخاب فایل</span>
+                    <button type="button" id="btnClearUpModFile" class="btn btn-soft btn-sm hidden" onclick="event.stopPropagation();Portal.clearDroppedFile('upModFile')" title="حذف فایل انتخاب‌شده">✕</button>
+                  </div>
+                </div>
+              </div>
+              <div class="grid-2" style="margin-bottom:10px">
                 <div class="field">
                   <label>نام مختصر در منوی سمت راست</label>
                   <input type="text" id="upModShortTitle" maxlength="40" oninput="Portal.onModShortTitleInput('up')" placeholder="نام مختصر در منوی راست...">
@@ -971,7 +991,27 @@
                 <p class="card-sub">تمامی پرونده‌ها، آمار ورود/خروج، دسترسی‌ها، پوسته و سامانه‌ها رمزنگاری و ذخیره می‌شوند.</p>
                 <div class="field" style="margin-bottom:9px"><label>رمز اختصاصی گاوصندوق <span class="req">*</span></label><div class="pw-wrap"><input type="password" id="bakVaultPass" placeholder="رمز اختصاصی گاوصندوق..."><button type="button" class="pw-eye" onclick="Portal.toggleFieldEye('bakVaultPass', this)">👁️</button></div></div>
                 <button type="button" data-adm-perm="hub_backup_export" class="btn btn-primary btn-sm" style="width:100%;margin-bottom:12px" onclick="Portal.exportEncryptedBackup()">⬇️ دانلود بکاپ کامل از فضای ابری</button>
-                <div data-adm-perm="hub_backup_restore"><div class="field" style="margin-bottom:8px"><label>فایل پشتیبان (.smbak)</label><input type="file" id="bakRestoreFile" accept=".smbak"></div>
+                <div data-adm-perm="hub_backup_restore">
+                  <div style="margin-bottom:8px">
+                    <input type="file" id="bakRestoreFile" accept=".smbak" class="hidden" onchange="Portal.handleBakFileSelected(event)">
+                    <div id="bakDropZone" class="mod-dropzone is-compact" tabindex="0" role="button" aria-label="کشیدن و رها کردن فایل پشتیبان"
+                         onclick="document.getElementById('bakRestoreFile').click()"
+                         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('bakRestoreFile').click();}"
+                         ondragenter="Portal.onAnyFileDragOver(event, 'bakDropZone')"
+                         ondragover="Portal.onAnyFileDragOver(event, 'bakDropZone')"
+                         ondragleave="Portal.onAnyFileDragLeave(event, 'bakDropZone')"
+                         ondrop="Portal.onAnyFileDrop(event, 'bakRestoreFile', 'bakDropZone')">
+                      <div id="bakDropIcon" class="mod-dz-ico">💾</div>
+                      <div class="mod-dz-body">
+                        <div id="bakDropTitle" class="mod-dz-title">فایل پشتیبان رمزنگاری‌شده (.smbak) را بکشید و رها کنید</div>
+                        <div id="bakDropSub" class="mod-dz-sub">یا برای انتخاب فایل از دستگاه کلیک کنید</div>
+                      </div>
+                      <div class="mod-dz-actions">
+                        <span id="bakDropBadge" class="pill pill-indigo">انتخاب فایل</span>
+                        <button type="button" id="btnClearBakFile" class="btn btn-soft btn-sm hidden" onclick="event.stopPropagation();Portal.clearDroppedFile('bakRestoreFile')" title="حذف فایل">✕</button>
+                      </div>
+                    </div>
+                  </div>
                 <div class="inline-action-row"><button type="button" class="btn btn-amber btn-sm" style="width:100%" onclick="Portal.restoreEncryptedBackup()">⬆️ بازیابی دیتابیس ابری</button><span id="bakInlineStatus" class="inline-status hidden"></span></div></div>
               </div>
             </div>
@@ -1783,13 +1823,20 @@
       <form onsubmit="Portal.saveStudentModal(event)">
         <input type="hidden" id="sm_userId" value="0">
 
-        <div class="imp-quick-strip" data-adm-perm="stu_import">
-          <div style="font-size:0.84em;font-weight:800;color:var(--text);flex:1;min-width:170px">
-            📄 <b>تکمیل خودکار از فایل:</b> لیست یا فرم Excel، Word یا PDF را انتخاب کنید تا فیلدها خودکار پر شوند.
+        <div id="smQuickDropZone" class="imp-quick-strip mod-dropzone is-compact" data-adm-perm="stu_import"
+             onclick="document.getElementById('smQuickImportFile').click()"
+             ondragenter="Portal.onAnyFileDragOver(event, 'smQuickDropZone')"
+             ondragover="Portal.onAnyFileDragOver(event, 'smQuickDropZone')"
+             ondragleave="Portal.onAnyFileDragLeave(event, 'smQuickDropZone')"
+             ondrop="Portal.onAnyFileDrop(event, 'smQuickImportFile', 'smQuickDropZone')">
+          <div class="mod-dz-ico">📄</div>
+          <div class="mod-dz-body">
+            <div class="mod-dz-title">تکمیل خودکار از فایل (بکشید و رها کنید یا کلیک کنید)</div>
+            <div class="mod-dz-sub">لیست یا فرم Excel، Word یا PDF را اینجا رها کنید تا فیلدها خودکار پر شوند</div>
           </div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap">
+          <div class="mod-dz-actions">
             <input type="file" id="smQuickImportFile" accept=".xlsx,.xls,.csv,.docx,.doc,.pdf,.txt" class="hidden" onchange="Portal.handleSingleModalImportFile(event)">
-            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('smQuickImportFile').click()">📂 انتخاب فایل (Excel / Word / PDF)</button>
+            <span class="pill pill-indigo">📂 انتخاب فایل</span>
           </div>
         </div>
 
@@ -1927,13 +1974,22 @@
       <div id="impModalAlert" class="alert hidden"></div>
 
       <div class="smart-file-box" style="margin-bottom:10px">
-        <div class="grid-2" style="align-items:end">
-          <div class="field">
-            <label>انتخاب فایل لیست کاربران (.xlsx / .xls / .csv / .docx / .doc / .pdf)</label>
-            <input type="file" id="impStudentsFile" accept=".xlsx,.xls,.csv,.docx,.doc,.pdf,.txt" onchange="Portal.handleImportStudentsFile(event)">
+        <input type="file" id="impStudentsFile" accept=".xlsx,.xls,.csv,.docx,.doc,.pdf,.txt" class="hidden" onchange="Portal.handleImportStudentsFile(event)">
+        <div id="impStuDropZone" class="mod-dropzone" tabindex="0" role="button" aria-label="کشیدن و رها کردن فایل لیست کاربران"
+             onclick="document.getElementById('impStudentsFile').click()"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('impStudentsFile').click();}"
+             ondragenter="Portal.onAnyFileDragOver(event, 'impStuDropZone')"
+             ondragover="Portal.onAnyFileDragOver(event, 'impStuDropZone')"
+             ondragleave="Portal.onAnyFileDragLeave(event, 'impStuDropZone')"
+             ondrop="Portal.onAnyFileDrop(event, 'impStudentsFile', 'impStuDropZone')">
+          <div id="impStuDropIcon" class="mod-dz-ico">📥</div>
+          <div class="mod-dz-body">
+            <div id="impStuDropTitle" class="mod-dz-title">فایل لیست کاربران (Excel / Word / PDF / CSV) را بکشید و اینجا رها کنید</div>
+            <div id="impStuDropSub" class="mod-dz-sub">یا برای انتخاب فایل کلیک کنید — نام، کد ملی، مدرسه، پایه و شماره تماس خودکار استخراج می‌شوند</div>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">
-            <button type="button" class="btn btn-excel btn-sm" onclick="Portal.downloadSampleStudentsExcel()">📗 دانلود فایل نمونه Excel</button>
+          <div class="mod-dz-actions">
+            <span id="impStuDropBadge" class="pill pill-indigo">انتخاب فایل</span>
+            <button type="button" class="btn btn-excel btn-sm" onclick="event.stopPropagation();Portal.downloadSampleStudentsExcel()" title="دانلود نمونه اکسل">📗 فایل نمونه</button>
           </div>
         </div>
         <div style="font-size:0.8em;color:var(--muted);margin-top:6px;line-height:1.6">
@@ -2001,7 +2057,7 @@
           <div class="field">
             <label>لوگوی سامانه و رنگ کارت</label>
             <div class="mod-logo-picker-row">
-              <div id="emLogoThumb" class="mod-logo-thumb" onclick="document.getElementById('emLogoFile').click()" title="کلیک برای آپلود لوگوی دلخواه">📦</div>
+              <div id="emLogoThumb" class="mod-logo-thumb dnd-surface" onclick="document.getElementById('emLogoFile').click()" ondragenter="Portal.onAnyFileDragOver(event, 'emLogoThumb')" ondragover="Portal.onAnyFileDragOver(event, 'emLogoThumb')" ondragleave="Portal.onAnyFileDragLeave(event, 'emLogoThumb')" ondrop="Portal.onAnyFileDrop(event, 'emLogoFile', 'emLogoThumb')" title="کلیک یا کشیدن و رها کردن تصویر لوگو">📦</div>
               <input type="file" id="emLogoFile" accept="image/*" class="hidden" onchange="Portal.handleModuleCustomLogoUpload(event, 'edit')">
               <input type="text" id="em_icon" value="📦" class="icon-pick-input" oninput="Portal.refreshModuleLogoThumb('edit')" title="آیکون جایگزین">
               <select id="em_color" style="flex:1">
@@ -2038,8 +2094,27 @@
         <div data-adm-perm="mod_update_core" style="background:var(--surface-2);border:1px dashed var(--border-strong);border-radius:12px;padding:11px;margin-bottom:12px">
           <div style="font-size:0.9em;font-weight:800;margin-bottom:8px;color:var(--text)">🔄 جایگزینی یا نصب فایل اصلی HTML (اختیاری)</div>
           <div class="mod-update-safe-note">🛡️ <b>حفظ کامل اطلاعات:</b> جایگزینی فایل، اطلاعات کاربران و تنظیمات سامانه را پاک نمی‌کند.</div>
-          <div class="grid-2" style="margin-bottom:8px">
-            <div class="field"><label>فایل اوپن‌سورس (.html) یا بسته (.smvault)</label><input type="file" id="em_file" accept=".html,.htm,.smvault" onchange="Portal.handleUpdateModFileSelected(event, 'em_version', 'emInlineStatus')"></div>
+          <div style="margin-bottom:8px">
+            <input type="file" id="em_file" accept=".html,.htm,.smvault" class="hidden" onchange="Portal.handleUpdateModFileSelected(event, 'em_version', 'emInlineStatus')">
+            <div id="emFileDropZone" class="mod-dropzone is-compact" tabindex="0" role="button" aria-label="کشیدن و رها کردن فایل جایگزین سامانه"
+                 onclick="document.getElementById('em_file').click()"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('em_file').click();}"
+                 ondragenter="Portal.onAnyFileDragOver(event, 'emFileDropZone')"
+                 ondragover="Portal.onAnyFileDragOver(event, 'emFileDropZone')"
+                 ondragleave="Portal.onAnyFileDragLeave(event, 'emFileDropZone')"
+                 ondrop="Portal.onAnyFileDrop(event, 'em_file', 'emFileDropZone')">
+              <div id="emFileDropIcon" class="mod-dz-ico">📂</div>
+              <div class="mod-dz-body">
+                <div id="emFileDropTitle" class="mod-dz-title">فایل اوپن‌سورس (.html) یا بسته (.smvault) را بکشید و رها کنید</div>
+                <div id="emFileDropSub" class="mod-dz-sub">یا کلیک کنید تا فایل جدید انتخاب شود (اختیاری)</div>
+              </div>
+              <div class="mod-dz-actions">
+                <span id="emFileDropBadge" class="pill pill-indigo">انتخاب فایل</span>
+                <button type="button" id="btnClearEmFile" class="btn btn-soft btn-sm hidden" onclick="event.stopPropagation();Portal.clearDroppedFile('em_file')" title="حذف فایل">✕</button>
+              </div>
+            </div>
+          </div>
+          <div style="margin-bottom:8px">
             <div class="field">
               <label>رمز اختصاصی گاوصندوق (فقط در صورت انتخاب فایل)</label>
               <div class="pw-wrap">
@@ -2105,12 +2180,13 @@
           <label id="msgReplyLabel">پاسخ شما</label>
           <textarea id="msgReplyText" rows="2" maxlength="1800" placeholder="پاسخ خود را بنویسید یا ویس/تصویر پیوست کنید..."></textarea>
         </div>
-        <div class="msg-media-bar" id="repMsgMediaBar" style="margin-bottom:8px;padding:7px 9px">
+        <div class="msg-media-bar dnd-surface" id="repMsgMediaBar" style="margin-bottom:8px;padding:7px 9px" ondragenter="Portal.onAnyFileDragOver(event, 'repMsgMediaBar')" ondragover="Portal.onAnyFileDragOver(event, 'repMsgMediaBar')" ondragleave="Portal.onAnyFileDragLeave(event, 'repMsgMediaBar')" ondrop="Portal.onMessageMediaDrop(event, 'rep', 'repMsgMediaBar')">
           <button type="button" id="btnRepRecVoice" class="btn btn-primary btn-sm" onclick="Portal.toggleVoiceRecord('rep')">🎙️ ضبط پاسخ صوتی</button>
           <input type="file" id="repAudioFileInput" accept="audio/*" class="hidden" onchange="Portal.handleAudioFilePicked(event, 'rep')">
           <button type="button" id="btnRepPickAudio" class="btn btn-soft btn-sm" onclick="document.getElementById('repAudioFileInput').click()" title="آپلود فایل صوتی آماده (مناسب گوشی‌ها و مرورگرهای قدیمی)">📎 آپلود صوت</button>
           <input type="file" id="repImgFileInput" accept="image/*" class="hidden" onchange="Portal.handleImageFilePicked(event, 'rep')">
           <button type="button" id="btnRepPickImg" class="btn btn-emerald btn-sm" onclick="document.getElementById('repImgFileInput').click()">🖼️ پیوست تصویر</button>
+          <span class="dnd-inline-hint">📥 یا صوت/تصویر را بکشید</span>
           <select id="msgReplyStatusSel" class="filter-input hidden" style="width:auto;min-width:130px;padding:4px 8px;min-height:0;margin-right:auto">
             <option value="replied">🔵 پاسخ داده‌شده (باز)</option>
             <option value="closed">🟢 حل‌شده و بسته</option>
@@ -2500,7 +2576,7 @@
 
         <div id="veIconEditorSubBox">
           <div class="logo-studio-row" style="margin-bottom:8px;padding:8px">
-            <div id="veLogoPreviewBox" class="logo-preview-frame" style="width:52px;height:52px;font-size:22px">🖼️</div>
+            <div id="veLogoPreviewBox" class="logo-preview-frame dnd-surface" style="width:52px;height:52px;font-size:22px;cursor:pointer" onclick="document.getElementById('veLogoFileInput').click()" ondragenter="Portal.onAnyFileDragOver(event, 'veLogoPreviewBox')" ondragover="Portal.onAnyFileDragOver(event, 'veLogoPreviewBox')" ondragleave="Portal.onAnyFileDragLeave(event, 'veLogoPreviewBox')" ondrop="Portal.onAnyFileDrop(event, 'veLogoFileInput', 'veLogoPreviewBox')" title="کلیک یا کشیدن و رها کردن تصویر لوگو">🖼️</div>
             <div style="flex:1;min-width:120px;display:flex;flex-direction:column;gap:6px">
               <input type="file" id="veLogoFileInput" accept="image/*" class="hidden" onchange="Portal.handleVisualLogoUpload(event)">
               <div style="display:flex;flex-wrap:wrap;gap:5px">
@@ -2524,7 +2600,7 @@
 
         <div class="ve-sec-lbl">تصویر پس‌زمینه این بخش / هدر / منو / صفحه</div>
         <div class="logo-studio-row" style="margin-bottom:0;padding:8px">
-          <div id="veBgImgPreviewBox" class="logo-preview-frame" style="width:52px;height:52px;font-size:20px">🌄</div>
+          <div id="veBgImgPreviewBox" class="logo-preview-frame dnd-surface" style="width:52px;height:52px;font-size:20px;cursor:pointer" onclick="document.getElementById('veBgImgFileInput').click()" ondragenter="Portal.onAnyFileDragOver(event, 'veBgImgPreviewBox')" ondragover="Portal.onAnyFileDragOver(event, 'veBgImgPreviewBox')" ondragleave="Portal.onAnyFileDragLeave(event, 'veBgImgPreviewBox')" ondrop="Portal.onAnyFileDrop(event, 'veBgImgFileInput', 'veBgImgPreviewBox')" title="کلیک یا کشیدن و رها کردن تصویر پس‌زمینه">🌄</div>
           <div style="flex:1;min-width:120px;display:flex;flex-direction:column;gap:6px">
             <input type="file" id="veBgImgFileInput" accept="image/*" class="hidden" onchange="Portal.handleVisualBgImageUpload(event)">
             <div style="display:flex;flex-wrap:wrap;gap:5px">
@@ -2598,11 +2674,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=27598"></script>
-  <script src="assets/security-shield.js?v=27598"></script>
-  <script src="assets/student-importer.js?v=27598"></script>
-  <script src="assets/msg-center.js?v=27598"></script>
-  <script src="assets/portal.js?v=27598"></script>
+  <script src="config.js?v=27899"></script>
+  <script src="assets/security-shield.js?v=27899"></script>
+  <script src="assets/student-importer.js?v=27899"></script>
+  <script src="assets/msg-center.js?v=27899"></script>
+  <script src="assets/portal.js?v=27899"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 

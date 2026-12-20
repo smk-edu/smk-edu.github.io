@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '27598';
+  var HUB_FRONTEND_VERSION = '27899';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -211,6 +211,7 @@
     draftLogoDataUrl: '',
     draftNewModLogo: '',
     draftNewModFile: null,
+    droppedFiles: {},
     draftEditModLogo: '',
     draftUpModLogo: '',
     hubApiVersion: '—',
@@ -2038,7 +2039,11 @@
     modLoadIcon: 1, modLoadModePill: 1, modLoadTitle: 1, modLoadStatus: 1,
     iframeRoleBadge: 1, smExportMenuPop: 1,
     vpModalIcon: 1, vpModalTitle: 1, vpModalDesc: 1, btnVpModalConfirm: 1,
-    newModDropIcon: 1, newModDropTitle: 1, newModDropSub: 1, newModDropBadge: 1, newModKeyHint: 1
+    newModDropIcon: 1, newModDropTitle: 1, newModDropSub: 1, newModDropBadge: 1, newModKeyHint: 1,
+    upModDropIcon: 1, upModDropTitle: 1, upModDropSub: 1, upModDropBadge: 1,
+    emFileDropIcon: 1, emFileDropTitle: 1, emFileDropSub: 1, emFileDropBadge: 1,
+    bakDropIcon: 1, bakDropTitle: 1, bakDropSub: 1, bakDropBadge: 1,
+    impStuDropIcon: 1, impStuDropTitle: 1, impStuDropSub: 1, impStuDropBadge: 1
   };
 
   function hashTextKey(str) {
@@ -9047,7 +9052,7 @@
       if (!hasAdmPerm('stu_import')) return;
       showAlert('impModalAlert', '');
       setInlineStatus('impInlineStatus', '', '');
-      if ($('impStudentsFile')) $('impStudentsFile').value = '';
+      Portal.clearDroppedFile('impStudentsFile');
 
       // Populate module access checkboxes
       var mBox = $('impModulesBox');
@@ -9128,6 +9133,7 @@
     handleImportStudentsFile: function (ev) {
       var file = ev.target && ev.target.files && ev.target.files[0];
       if (!file || !window.SMStudentImporter) return;
+      Portal.syncGenericDropZoneUi('impStudentsFile', file, false);
       setInlineStatus('impInlineStatus', 'loading', 'در حال خواندن و تحلیل فایل...');
       showAlert('impModalAlert', '');
 
@@ -9606,7 +9612,7 @@
       $('em_enabled').checked = mod.enabled !== false;
       $('em_hasAdmin').checked = mod.has_admin_view !== false;
       $('em_hide').value = Array.isArray(mod.hide_for_student) ? mod.hide_for_student.join(', ') : '';
-      $('em_file').value = '';
+      Portal.clearDroppedFile('em_file');
       $('em_vaultPass').value = '';
       $('em_notes').value = '';
       if ($('emLogoFile')) $('emLogoFile').value = '';
@@ -9672,12 +9678,13 @@
       }
 
       var fi = $('em_file');
-      if (fi.files && fi.files[0]) {
+      var pickedEm = (state.droppedFiles && state.droppedFiles.em_file) || (fi && fi.files && fi.files[0]) || null;
+      if (pickedEm) {
         if (!basePayload.vault_password) {
           setInlineStatus('emInlineStatus', 'err', 'برای آپلود فایل جدید، رمز اختصاصی گاوصندوق را وارد کنید.');
           return;
         }
-        var file = fi.files[0];
+        var file = pickedEm;
         if (btn) btn.disabled = true;
         setInlineStatus('emInlineStatus', 'loading', 'در حال فشرده‌سازی و ارسال فایل...');
         var reader = new FileReader();
@@ -9851,14 +9858,181 @@
       reader.readAsText(file, 'UTF-8');
     },
 
+    syncGenericDropZoneUi: function (inputId, file, isErr) {
+      var cfgMap = {
+        upModFile: {
+          zone: 'upModDropZone', ico: 'upModDropIcon', ttl: 'upModDropTitle', sub: 'upModDropSub', bdg: 'upModDropBadge', clr: 'btnClearUpModFile',
+          defIco: '🔄', defTtl: 'فایل نسخه جدید سامانه (.html یا .smvault) را بکشید و اینجا رها کنید',
+          defSub: 'یا برای انتخاب فایل کلیک کنید — شماره نسخه و لوگو به‌طور خودکار شناسایی می‌شوند'
+        },
+        em_file: {
+          zone: 'emFileDropZone', ico: 'emFileDropIcon', ttl: 'emFileDropTitle', sub: 'emFileDropSub', bdg: 'emFileDropBadge', clr: 'btnClearEmFile',
+          defIco: '📂', defTtl: 'فایل اوپن‌سورس (.html) یا بسته (.smvault) را بکشید و رها کنید',
+          defSub: 'یا کلیک کنید تا فایل جدید انتخاب شود (اختیاری)'
+        },
+        bakRestoreFile: {
+          zone: 'bakDropZone', ico: 'bakDropIcon', ttl: 'bakDropTitle', sub: 'bakDropSub', bdg: 'bakDropBadge', clr: 'btnClearBakFile',
+          defIco: '💾', defTtl: 'فایل پشتیبان رمزنگاری‌شده (.smbak) را بکشید و رها کنید',
+          defSub: 'یا برای انتخاب فایل از دستگاه کلیک کنید'
+        },
+        impStudentsFile: {
+          zone: 'impStuDropZone', ico: 'impStuDropIcon', ttl: 'impStuDropTitle', sub: 'impStuDropSub', bdg: 'impStuDropBadge', clr: '',
+          defIco: '📥', defTtl: 'فایل لیست کاربران (Excel / Word / PDF / CSV) را بکشید و اینجا رها کنید',
+          defSub: 'یا برای انتخاب فایل کلیک کنید — نام، کد ملی، مدرسه، پایه و شماره تماس خودکار استخراج می‌شوند'
+        }
+      };
+      var c = cfgMap[inputId];
+      if (!c) return;
+      var dz = $(c.zone);
+      if (!file) {
+        if (dz) dz.classList.remove('has-file', 'is-dragover');
+        if ($(c.ico)) $(c.ico).textContent = c.defIco;
+        if ($(c.ttl)) $(c.ttl).textContent = c.defTtl;
+        if ($(c.sub)) $(c.sub).textContent = c.defSub;
+        if ($(c.bdg)) { $(c.bdg).className = 'pill pill-indigo'; $(c.bdg).textContent = 'انتخاب فایل'; }
+        if (c.clr && $(c.clr)) $(c.clr).classList.add('hidden');
+        return;
+      }
+      if (dz) dz.classList.toggle('has-file', !isErr);
+      if ($(c.ico)) $(c.ico).textContent = isErr ? '⚠️' : '✅';
+      if ($(c.ttl)) $(c.ttl).textContent = file.name || 'فایل انتخاب‌شده';
+      if ($(c.sub)) $(c.sub).textContent = 'حجم: ' + toFa(Math.max(1, Math.round((file.size || 0) / 1024))) + ' KB • برای تعویض، فایل دیگری بکشید یا کلیک کنید';
+      if ($(c.bdg)) {
+        $(c.bdg).className = isErr ? 'pill pill-rose' : 'pill pill-green';
+        $(c.bdg).textContent = isErr ? 'فایل نامعتبر' : 'آماده ✓';
+      }
+      if (c.clr && $(c.clr)) $(c.clr).classList.remove('hidden');
+    },
+
+    clearDroppedFile: function (inputId) {
+      if (state.droppedFiles) delete state.droppedFiles[inputId];
+      var fi = $(inputId);
+      if (fi) fi.value = '';
+      if (inputId === 'upModFile') { state.draftUpModLogo = ''; setInlineStatus('upModInlineStatus', '', ''); }
+      else if (inputId === 'em_file') { setInlineStatus('emInlineStatus', '', ''); }
+      else if (inputId === 'bakRestoreFile') { setInlineStatus('bakInlineStatus', '', ''); }
+      Portal.syncGenericDropZoneUi(inputId, null, false);
+    },
+
+    onAnyFileDragOver: function (ev, zoneId) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var dz = $(zoneId);
+      if (dz) dz.classList.add('is-dragover');
+    },
+
+    onAnyFileDragLeave: function (ev, zoneId) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var dz = $(zoneId);
+      if (dz && ev && ev.relatedTarget && dz.contains(ev.relatedTarget)) return;
+      if (dz) dz.classList.remove('is-dragover');
+    },
+
+    onAnyFileDrop: function (ev, inputId, zoneId) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var dz = $(zoneId);
+      if (dz) dz.classList.remove('is-dragover');
+      var files = ev && ev.dataTransfer && ev.dataTransfer.files;
+      if (!files || !files[0]) return;
+      var file = files[0];
+
+      // Validate file type against target input's accept attribute
+      var fi = $(inputId);
+      var acceptAttr = fi ? String(fi.getAttribute('accept') || '') : '';
+      var fnLow = String(file.name || '').toLowerCase();
+      var tpLow = String(file.type || '').toLowerCase();
+      if (acceptAttr) {
+        var parts = acceptAttr.split(',');
+        var matched = false;
+        for (var i = 0; i < parts.length; i++) {
+          var p = parts[i].trim().toLowerCase();
+          if (!p) continue;
+          if (p === 'image/*' && (tpLow.indexOf('image/') === 0 || /\.(png|jpe?g|webp|gif|svg|ico)$/.test(fnLow))) { matched = true; break; }
+          if (p === 'audio/*' && (tpLow.indexOf('audio/') === 0 || /\.(mp3|wav|ogg|m4a|webm|aac|opus)$/.test(fnLow))) { matched = true; break; }
+          if (p.charAt(0) === '.' && fnLow.slice(-p.length) === p) { matched = true; break; }
+        }
+        if (!matched) {
+          showToast('فرمت فایل «' + file.name + '» برای این بخش مجاز نیست.', 'err', 3200);
+          return;
+        }
+      }
+
+      if (!state.droppedFiles) state.droppedFiles = {};
+      state.droppedFiles[inputId] = file;
+      try {
+        if (typeof DataTransfer === 'function' && fi) {
+          var dt = new DataTransfer();
+          dt.items.add(file);
+          fi.files = dt.files;
+        }
+      } catch (e) {}
+
+      var synthEv = { target: { files: [file], value: '' } };
+      if (inputId === 'upModFile') Portal.handleUpdateModFileSelected(synthEv, 'upModVer', 'upModInlineStatus');
+      else if (inputId === 'em_file') Portal.handleUpdateModFileSelected(synthEv, 'em_version', 'emInlineStatus');
+      else if (inputId === 'bakRestoreFile') Portal.handleBakFileSelected(synthEv);
+      else if (inputId === 'impStudentsFile') Portal.handleImportStudentsFile(synthEv);
+      else if (inputId === 'smQuickImportFile') Portal.handleSingleModalImportFile(synthEv);
+      else if (inputId === 'apLogoInput') Portal.handleLogoUpload(synthEv);
+      else if (inputId === 'newModLogoFile') Portal.handleModuleCustomLogoUpload(synthEv, 'new');
+      else if (inputId === 'emLogoFile') Portal.handleModuleCustomLogoUpload(synthEv, 'edit');
+      else if (inputId === 'apImportJsonInput') Portal.importAppearanceJson(synthEv);
+      else if (inputId === 'veLogoFileInput') Portal.handleVisualLogoUpload(synthEv);
+      else if (inputId === 'veBgImgFileInput') Portal.handleVisualBgImageUpload(synthEv);
+    },
+
+    onMessageMediaDrop: function (ev, scope, zoneId) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var dz = $(zoneId);
+      if (dz) dz.classList.remove('is-dragover');
+      var files = ev && ev.dataTransfer && ev.dataTransfer.files;
+      if (!files || !files[0]) return;
+      var file = files[0];
+      var fnLow = String(file.name || '').toLowerCase();
+      var tpLow = String(file.type || '').toLowerCase();
+      var synthEv = { target: { files: [file], value: '' } };
+      if (tpLow.indexOf('image/') === 0 || /\.(png|jpe?g|webp|gif|bmp)$/.test(fnLow)) {
+        Portal.handleImageFilePicked(synthEv, scope);
+      } else if (tpLow.indexOf('audio/') === 0 || /\.(mp3|wav|ogg|m4a|webm|aac|opus)$/.test(fnLow)) {
+        Portal.handleAudioFilePicked(synthEv, scope);
+      } else {
+        showToast('فقط فایل‌های صوتی یا تصویری برای پیوست پیام مجاز هستند.', 'warn', 3000);
+      }
+    },
+
+    handleBakFileSelected: function (ev) {
+      var file = ev && ev.target && ev.target.files && ev.target.files[0];
+      if (!file) { Portal.clearDroppedFile('bakRestoreFile'); return; }
+      if (!/\.smbak$/i.test(file.name || '')) {
+        Portal.syncGenericDropZoneUi('bakRestoreFile', file, true);
+        setInlineStatus('bakInlineStatus', 'err', 'فرمت فایل پشتیبان باید .smbak باشد.');
+        return;
+      }
+      if (!state.droppedFiles) state.droppedFiles = {};
+      state.droppedFiles.bakRestoreFile = file;
+      Portal.syncGenericDropZoneUi('bakRestoreFile', file, false);
+      setInlineStatus('bakInlineStatus', 'ok', 'فایل پشتیبان آماده بازیابی است.');
+    },
+
     handleUpdateModFileSelected: function (ev, verInputId, statusElId) {
-      var fi = ev.target;
-      if (!fi || !fi.files || !fi.files[0]) return;
+      var fi = ev && ev.target;
+      var inputKey = (verInputId === 'em_version') ? 'em_file' : 'upModFile';
+      if (!fi || !fi.files || !fi.files[0]) {
+        Portal.clearDroppedFile(inputKey);
+        return;
+      }
       var file = fi.files[0];
+      if (!state.droppedFiles) state.droppedFiles = {};
+      state.droppedFiles[inputKey] = file;
+      Portal.syncGenericDropZoneUi(inputKey, file, false);
       var reader = new FileReader();
       reader.onload = function (e) {
         var meta = extractModuleMetaFromHtml(file.name, String(e.target.result || ''));
         if (!meta.valid) {
+          delete state.droppedFiles[inputKey];
+          Portal.syncGenericDropZoneUi(inputKey, file, true);
           setInlineStatus(statusElId, 'err', meta.error);
           return;
         }
@@ -9874,6 +10048,7 @@
             }
           });
         }
+        Portal.syncGenericDropZoneUi(inputKey, file, false);
         setInlineStatus(statusElId, 'ok', 'فایل تأیید شد (نسخه ' + meta.version + ' — ' + toFa(meta.checks.sizeKb) + ' KB' + (meta.logo_data_url ? ' • لوگو شناسایی شد' : '') + ')');
       };
       reader.readAsText(file, 'UTF-8');
@@ -10094,14 +10269,15 @@
     uploadModuleToVault: function (ev) {
       ev.preventDefault();
       var fi = $('upModFile');
-      if (!fi.files || !fi.files[0]) {
-        setInlineStatus('upModInlineStatus', 'err', 'لطفاً فایل سامانه را انتخاب کنید.');
+      var pickedUp = (state.droppedFiles && state.droppedFiles.upModFile) || (fi && fi.files && fi.files[0]) || null;
+      if (!pickedUp) {
+        setInlineStatus('upModInlineStatus', 'err', 'لطفاً فایل سامانه را بکشید و رها کنید یا انتخاب نمایید.');
         showAlert('modAlert', 'لطفاً فایل سامانه را انتخاب کنید.', 'err');
         return;
       }
       var btn = $('btnUpdateModSubmit');
       if (btn) btn.disabled = true;
-      var file = fi.files[0];
+      var file = pickedUp;
       setInlineStatus('upModInlineStatus', 'loading', 'در حال فشرده‌سازی و رمزنگاری...');
       showAlert('modAlert', 'در حال فشرده‌سازی و بروزرسانی سامانه...', 'info');
       var reader = new FileReader();
@@ -10131,7 +10307,7 @@
             return;
           }
           var okMsg = (res.message || 'بروزرسانی انجام شد.') + (res.version ? (' (' + res.version + ')') : '');
-          $('upVaultPass').value = ''; fi.value = ''; state.draftUpModLogo = '';
+          $('upVaultPass').value = ''; Portal.clearDroppedFile('upModFile'); state.draftUpModLogo = '';
           if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
           setInlineStatus('upModInlineStatus', 'ok', okMsg);
           showAlert('modAlert', okMsg, 'ok');
@@ -10207,7 +10383,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v27598_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v27899_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -10215,17 +10391,22 @@
     restoreEncryptedBackup: function () {
       var vp = toEn($('bakVaultPass').value).trim();
       var fi = $('bakRestoreFile');
-      if (!vp || !fi.files || !fi.files[0]) { setInlineStatus('bakInlineStatus', 'err', 'رمز و فایل پشتیبان (.smbak) هر دو الزامی هستند.'); return; }
+      var pickedBak = (state.droppedFiles && state.droppedFiles.bakRestoreFile) || (fi && fi.files && fi.files[0]) || null;
+      if (!vp || !pickedBak) { setInlineStatus('bakInlineStatus', 'err', 'رمز و فایل پشتیبان (.smbak) هر دو الزامی هستند.'); return; }
       if (!confirm('بازیابی پشتیبان کل دیتابیس فعلی را جایگزین می‌کند. ادامه می‌دهید؟')) return;
       setInlineStatus('bakInlineStatus', 'loading', 'در حال بازیابی دیتابیس...');
       var reader = new FileReader();
       reader.onload = function (e) {
         vaultCall('admin_vault_backup_restore', { vault_password: vp, backup_content: String(e.target.result || '') }).then(function (res) {
+          if (res && res.ok) {
+            Portal.clearDroppedFile('bakRestoreFile');
+            Portal.loadAdminOverview();
+            Portal.loadAdminStudents(false);
+          }
           setInlineStatus('bakInlineStatus', res && res.ok ? 'ok' : 'err', (res && (res.message || res.error)) || 'خطا');
-          if (res && res.ok) { Portal.loadAdminOverview(); Portal.loadAdminStudents(false); }
         }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
       };
-      reader.readAsText(fi.files[0], 'UTF-8');
+      reader.readAsText(pickedBak, 'UTF-8');
     },
 
     updatePassFormHints: function () {
@@ -10370,5 +10551,7 @@
     if (document.visibilityState === 'hidden') flushOpenModuleSync(false, true);
   });
   window.addEventListener('online', function () { replayPendingModSyncs(); });
+  window.addEventListener('dragover', function (e) { if (e && e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.indexOf && e.dataTransfer.types.indexOf('Files') !== -1) e.preventDefault(); });
+  window.addEventListener('drop', function (e) { if (e && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) e.preventDefault(); });
   document.addEventListener('DOMContentLoaded', function () { bootstrap(0); });
 })();
