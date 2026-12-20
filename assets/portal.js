@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '25470';
+  var HUB_FRONTEND_VERSION = '25789';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -1073,6 +1073,110 @@
   // =================================================================
   // AUTO-SAVE UI & CLOUD SPACE SYNC
   // =================================================================
+
+  var PENDING_MOD_SYNC_KEY = 'sm_mod_pending_sync_v1';
+
+  function savePendingModSyncLocal(payload) {
+    if (!payload || !payload.module_key || !state.user) return;
+    try {
+      var raw = localStorage.getItem(PENDING_MOD_SYNC_KEY);
+      var map = raw ? JSON.parse(raw) : {};
+      if (!map || typeof map !== 'object') map = {};
+      var slotKey = String(state.user.id || 0) + ':' + (payload.as_admin ? 'adm' : 'usr') + ':' + String(payload.module_key);
+      map[slotKey] = {
+        user_id: Number(state.user.id || 0),
+        payload: payload,
+        queued_at: Date.now()
+      };
+      var str = JSON.stringify(map);
+      if (str.length < 3500000) localStorage.setItem(PENDING_MOD_SYNC_KEY, str);
+    } catch (e) {}
+  }
+
+  function clearPendingModSyncLocal(moduleKey, asAdmin) {
+    if (!moduleKey || !state.user) return;
+    try {
+      var raw = localStorage.getItem(PENDING_MOD_SYNC_KEY);
+      if (!raw) return;
+      var map = JSON.parse(raw);
+      if (!map || typeof map !== 'object') return;
+      var slotKey = String(state.user.id || 0) + ':' + (asAdmin ? 'adm' : 'usr') + ':' + String(moduleKey);
+      if (Object.prototype.hasOwnProperty.call(map, slotKey)) {
+        delete map[slotKey];
+        if (Object.keys(map).length) localStorage.setItem(PENDING_MOD_SYNC_KEY, JSON.stringify(map));
+        else localStorage.removeItem(PENDING_MOD_SYNC_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function sendModuleSyncPayload(payload, useKeepalive, attempt) {
+    if (!payload || !payload.module_key || !state.user) return;
+    if (isSpecificStudentPreview() || payload.read_only) return;
+    var tryNo = Number(attempt || 0);
+    savePendingModSyncLocal(payload);
+    vaultCall('module_sync_save', payload, useKeepalive ? { keepalive: true } : null).then(function (res) {
+      if (res && res.ok) {
+        clearPendingModSyncLocal(payload.module_key, !!payload.as_admin);
+        if (state.manualModuleSyncRequested) {
+          state.manualModuleSyncRequested = false;
+          showToast('✓ تمام اطلاعات سامانه با موفقیت ذخیره شد.', 'ok', 2200);
+        }
+      } else {
+        if (tryNo < 2 && !useKeepalive) {
+          setTimeout(function () { sendModuleSyncPayload(payload, false, tryNo + 1); }, tryNo === 0 ? 1500 : 3500);
+        } else if (state.manualModuleSyncRequested) {
+          state.manualModuleSyncRequested = false;
+          showToast((res && res.error) || 'خطا در ذخیره اطلاعات سامانه', 'err', 3000);
+        }
+      }
+    }).catch(function () {
+      if (tryNo < 2 && !useKeepalive) {
+        setTimeout(function () { sendModuleSyncPayload(payload, false, tryNo + 1); }, tryNo === 0 ? 1500 : 3500);
+      } else if (state.manualModuleSyncRequested) {
+        state.manualModuleSyncRequested = false;
+        showToast('ارتباط قطع بود؛ اطلاعات موقتاً روی دستگاه ذخیره شد و با وصل اینترنت همگام می‌شود.', 'warn', 3600);
+      }
+    });
+  }
+
+  function replayPendingModSyncs() {
+    if (!state.user || !state.sessionToken) return;
+    try {
+      var raw = localStorage.getItem(PENDING_MOD_SYNC_KEY);
+      if (!raw) return;
+      var map = JSON.parse(raw);
+      if (!map || typeof map !== 'object') return;
+      var keys = Object.keys(map);
+      for (var i = 0; i < keys.length; i++) {
+        var entry = map[keys[i]];
+        if (!entry || !entry.payload) continue;
+        if (Number(entry.user_id || 0) !== Number(state.user.id || 0)) continue;
+        sendModuleSyncPayload(entry.payload, false, 1);
+      }
+    } catch (e) {}
+  }
+
+  function flushOpenModuleSync(forceEvenIfClean, useKeepalive) {
+    if (!state.currentModule || !state.user || isSpecificStudentPreview()) return;
+    var frame = $('moduleIframe');
+    if (!frame || !frame.contentWindow) return;
+    try {
+      var bridge = frame.contentWindow.SMCloudBridge;
+      if (bridge && typeof bridge.getPendingPayload === 'function') {
+        var env = bridge.getPendingPayload(!!forceEvenIfClean);
+        if (env) {
+          sendModuleSyncPayload(env, !!useKeepalive, 0);
+          return;
+        }
+      }
+    } catch (e) {}
+    if (forceEvenIfClean) {
+      try {
+        frame.contentWindow.postMessage({ source: 'SM_PORTAL', nonce: state.currentBridgeNonce, type: 'force_sync' }, '*');
+      } catch (e2) {}
+    }
+  }
+
   function syncAutoSaveUi() {
     var on = state.autoSaveEnabled !== false;
     if ($('chkAutoSaveDash')) $('chkAutoSaveDash').checked = on;
@@ -3084,6 +3188,7 @@
         $('viewAuth').classList.add('hidden');
         $('viewShell').classList.remove('hidden');
         startIdleMonitor();
+        replayPendingModSyncs();
         if (state.user.role === 'admin' && !state.adminStudentPreview) {
           applyAdminPermissionsToUi();
           var firstTab = getFirstAllowedAdminTab();
@@ -3147,22 +3252,7 @@
     }
     if (msg.type === 'save_kv') {
       if (isSpecificStudentPreview()) return;
-      vaultCall('module_sync_save', msg.payload).then(function (res) {
-        if (res && res.ok) {
-          if (state.manualModuleSyncRequested) {
-            state.manualModuleSyncRequested = false;
-            showToast('✓ اطلاعات سامانه با موفقیت ذخیره شد.', 'ok', 2200);
-          }
-        } else if (state.manualModuleSyncRequested) {
-          state.manualModuleSyncRequested = false;
-          showToast((res && res.error) || 'خطا در ذخیره اطلاعات سامانه', 'err', 3000);
-        }
-      }).catch(function () {
-        if (state.manualModuleSyncRequested) {
-          state.manualModuleSyncRequested = false;
-          showToast('خطای شبکه هنگام ذخیره اطلاعات سامانه', 'err', 3000);
-        }
-      });
+      sendModuleSyncPayload(msg.payload, false, 0);
     }
   });
 
@@ -3653,6 +3743,7 @@
     },
 
     logout: function (reason, noticeMsg) {
+      flushOpenModuleSync(false, true);
       if (state.veActive) Portal.toggleVisualEditMode(false);
       Portal.closeMobileDrawer();
       stopIdleMonitor();
@@ -3690,6 +3781,7 @@
     },
 
     goHome: function (fromPopstate) {
+      flushOpenModuleSync(false, true);
       state.moduleLoadSeq = (state.moduleLoadSeq || 0) + 1;
       Portal.hideModuleLoader(true);
       var fEl = $('moduleIframe');
@@ -3894,6 +3986,7 @@
     },
 
     openModule: function (moduleKey, asAdmin) {
+      flushOpenModuleSync(false, true);
       Portal.closeMobileDrawer();
       var mod = findModule(moduleKey);
       hideAllSections();
@@ -4002,6 +4095,7 @@
     },
 
     reloadCurrentModule: function () {
+      flushOpenModuleSync(false, true);
       if (state.currentModule) Portal.openModule(state.currentModule, state.currentAsAdmin);
     },
 
@@ -9351,7 +9445,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v25470_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v25789_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -9507,5 +9601,11 @@
       Portal.goHome(true);
     }
   });
+  window.addEventListener('beforeunload', function () { flushOpenModuleSync(false, true); });
+  window.addEventListener('pagehide', function () { flushOpenModuleSync(false, true); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushOpenModuleSync(false, true);
+  });
+  window.addEventListener('online', function () { replayPendingModSyncs(); });
   document.addEventListener('DOMContentLoaded', function () { bootstrap(0); });
 })();

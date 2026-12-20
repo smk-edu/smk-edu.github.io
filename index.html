@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=25470">
+  <link rel="stylesheet" href="assets/portal.css?v=25789">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -864,6 +864,9 @@
 
           <div class="card" data-adm-perm="mod_update_core">
             <h2 class="card-title">🔄 بروزرسانی مجزای هسته هر سامانه</h2>
+            <div class="alert alert-ok" style="margin-bottom:10px;font-size:0.86em">
+              🛡️ <b>تضمین حفظ کامل اطلاعات پس از آپدیت:</b> با بروزرسانی سامانه، فقط فایل هسته آن جایگزین می‌شود و تمام اطلاعات داخلی سامانه (پرونده‌های کاربران، پاسخ‌ها و تنظیمات مدیریت) به‌طور کامل حفظ می‌شوند؛ پیش از نصب نیز نقطه بازیابی نسخه قبلی و اسنپ‌شات امنیتی داده‌ها خودکار ذخیره می‌گردد.
+            </div>
             <form onsubmit="Portal.uploadModuleToVault(event)" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px">
               <div class="grid-3" style="margin-bottom:10px">
                 <div class="field"><label>سامانه مقصد</label><select id="upModKey" required onchange="Portal.syncUpdateModShortTitle()"></select></div>
@@ -2017,6 +2020,9 @@
 
         <div data-adm-perm="mod_update_core" style="background:var(--surface-2);border:1px dashed var(--border-strong);border-radius:12px;padding:11px;margin-bottom:12px">
           <div style="font-size:0.9em;font-weight:800;margin-bottom:8px;color:var(--text)">🔄 جایگزینی یا نصب فایل اصلی HTML (اختیاری)</div>
+          <div style="font-size:0.8em;color:var(--emerald);background:var(--emerald-soft);border:1px solid rgba(16,185,129,0.32);border-radius:9px;padding:6px 9px;margin-bottom:8px;font-weight:700;line-height:1.65">
+            🛡️ جایگزینی فایل فقط کد سامانه را آپدیت می‌کند و تمامی اطلاعات کاربران و داده‌های مدیریت سامانه به‌طور کامل حفظ می‌شوند.
+          </div>
           <div class="grid-2" style="margin-bottom:8px">
             <div class="field"><label>فایل اوپن‌سورس (.html) یا بسته (.smvault)</label><input type="file" id="em_file" accept=".html,.htm,.smvault" onchange="Portal.handleUpdateModFileSelected(event, 'em_version', 'emInlineStatus')"></div>
             <div class="field">
@@ -2545,10 +2551,10 @@
     </div>
   </div>
 
-  <script src="config.js?v=25470"></script>
-  <script src="assets/security-shield.js?v=25470"></script>
-  <script src="assets/student-importer.js?v=25470"></script>
-  <script src="assets/msg-center.js?v=25470"></script>
-  <script src="assets/portal.js?v=25470"></script>
+  <script src="config.js?v=25789"></script>
+  <script src="assets/security-shield.js?v=25789"></script>
+  <script src="assets/student-importer.js?v=25789"></script>
+  <script src="assets/msg-center.js?v=25789"></script>
+  <script src="assets/portal.js?v=25789"></script>
 </body>
 </html>

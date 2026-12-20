@@ -25,6 +25,9 @@
 
   var syncTimer = null;
   var isDirty = false;
+  var removedKeysMap = {};
+  var explicitClearPending = false;
+  var hasUserInteracted = false;
   var themeListeners = [];
   var profileListeners = [];
 
@@ -63,21 +66,42 @@
     return { keys_count: keys.length, bytes: totalSize, updated_client: new Date().toISOString() };
   }
 
+  function buildSaveKvEnvelope(consumeDirty) {
+    var kvCopy = {};
+    for (var k in memStore) {
+      if (Object.prototype.hasOwnProperty.call(memStore, k)) {
+        kvCopy[k] = String(memStore[k]);
+      }
+    }
+    var remArr = Object.keys(removedKeysMap);
+    var expClr = Boolean(explicitClearPending);
+    if (consumeDirty) {
+      isDirty = false;
+      removedKeysMap = {};
+      explicitClearPending = false;
+    }
+    return {
+      module_key: ctx.module_key,
+      as_admin: !!ctx.as_admin,
+      read_only: false,
+      payload: { kv: kvCopy, version: ctx.module_version },
+      removed_keys: remArr,
+      explicit_clear: expClr,
+      summary: buildSummary()
+    };
+  }
+
   function pushToParent(forceEvenIfClean) {
     if (isReadOnly) {
       isDirty = false;
+      removedKeysMap = {};
+      explicitClearPending = false;
       postToParent('sync_status', { status: 'read_only' });
       return;
     }
     if (!isDirty && !forceEvenIfClean) return;
-    isDirty = false;
-    postToParent('save_kv', {
-      module_key: ctx.module_key,
-      as_admin: !!ctx.as_admin,
-      read_only: false,
-      payload: { kv: memStore, version: ctx.module_version },
-      summary: buildSummary()
-    });
+    if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+    postToParent('save_kv', buildSaveKvEnvelope(true));
   }
 
   function scheduleSync() {
@@ -92,7 +116,7 @@
     }
     postToParent('sync_status', { status: 'pending' });
     if (syncTimer) clearTimeout(syncTimer);
-    syncTimer = setTimeout(function () { pushToParent(false); }, 650);
+    syncTimer = setTimeout(function () { pushToParent(false); }, 450);
   }
 
   // =================================================================
@@ -473,8 +497,9 @@
   }
 
   // Isolate BOTH localStorage AND sessionStorage so embedded modules NEVER clear parent portal login!
+  // Supports both standard Storage methods AND direct property access (via Proxy when available, ES5 fallback)!
   try {
-    var virtualStorage = {
+    var virtualStorageCore = {
       getItem: function (key) {
         key = String(key);
         return Object.prototype.hasOwnProperty.call(memStore, key) ? memStore[key] : null;
@@ -482,6 +507,7 @@
       setItem: function (key, value) {
         key = String(key);
         var valStr = String(value);
+        if (Object.prototype.hasOwnProperty.call(removedKeysMap, key)) delete removedKeysMap[key];
         if (memStore[key] !== valStr) {
           memStore[key] = valStr;
           scheduleSync();
@@ -491,11 +517,16 @@
         key = String(key);
         if (Object.prototype.hasOwnProperty.call(memStore, key)) {
           delete memStore[key];
+          removedKeysMap[key] = 1;
           scheduleSync();
         }
       },
       clear: function () {
+        // Protect saved cloud data from accidental boot-time clear() during version upgrades!
+        if (!hasUserInteracted) return;
         memStore = {};
+        removedKeysMap = {};
+        explicitClearPending = true;
         scheduleSync();
       },
       key: function (index) {
@@ -504,6 +535,47 @@
       },
       get length() { return Object.keys(memStore).length; }
     };
+    var reservedStorageProps = { getItem: 1, setItem: 1, removeItem: 1, clear: 1, key: 1, length: 1, toString: 1, valueOf: 1 };
+    var virtualStorage = virtualStorageCore;
+    if (typeof window.Proxy === 'function') {
+      virtualStorage = new window.Proxy(virtualStorageCore, {
+        get: function (target, prop) {
+          if (typeof prop === 'string' && !reservedStorageProps[prop]) {
+            return Object.prototype.hasOwnProperty.call(memStore, prop) ? memStore[prop] : undefined;
+          }
+          var val = target[prop];
+          return typeof val === 'function' ? val.bind(target) : val;
+        },
+        set: function (target, prop, value) {
+          if (typeof prop === 'string' && !reservedStorageProps[prop]) {
+            target.setItem(prop, value);
+            return true;
+          }
+          return true;
+        },
+        deleteProperty: function (target, prop) {
+          if (typeof prop === 'string' && !reservedStorageProps[prop]) {
+            target.removeItem(prop);
+          }
+          return true;
+        },
+        has: function (target, prop) {
+          if (typeof prop === 'string' && !reservedStorageProps[prop]) {
+            return Object.prototype.hasOwnProperty.call(memStore, prop);
+          }
+          return prop in target;
+        },
+        ownKeys: function () {
+          return Object.keys(memStore);
+        },
+        getOwnPropertyDescriptor: function (target, prop) {
+          if (typeof prop === 'string' && Object.prototype.hasOwnProperty.call(memStore, prop)) {
+            return { enumerable: true, configurable: true, writable: true, value: memStore[prop] };
+          }
+          return undefined;
+        }
+      });
+    }
     Object.defineProperty(window, 'localStorage', {
       configurable: true,
       enumerable: true,
@@ -541,11 +613,17 @@
 
   window.addEventListener('pagehide', function () {
     flushProfilePatch();
-    if (autoSaveEnabled) pushToParent(false);
+    if (!isReadOnly && isDirty) pushToParent(false);
   });
   window.addEventListener('beforeunload', function () {
     flushProfilePatch();
-    if (autoSaveEnabled) pushToParent(false);
+    if (!isReadOnly && isDirty) pushToParent(false);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') {
+      flushProfilePatch();
+      if (!isReadOnly && isDirty) pushToParent(false);
+    }
   });
 
   var isMasterAdminCtx = Boolean(ctx.as_admin && (ctx.is_master || ctx.auto_enter_admin));
@@ -554,7 +632,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '25470',
+    hubVersion: ctx.hub_version || '25789',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -590,6 +668,14 @@
     },
     loadData: function () {
       try { return JSON.parse(memStore['__sm_hub_app_data__'] || 'null'); } catch (e) { return null; }
+    },
+    isDirty: function () { return !!isDirty; },
+    getPendingPayload: function (forceEvenIfClean) {
+      flushProfilePatch();
+      if (isReadOnly) return null;
+      if (!isDirty && !forceEvenIfClean) return null;
+      if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+      return buildSaveKvEnvelope(true);
     },
     forceSync: function () { flushProfilePatch(); pushToParent(true); },
     onThemeChange: function (cb) { if (typeof cb === 'function') themeListeners.push(cb); }
@@ -727,6 +813,7 @@
 
   var lastActivityPing = 0;
   function pingActivity() {
+    hasUserInteracted = true;
     var now = Date.now();
     if (now - lastActivityPing > 15000) {
       lastActivityPing = now;
