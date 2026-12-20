@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '25789';
+  var HUB_FRONTEND_VERSION = '26861';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -197,6 +197,8 @@
     modFloatCollapsed: false,
     modFloatDragBound: false,
     moduleHistoryPushed: false,
+    activeExportTrigger: null,
+    activeExportKey: '',
     portalConfig: { auto_save_enabled: true },
     autoSaveEnabled: true,
     cloudSpace: null,
@@ -776,7 +778,27 @@
   }
 
   function isValidLogoDataUrl(s) {
-    return typeof s === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);/i.test(s) && s.length <= 180000;
+    return typeof s === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon)[;,]/i.test(s) && s.length <= 180000 && !/<script\b|javascript:/i.test(s);
+  }
+
+  function isExtractableRawLogoUrl(s) {
+    return typeof s === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon)[;,]/i.test(s) && s.length <= 2500000 && !/<script\b|javascript:/i.test(s);
+  }
+
+  function svgMarkupToDataUrlClient(svgStr) {
+    var clean = String(svgStr || '').trim();
+    if (!clean || clean.length < 30 || clean.length > 48000) return '';
+    if (/<script\b|javascript:|\bon[a-z]+\s*=/i.test(clean)) return '';
+    if (!/\bxmlns\s*=/i.test(clean)) {
+      clean = clean.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    try {
+      var b64 = btoa(unescape(encodeURIComponent(clean)));
+      var url = 'data:image/svg+xml;base64,' + b64;
+      return url.length <= 180000 ? url : '';
+    } catch (e) {
+      return '';
+    }
   }
 
   function renderModuleGraphicHtml(mod) {
@@ -795,9 +817,8 @@
 
   function compressModuleLogoDataUrl(dataUrl, cb) {
     if (!dataUrl || !/^data:image\//i.test(dataUrl)) { cb(''); return; }
-    // Keep crisp SVG vectors directly (tiny & resolution-independent)
     if (/^data:image\/svg\+xml/i.test(dataUrl)) {
-      cb(dataUrl.length <= 180000 ? dataUrl : '');
+      cb(isValidLogoDataUrl(dataUrl) ? dataUrl : '');
       return;
     }
     try {
@@ -818,52 +839,113 @@
           if (out.length > 26000) out = canvas.toDataURL('image/jpeg', 0.86);
           cb(out.length <= 180000 ? out : '');
         } catch (err) {
-          cb(dataUrl.length <= 180000 ? dataUrl : '');
+          cb(isValidLogoDataUrl(dataUrl) ? dataUrl : '');
         }
       };
-      img.onerror = function () { cb(dataUrl.length <= 180000 ? dataUrl : ''); };
+      img.onerror = function () { cb(isValidLogoDataUrl(dataUrl) ? dataUrl : ''); };
       img.src = dataUrl;
     } catch (e) {
-      cb(dataUrl.length <= 180000 ? dataUrl : '');
+      cb(isValidLogoDataUrl(dataUrl) ? dataUrl : '');
     }
   }
 
   function extractEmbeddedLogoClient(htmlText) {
     var html = String(htmlText || '');
-    if (html.length < 100) return '';
+    if (html.length < 80) return '';
     var imgTags = html.match(/<img\b[^>]*>/gi) || [];
     function getAttr(tag, name) {
       var re = new RegExp('\\b' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')', 'i');
       var m = tag.match(re);
       return m ? String(m[1] || m[2] || '').trim() : '';
     }
-    var pIds = ['adminHeaderAvatarImg', 'headerStudentBrandLogoImg', 'studentHeaderLogoImg', 'hdrLogoImg', 'appLogoImg', 'creatorPhotoAvatar', 'brandLogoPreviewImg'];
+
+    // Priority 1: Dedicated system logo / header avatar IDs
+    var pIds = ['adminHeaderAvatarImg', 'headerStudentBrandLogoImg', 'studentHeaderLogoImg', 'hdrLogoImg', 'authLogoImg', 'bootLogoImg', 'appLogoImg', 'brandLogoImg', 'creatorPhotoAvatar', 'brandLogoPreviewImg', 'siteLogo', 'logoImg'];
     for (var p = 0; p < pIds.length; p++) {
       var target = pIds[p].toLowerCase();
       for (var i = 0; i < imgTags.length; i++) {
         if (getAttr(imgTags[i], 'id').toLowerCase() === target) {
           var s1 = getAttr(imgTags[i], 'src');
-          if (isValidLogoDataUrl(s1)) return s1;
+          if (isExtractableRawLogoUrl(s1)) return s1;
         }
       }
     }
+
+    // Priority 2: <link rel="icon" / "apple-touch-icon" href="data:image/..."> (including SVG comma-encoded!)
     var linkTags = html.match(/<link\b[^>]*>/gi) || [];
     for (var l = 0; l < linkTags.length; l++) {
       if (/icon/i.test(getAttr(linkTags[l], 'rel'))) {
         var lh = getAttr(linkTags[l], 'href');
-        if (isValidLogoDataUrl(lh)) return lh;
+        if (isExtractableRawLogoUrl(lh)) return lh;
       }
     }
+
+    // Priority 3: Any <img> whose id, class, or alt mentions logo / brand / avatar / لوگو
     for (var j = 0; j < imgTags.length; j++) {
-      var idAlt = getAttr(imgTags[j], 'id') + ' ' + getAttr(imgTags[j], 'alt');
-      if (/logo|لوگو|آرم/i.test(idAlt)) {
+      var idAlt = getAttr(imgTags[j], 'id') + ' ' + getAttr(imgTags[j], 'class') + ' ' + getAttr(imgTags[j], 'alt');
+      if (/logo|brand|emblem|avatar|لوگو|آرم|نشان/i.test(idAlt)) {
         var s2 = getAttr(imgTags[j], 'src');
-        if (isValidLogoDataUrl(s2)) return s2;
+        if (isExtractableRawLogoUrl(s2)) return s2;
       }
     }
+
+    // Priority 4: Inline <svg> inside a logo/brand container or header!
+    var svgWrapRe = /<(?:div|span|a|header|figure)[^>]+(?:id|class)\s*=\s*["'][^"']*(?:logo|brand|app-icon|hdr-icon|site-icon|emblem|avatar)[^"']*["'][^>]*>[\s\S]{0,600}?(<svg\b[\s\S]*?<\/svg>)/gi;
+    var wm = svgWrapRe.exec(html);
+    if (wm && wm[1]) {
+      var svgUrl1 = svgMarkupToDataUrlClient(wm[1]);
+      if (svgUrl1) return svgUrl1;
+    }
+    var svgDirectRe = /<svg\b[^>]*(?:id|class)\s*=\s*["'][^"']*(?:logo|brand|emblem|app-icon)[^"']*["'][^>]*>[\s\S]*?<\/svg>/i;
+    var dm = html.match(svgDirectRe);
+    if (dm && dm[0]) {
+      var svgUrl2 = svgMarkupToDataUrlClient(dm[0]);
+      if (svgUrl2) return svgUrl2;
+    }
+    var hdrMatch = html.match(/<header\b[^>]*>([\s\S]{0,6000}?)<\/header>/i);
+    if (hdrMatch && hdrMatch[1]) {
+      var hdrSvgs = hdrMatch[1].match(/<svg\b[\s\S]*?<\/svg>/gi) || [];
+      for (var hs = 0; hs < hdrSvgs.length; hs++) {
+        var sv = hdrSvgs[hs];
+        var wAttr = getAttr(sv, 'width');
+        if (wAttr && /^\d+$/.test(wAttr) && Number(wAttr) < 18) continue;
+        var svgUrl3 = svgMarkupToDataUrlClient(sv);
+        if (svgUrl3) return svgUrl3;
+      }
+    }
+
+    // Priority 5: Embedded JS logo constant (e.g. DEFAULT_LOGO = 'data:image/...')
+    var jsLogoRe = /(?:logo|brandLogo|appLogo|iconDataUrl|logoDataUrl|DEFAULT_LOGO|favicon)\s*[:=]\s*["'](data:image\/[^"']{40,})["']/i;
+    var jm = html.match(jsLogoRe);
+    if (jm && jm[1] && isExtractableRawLogoUrl(jm[1])) return jm[1];
+
+    // Priority 6: First embedded data:image <img>
     for (var k = 0; k < imgTags.length; k++) {
       var s3 = getAttr(imgTags[k], 'src');
-      if (isValidLogoDataUrl(s3) && s3.length > 200) return s3;
+      if (isExtractableRawLogoUrl(s3) && s3.length > 180) return s3;
+    }
+
+    // Priority 7: CSS background-image url(data:image/...) inside a logo/brand rule
+    var cssLogoRe = /(?:logo|brand|avatar)[^{]{0,80}\{[^}]*url\(\s*["']?(data:image\/[^"')]{40,})["']?\s*\)/i;
+    var cm = html.match(cssLogoRe);
+    if (cm && cm[1] && isExtractableRawLogoUrl(cm[1])) return cm[1];
+
+    return '';
+  }
+
+  function extractEmbeddedEmojiIconClient(htmlText) {
+    var html = String(htmlText || '');
+    var zones = [];
+    var m1 = html.match(/<(?:div|span|a)[^>]+(?:id|class)\s*=\s*["'][^"']*(?:logo|brand|app-icon|hdr-icon|avatar)[^"']*["'][^>]*>([\s\S]{0,180}?)<\/(?:div|span|a)>/i);
+    if (m1 && m1[1]) zones.push(m1[1].replace(/<[^>]+>/g, ' ').trim());
+    var m2 = html.match(/<h1[^>]*>([\s\S]{0,160}?)<\/h1>/i);
+    if (m2 && m2[1]) zones.push(m2[1].replace(/<[^>]+>/g, ' ').trim());
+    var m3 = html.match(/<title[^>]*>([\s\S]{0,120}?)<\/title>/i);
+    if (m3 && m3[1]) zones.push(m3[1].trim());
+    var emojiRe = /[\uD83C-\uDBFF][\uDC00-\uDFFF][\uFE0E\uFE0F]?|[\u2600-\u27BF][\uFE0E\uFE0F]?/;
+    for (var i = 0; i < zones.length; i++) {
+      var em = zones[i].match(emojiRe);
+      if (em && em[0]) return em[0];
     }
     return '';
   }
@@ -1010,6 +1092,10 @@
 
     // 4b. Auto-extract real embedded logo image from inside the HTML system!
     res.logo_data_url = extractEmbeddedLogoClient(txt);
+    if (res.icon === '📦') {
+      var detEmoji = extractEmbeddedEmojiIconClient(txt);
+      if (detEmoji) res.icon = detEmoji;
+    }
 
     // 5. Auto-detect internal student/admin/theme capabilities & admin elements to hide for students
     res.checks.hasStudent = /id\s*=\s*["']studentPanelView["']/i.test(txt);
@@ -1315,7 +1401,10 @@
     if (!s) return s;
     return s
       .replace(/دانش[\s\u200c]*آموزان/g, 'کاربران')
-      .replace(/دانش[\s\u200c]*آموز/g, 'کاربر');
+      .replace(/دانش[\s\u200c]*آموز/g, 'کاربر')
+      .replace(/رمز\s+حفاظتی\s+مادر/g, 'رمز مدیر ارشد')
+      .replace(/رمز\s+مادر/g, 'رمز مدیر ارشد')
+      .replace(/مدیر\s+مادر/g, 'مدیر ارشد');
   }
 
   function sanitizeAppearanceTerms(ap) {
@@ -1795,7 +1884,7 @@
     iframeTitle: 1,
     newModShortTitleHint: 1, emShortTitleHint: 1, upModShortTitleHint: 1,
     modLoadIcon: 1, modLoadModePill: 1, modLoadTitle: 1, modLoadStatus: 1,
-    iframeRoleBadge: 1
+    iframeRoleBadge: 1, smExportMenuPop: 1
   };
 
   function hashTextKey(str) {
@@ -2501,6 +2590,157 @@
     if (maint) maint.classList.toggle('hidden', !hp.maintenance_mode);
   }
 
+
+  var COLLAPSED_PANELS_KEY = 'sm_collapsed_panels_v1';
+  var CHEVRON_SVG_HTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+
+  function loadCollapsedPanelsMap() {
+    try {
+      var raw = localStorage.getItem(COLLAPSED_PANELS_KEY);
+      var obj = raw ? JSON.parse(raw) : {};
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveCollapsedPanelsMap(map) {
+    try { localStorage.setItem(COLLAPSED_PANELS_KEY, JSON.stringify(map || {})); } catch (e) {}
+  }
+
+  function getDirectCollapsibleHeader(panel) {
+    if (!panel || !panel.children) return null;
+    for (var i = 0; i < panel.children.length; i++) {
+      var ch = panel.children[i];
+      if (ch && ch.classList && ch.classList.contains('cp-hdr')) return ch;
+    }
+    return null;
+  }
+
+  function setPanelCollapsedState(panel, collapsed, skipSave) {
+    if (!panel) return;
+    var isCol = !!collapsed;
+    panel.classList.toggle('is-collapsed', isCol);
+    var hdr = getDirectCollapsibleHeader(panel);
+    var btn = null;
+    if (hdr && hdr.children) {
+      for (var i = 0; i < hdr.children.length; i++) {
+        if (hdr.children[i].classList && hdr.children[i].classList.contains('cp-toggle-btn')) {
+          btn = hdr.children[i];
+          break;
+        }
+      }
+    }
+    if (btn) {
+      btn.setAttribute('aria-expanded', isCol ? 'false' : 'true');
+      btn.setAttribute('title', isCol ? 'باز کردن این بخش' : 'جمع کردن این بخش');
+    }
+    if (!skipSave && panel.dataset.cpKey) {
+      var map = loadCollapsedPanelsMap();
+      if (isCol) map[panel.dataset.cpKey] = 1;
+      else delete map[panel.dataset.cpKey];
+      saveCollapsedPanelsMap(map);
+    }
+  }
+
+  function findSectionIdForEl(el) {
+    var cur = el;
+    while (cur && cur !== document.body) {
+      if (cur.tagName && cur.tagName.toUpperCase() === 'SECTION' && cur.id) return cur.id;
+      cur = cur.parentElement;
+    }
+    return 'root';
+  }
+
+  function initCollapsiblePanels(rootEl) {
+    var scope = rootEl || $('mainViewport');
+    if (!scope) return;
+    var savedMap = loadCollapsedPanelsMap();
+    var candidates = scope.querySelectorAll('.card, .cloud-card, .msg-storage-card, .cms-all-box, .school-scope-box, .perm-card, [data-collapsible="1"]');
+    var idxPerSec = {};
+
+    for (var i = 0; i < candidates.length; i++) {
+      var panel = candidates[i];
+      if (!panel || panel.dataset.cpInit === '1') continue;
+      if (panel.getAttribute('data-no-collapse') === '1') continue;
+      if (panel.closest && panel.closest('.modal-backdrop')) continue;
+
+      var firstChild = null;
+      for (var c = 0; c < panel.children.length; c++) {
+        var ch = panel.children[c];
+        if (ch && ch.nodeType === 1) { firstChild = ch; break; }
+      }
+      if (!firstChild || panel.children.length < 2) continue;
+
+      var hdrEl = null;
+      var fCls = ' ' + String(firstChild.className || '') + ' ';
+      var fTag = (firstChild.tagName || '').toUpperCase();
+      if (
+        fCls.indexOf(' card-header-row ') !== -1 ||
+        fCls.indexOf(' cloud-top-row ') !== -1 ||
+        fCls.indexOf(' perm-card-hdr ') !== -1
+      ) {
+        hdrEl = firstChild;
+      } else if (
+        fTag === 'H2' || fTag === 'H3' || fTag === 'H4' ||
+        fCls.indexOf(' card-title ') !== -1 ||
+        fCls.indexOf(' sec-group-title ') !== -1 ||
+        fCls.indexOf(' cp-sub-title ') !== -1
+      ) {
+        hdrEl = document.createElement('div');
+        hdrEl.className = 'cp-hdr-auto';
+        panel.insertBefore(hdrEl, firstChild);
+        hdrEl.appendChild(firstChild);
+      } else {
+        continue;
+      }
+
+      var secId = findSectionIdForEl(panel);
+      idxPerSec[secId] = (idxPerSec[secId] || 0) + 1;
+      var cpKey = secId + ':' + (panel.id || ('p' + idxPerSec[secId]));
+      panel.dataset.cpInit = '1';
+      panel.dataset.cpKey = cpKey;
+      panel.classList.add('cp-panel');
+      hdrEl.classList.add('cp-hdr');
+
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cp-toggle-btn';
+      btn.setAttribute('data-ve-ignore', '1');
+      btn.setAttribute('aria-expanded', 'true');
+      btn.setAttribute('title', 'جمع کردن این بخش');
+      btn.innerHTML = CHEVRON_SVG_HTML;
+      hdrEl.appendChild(btn);
+
+      (function (targetPanel, toggleBtn, headerNode) {
+        toggleBtn.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          setPanelCollapsedState(targetPanel, !targetPanel.classList.contains('is-collapsed'), false);
+        });
+        headerNode.addEventListener('click', function (ev) {
+          if (state.veActive) return;
+          var t = ev.target;
+          if (t && t.closest && t.closest('button, a, input, select, textarea, label, [role="button"]')) return;
+          setPanelCollapsedState(targetPanel, !targetPanel.classList.contains('is-collapsed'), false);
+        });
+      })(panel, btn, hdrEl);
+
+      if (savedMap[cpKey]) {
+        setPanelCollapsedState(panel, true, true);
+      }
+    }
+  }
+
+  function expandPanelContaining(el) {
+    if (!el) return;
+    var cur = el;
+    while (cur && cur !== document.body) {
+      if (cur.classList && cur.classList.contains('cp-panel') && cur.classList.contains('is-collapsed')) {
+        setPanelCollapsedState(cur, false, false);
+      }
+      cur = cur.parentElement;
+    }
+  }
+
   function hideAllSections() {
     var ids = ['secStuHome', 'secStuMessages', 'secModuleHost', 'secAdmDashboard', 'secAdmStudents', 'secAdmAppearance', 'secAdmModules', 'secAdmHubUpdate', 'secAdmSecurity', 'secAdmSettings', 'secAdmMessages', 'secAdmPermissions', 'secAdmNoPerm'];
     for (var i = 0; i < ids.length; i++) {
@@ -2511,6 +2751,7 @@
     if (vp) { vp.classList.remove('iframe-mode'); vp.scrollTop = 0; }
     document.body.classList.remove('module-fullscreen-active');
     if ($('modFloatMenu')) $('modFloatMenu').classList.add('hidden');
+    if (typeof Portal !== 'undefined' && Portal.closeExportMenu) Portal.closeExportMenu();
     if (document.fullscreenElement && document.exitFullscreen) {
       try { document.exitFullscreen(); } catch (e) {}
     }
@@ -2680,6 +2921,12 @@
       bakBox.classList.toggle('perm-hidden', !isM && !hasAdmPerm('hub_backup_export') && !hasAdmPerm('hub_backup_restore'));
     }
 
+    var stuExpBtn = $('btnStuExportMenu');
+    if (stuExpBtn) {
+      var canAnyStuExp = isM || hasAdmPerm('stu_export_excel') || hasAdmPerm('stu_export_word') || hasAdmPerm('stu_export_pdf');
+      stuExpBtn.classList.toggle('perm-hidden', !canAnyStuExp);
+    }
+
     // B. Security Policy server card: if !sec_edit_policy && !sec_revoke_all hide card; if !sec_edit_policy hide switches inside it
     var secSrvCard = $('secServerCard');
     if (secSrvCard) {
@@ -2706,7 +2953,7 @@
       var allPassOpts = [
         { val: 'admin_code',        lbl: '🔑 کد ورود اصلی مدیریت',                 allow: hasAdmPerm('set_change_admin_code') },
         { val: 'vault',             lbl: '🛡️ رمز اختصاصی گاوصندوق (آپدیت/بکاپ)',   allow: hasAdmPerm('set_change_vault_pass') },
-        { val: 'master_protective', lbl: '👑 رمز حفاظتی مادر (سطح بالا / اضطراری)', allow: isM }
+        { val: 'master_protective', lbl: '👑 رمز مدیر ارشد (سطح بالا / اضطراری)', allow: isM }
       ];
       var optHtml = '';
       var firstVisVal = '';
@@ -2867,7 +3114,7 @@
           pushSb(td.id, td.icon, td.label, td.full, td.fn, '', td.badge ? state.unreadMessagesCount : 0);
         }
         if (isMasterUser()) {
-          pushSb('adm_permissions', '👑', 'مدیران و دسترسی‌ها', 'تعریف چند مدیر مجزا و کنترل دسترسی‌ها (ویژه رمز مادر)', "Portal.showAdminTab('permissions')");
+          pushSb('adm_permissions', '👑', 'مدیران و دسترسی‌ها', 'تعریف چند مدیر مجزا و کنترل دسترسی‌ها (ویژه رمز مدیر ارشد)', "Portal.showAdminTab('permissions')");
         }
       }
 
@@ -3058,7 +3305,7 @@
     } else if (isRealAdmin) {
       $('sbUserName').textContent = state.user.display_name || state.user.username;
       if (state.user.is_master) {
-        metaEl.textContent = '👑 ورود با رمز حفاظتی مادر';
+        metaEl.textContent = '👑 ورود با رمز مدیر ارشد';
         metaEl.classList.remove('hidden');
       } else if (state.user.admin_title) {
         metaEl.textContent = state.user.admin_title;
@@ -3174,6 +3421,7 @@
       $('viewBoot').classList.add('hidden');
       applyHubRuntimePatch();
       updateHeaderAndSidebar();
+      initCollapsiblePanels();
 
       applyClientSecurityShield();
       if (!state.user) {
@@ -3310,6 +3558,7 @@
       if ($('adminAccountModal') && !$('adminAccountModal').classList.contains('hidden')) { Portal.closeAdminAccountModal(); return; }
       if ($('importStudentsModal') && !$('importStudentsModal').classList.contains('hidden')) { Portal.closeImportStudentsModal(); return; }
       if ($('studentModal') && !$('studentModal').classList.contains('hidden')) { Portal.closeStudentModal(); return; }
+      if ($('smExportMenuPop') && !$('smExportMenuPop').classList.contains('hidden')) { Portal.closeExportMenu(); return; }
       if ($('stuProfCalPop') && !$('stuProfCalPop').classList.contains('hidden')) { Portal.closeStuProfCal(); return; }
       if ($('stuProfileModal') && !$('stuProfileModal').classList.contains('hidden')) { Portal.closeUserProfileModal(); return; }
       if ($('msgCleanupCalPop') && !$('msgCleanupCalPop').classList.contains('hidden')) { Portal.closeMsgCleanupCal(); return; }
@@ -3634,6 +3883,7 @@
     closePwaModal: function () { $('pwaModal').classList.add('hidden'); },
 
     closePrintModal: function () {
+      Portal.closeExportMenu();
       $('printPreviewModal').classList.add('hidden');
       $('printPreviewFrame').srcdoc = '';
     },
@@ -3675,8 +3925,126 @@
       }
     },
 
+    closeExportMenu: function () {
+      var pop = $('smExportMenuPop');
+      if (pop) {
+        pop.classList.add('hidden');
+        pop.innerHTML = '';
+      }
+      if (state.activeExportTrigger) {
+        state.activeExportTrigger.classList.remove('is-open');
+        state.activeExportTrigger.setAttribute('aria-expanded', 'false');
+        state.activeExportTrigger = null;
+      }
+      state.activeExportKey = '';
+    },
+
+    openExportMenu: function (ev, menuKey, arg) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var trigger = (ev && ev.currentTarget) ? ev.currentTarget : null;
+      var pop = $('smExportMenuPop');
+      if (!pop || !trigger) return;
+
+      var sig = String(menuKey || '') + ':' + String(arg !== undefined ? arg : '');
+      if (!pop.classList.contains('hidden') && state.activeExportTrigger === trigger && state.activeExportKey === sig) {
+        Portal.closeExportMenu();
+        return;
+      }
+      Portal.closeExportMenu();
+
+      var items = [];
+      var hdrText = 'انتخاب نوع خروجی / چاپ';
+
+      if (menuKey === 'students') {
+        hdrText = 'خروجی و چاپ فهرست کاربران';
+        if (hasAdmPerm('stu_export_excel')) items.push({ ico: '📗', lbl: 'خروجی اکسل (Excel)', cls: 'is-excel', fn: function () { Portal.exportStudents('excel'); } });
+        if (hasAdmPerm('stu_export_word'))  items.push({ ico: '📘', lbl: 'خروجی ورد (Word)',   cls: 'is-word',  fn: function () { Portal.exportStudents('word'); } });
+        if (hasAdmPerm('stu_export_pdf'))   items.push({ ico: '🖨️', lbl: 'چاپ / خروجی PDF',    cls: 'is-pdf',   fn: function () { Portal.exportStudents('pdf'); } });
+      } else if (menuKey === 'student_one') {
+        var uid = Number(arg || 0);
+        hdrText = 'خروجی و چاپ پرونده کاربر';
+        if (hasAdmPerm('stu_export_word')) items.push({ ico: '📘', lbl: 'پرونده ورد (Word)',  cls: 'is-word', fn: function () { Portal.exportSingleStudent(uid, 'word'); } });
+        if (hasAdmPerm('stu_export_pdf'))  items.push({ ico: '🖨️', lbl: 'چاپ / PDF پرونده',   cls: 'is-pdf',  fn: function () { Portal.exportSingleStudent(uid, 'pdf'); } });
+      } else if (menuKey === 'messages') {
+        hdrText = 'خروجی و چاپ پیام‌ها';
+        items.push({ ico: '📗', lbl: 'خروجی اکسل (Excel)', cls: 'is-excel', fn: function () { Portal.exportMessages('excel'); } });
+        items.push({ ico: '📘', lbl: 'خروجی ورد (Word)',   cls: 'is-word',  fn: function () { Portal.exportMessages('word'); } });
+        items.push({ ico: '🖨️', lbl: 'چاپ / خروجی PDF',    cls: 'is-pdf',   fn: function () { Portal.exportMessages('pdf'); } });
+      } else if (menuKey === 'print_modal') {
+        hdrText = 'گزینه‌های چاپ و خروجی';
+        var fromMsgs = String(state.lastPrintFilename || '').indexOf('Messages_') === 0;
+        var canPdf = fromMsgs || hasAdmPerm('stu_export_pdf');
+        var canWrd = fromMsgs || hasAdmPerm('stu_export_word');
+        if (canPdf) {
+          items.push({ ico: '🖨️', lbl: 'چاپ مستقیم / ذخیره PDF',   cls: 'is-pdf',     fn: function () { Portal.triggerIframePrint(); } });
+          items.push({ ico: '↗️', lbl: 'باز کردن در تب چاپ (موبایل)', cls: 'is-primary', fn: function () { Portal.openPrintInNewTab(); } });
+        }
+        if (canWrd) {
+          items.push({ ico: '📘', lbl: 'دانلود نسخه Word', cls: 'is-word', fn: function () { Portal.downloadCurrentPrintAsWord(); } });
+        }
+      } else if (menuKey === 'appearance') {
+        hdrText = 'فایل تنظیمات پوسته (JSON)';
+        if (hasAdmPerm('ap_export_import')) {
+          items.push({ ico: '📤', lbl: 'دانلود خروجی پوسته (JSON)', cls: 'is-primary', fn: function () { Portal.exportAppearanceJson(); } });
+          items.push({ ico: '📥', lbl: 'درون‌ریزی فایل پوسته',      cls: 'is-excel',   fn: function () { var inp = $('apImportJsonInput'); if (inp) inp.click(); } });
+        }
+      }
+
+      if (!items.length) {
+        showToast('دسترسی به خروجی این بخش برای حساب شما فعال نیست.', 'warn', 2600);
+        return;
+      }
+
+      pop.innerHTML = '';
+      var hdr = document.createElement('div');
+      hdr.className = 'sm-export-pop-hdr';
+      hdr.textContent = hdrText;
+      pop.appendChild(hdr);
+
+      for (var i = 0; i < items.length; i++) {
+        (function (it) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'sm-export-item ' + (it.cls || '');
+          b.setAttribute('role', 'menuitem');
+          b.innerHTML = '<span class="sm-export-ico">' + it.ico + '</span><span class="sm-export-txt">' + escHtml(it.lbl) + '</span>';
+          b.addEventListener('click', function (ce) {
+            ce.stopPropagation();
+            Portal.closeExportMenu();
+            it.fn();
+          });
+          pop.appendChild(b);
+        })(items[i]);
+      }
+
+      pop.classList.remove('hidden');
+      state.activeExportTrigger = trigger;
+      state.activeExportKey = sig;
+      trigger.classList.add('is-open');
+      trigger.setAttribute('aria-expanded', 'true');
+
+      // Smart viewport-clamped positioning (never clipped by cards/tables/modals!)
+      var tr = trigger.getBoundingClientRect();
+      var pw = pop.offsetWidth || 210;
+      var ph = pop.offsetHeight || 150;
+      var leftPos = tr.left;
+      if (leftPos + pw > window.innerWidth - 8) leftPos = tr.right - pw;
+      leftPos = Math.max(8, Math.min(window.innerWidth - pw - 8, leftPos));
+
+      var topPos = tr.bottom + 6;
+      if (topPos + ph > window.innerHeight - 8 && tr.top - ph - 6 >= 8) {
+        topPos = tr.top - ph - 6;
+      } else {
+        topPos = Math.max(8, Math.min(window.innerHeight - ph - 8, topPos));
+      }
+      pop.style.left = leftPos + 'px';
+      pop.style.top = topPos + 'px';
+    },
+
     downloadCurrentPrintAsWord: function () {
-      if (!hasAdmPerm('stu_export_word') || !state.lastPrintHtml) return;
+      var fromMsgs = String(state.lastPrintFilename || '').indexOf('Messages_') === 0;
+      if ((!fromMsgs && !hasAdmPerm('stu_export_word')) || !state.lastPrintHtml) return;
       downloadFile(state.lastPrintFilename || 'Report.doc', state.lastPrintHtml, 'application/msword;charset=utf-8');
     },
 
@@ -3946,7 +4314,7 @@
       if (mp) {
         if (asAdmin && isMasterUser()) {
           mp.className = 'pill pill-green';
-          mp.textContent = '👑 ورود مستقیم به پنل مدیریت (رمز مادر)';
+          mp.textContent = '👑 ورود مستقیم به پنل مدیریت (رمز مدیر ارشد)';
         } else if (asAdmin) {
           mp.className = 'pill pill-indigo';
           mp.textContent = '🛡️ در حال ورود به پنل مدیریت سامانه';
@@ -4017,7 +4385,7 @@
         if (asAdmin && isMasterUser()) {
           roleBdg.className = 'mod-float-role-badge is-master';
           roleBdg.textContent = '👑';
-          roleBdg.setAttribute('title', 'مدیر ارشد (رمز مادر)');
+          roleBdg.setAttribute('title', 'مدیر ارشد (رمز مدیر ارشد)');
           roleBdg.setAttribute('aria-label', 'مدیر ارشد');
         } else if (asAdmin) {
           roleBdg.className = 'mod-float-role-badge is-admin';
@@ -4946,7 +5314,7 @@
       if (val.indexOf('page:') === 0) {
         var tab = val.slice(5);
         if (tab === 'permissions' && !isMasterUser()) {
-          showToast('صفحه «مدیران و دسترسی‌ها» مخصوص ورود با رمز مادر است.', 'warn', 3200);
+          showToast('صفحه «مدیران و دسترسی‌ها» مخصوص ورود با رمز مدیر ارشد است.', 'warn', 3200);
           return;
         }
         $('viewAuth').classList.add('hidden');
@@ -4975,7 +5343,7 @@
         else if (mKey === 'import') Portal.openImportStudentsModal();
         else if (mKey === 'admin_acc') {
           if (isMasterUser()) Portal.openAdminAccountModal(null);
-          else showToast('فرم افزودن مدیر مخصوص ورود با رمز مادر است.', 'warn', 3000);
+          else showToast('فرم افزودن مدیر مخصوص ورود با رمز مدیر ارشد است.', 'warn', 3000);
         } else if (mKey === 'pwa') {
           if ($('pwaModal')) $('pwaModal').classList.remove('hidden');
         }
@@ -6942,7 +7310,7 @@
                 '<span>👤 ' + escHtml(replaceStudentTerms(m.student_name || m.student_nid)) + '</span>' +
                 '<code dir="ltr" style="font-size:0.84em">' + escHtml(toFa(m.student_nid || '')) + '</code>' +
                 (m.unread_by_admin ? '<span class="pill pill-rose">🔔 خوانده‌نشده</span>' : '<span class="pill" style="background:var(--surface-2);color:var(--muted)">👁️ خوانده‌شده</span>') +
-                (m.master_only ? '<span class="pill pill-purple">🔒 فقط مدیر مادر</span>' : '') +
+                (m.master_only ? '<span class="pill pill-purple">🔒 فقط مدیر ارشد</span>' : '') +
               '</div>' +
               '<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">' +
                 Portal.msgStatusPill(m.status) +
@@ -7329,7 +7697,7 @@
         }
       }
       metaParts.push('<b>موضوع و بخش:</b> ' + escHtml(Portal.msgCatLabel(t.category) + ' ← ' + (t.section_label || 'کلی')));
-      metaParts.push('<b>وضعیت:</b> ' + Portal.msgStatusPill(t.status) + ' ' + Portal.msgPrioPill(t.priority) + (t.master_only ? ' <span class="pill pill-purple">🔒 محرمانه (فقط مدیر مادر)</span>' : ''));
+      metaParts.push('<b>وضعیت:</b> ' + Portal.msgStatusPill(t.status) + ' ' + Portal.msgPrioPill(t.priority) + (t.master_only ? ' <span class="pill pill-purple">🔒 محرمانه (فقط مدیر ارشد)</span>' : ''));
       $('msgThreadMeta').innerHTML = metaParts.join('<br>');
 
       // Admin/Master tools bar
@@ -7340,7 +7708,7 @@
           var mBtn = $('btnMsgToggleMasterOnly');
           if (mBtn) {
             mBtn.classList.toggle('hidden', !isMasterUser());
-            mBtn.textContent = t.master_only ? '🔓 لغو محرمانه (باز برای مدیران مجاز)' : '🔒 محرمانه (فقط مدیر مادر)';
+            mBtn.textContent = t.master_only ? '🔓 لغو محرمانه (باز برای مدیران مجاز)' : '🔒 محرمانه (فقط مدیر ارشد)';
           }
           if ($('btnMsgMarkClosed')) $('btnMsgMarkClosed').classList.toggle('hidden', t.status === 'closed' || !hasAdmPerm('msg_reply'));
           if ($('btnMsgMarkOpen'))   $('btnMsgMarkOpen').classList.toggle('hidden', t.status !== 'closed' || !hasAdmPerm('msg_reply'));
@@ -7937,6 +8305,7 @@
         '</div>';
 
       grid.innerHTML = html;
+      initCollapsiblePanels(grid);
       Portal.updatePermCounterBadge();
     },
 
@@ -8097,7 +8466,7 @@
         var alCnt = Number((res.kpis && res.kpis.security_alerts) || 0);
         $('admSecuritySummary').innerHTML =
           '<div>• رمزنگاری: <span class="pill pill-green">AES-256-GCM فعال</span></div>' +
-          '<div>• رمز حفاظتی مادر: ' + (state.masterCodeConfigured ? '<span class="pill pill-green">فعال ✓</span>' : '<span class="pill pill-amber">تنظیم‌نشده</span>') + '</div>' +
+          '<div>• رمز مدیر ارشد: ' + (state.masterCodeConfigured ? '<span class="pill pill-green">فعال ✓</span>' : '<span class="pill pill-amber">تنظیم‌نشده</span>') + '</div>' +
           '<div>• سپر ضدکپی کاربر: ' + (state.securityPolicy.block_right_click ? '<span class="pill pill-green">فعال ✓</span>' : '<span class="pill pill-amber">سفارشی</span>') + '</div>' +
           '<div>• قفل دامنه: ' + (sec.domain_lock ? '<span class="pill pill-green">فعال</span>' : '<span class="pill pill-amber">تنظیم در Secrets</span>') + ' • هشدارها: <b>' + toFa(alCnt) + '</b></div>';
 
@@ -8260,8 +8629,7 @@
             (anyRowAct ? ('<td><div class="desk-act-wrap">' +
               (canPrevStu ? '<button type="button" class="btn btn-sky btn-sm" onclick="Portal.previewSpecificStudent(' + s.id + ')" title="مشاهده پنل این کاربر (فقط خواندنی)">👁️</button> ' : '') +
               (canEditStu ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')" title="ویرایش">✏️</button> ' : '') +
-              (canWordStu ? '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')" title="Word">📘</button> ' : '') +
-              (canPdfStu  ? '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')" title="PDF">📕</button> ' : '') +
+              ((canWordStu || canPdfStu) ? '<button type="button" class="btn btn-soft btn-sm export-dd-btn is-mini" onclick="Portal.openExportMenu(event, \'student_one\', ' + s.id + ')" title="خروجی و چاپ پرونده">📤 <span class="dd-caret">▾</span></button> ' : '') +
               (canRevStu  ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.adminStudentRevokeSession(' + s.id + ')" title="قطع فوری نشست فعال">⚡</button> ' : '') +
               (canLockStu ? '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.adminStudentToggle(' + s.id + ')">' + (s.is_active ? 'قفل' : 'باز') + '</button> ' : '') +
               (canDelStu  ? '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.adminStudentDelete(' + s.id + ')">حذف</button>' : '') +
@@ -8287,8 +8655,7 @@
             (anyRowAct ? ('<div class="smc-actions">' +
               (canPrevStu ? '<button type="button" class="btn btn-sky btn-sm" onclick="Portal.previewSpecificStudent(' + s.id + ')">👁️ نمای پنل</button>' : '') +
               (canEditStu ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')">✏️ ویرایش</button>' : '') +
-              (canWordStu ? '<button type="button" class="btn btn-word btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'word\')">📘 Word</button>' : '') +
-              (canPdfStu  ? '<button type="button" class="btn btn-pdf btn-sm" onclick="Portal.exportSingleStudent(' + s.id + ', \'pdf\')">📕 PDF</button>' : '') +
+              ((canWordStu || canPdfStu) ? '<button type="button" class="btn btn-soft btn-sm export-dd-btn" onclick="Portal.openExportMenu(event, \'student_one\', ' + s.id + ')">📤 خروجی / چاپ <span class="dd-caret">▾</span></button>' : '') +
               (canRevStu  ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.adminStudentRevokeSession(' + s.id + ')">⚡ نشست</button>' : '') +
               (canLockStu ? '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.adminStudentToggle(' + s.id + ')">' + (s.is_active ? '🔒 قفل' : '🔓 باز') + '</button>' : '') +
               (canDelStu  ? '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.adminStudentDelete(' + s.id + ')">🗑 حذف</button>' : '') +
@@ -8902,6 +9269,7 @@
     },
 
     selectModuleForUpdate: function (mk) {
+      expandPanelContaining($('upModKey'));
       $('upModKey').value = mk;
       Portal.syncUpdateModShortTitle();
       $('upModVer').focus();
@@ -9445,7 +9813,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v25789_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v26861_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -9477,25 +9845,25 @@
       var t = sel.value;
       if (t === 'master_protective') {
         if (state.masterCodeConfigured) {
-          box.innerHTML = '👑 <b>تغییر رمز حفاظتی مادر:</b> وارد کردن دقیق <b>رمز حفاظتی قبلی</b> الزامی است (کد مدیریت یا رمز گاوصندوق پذیرفته نمی‌شود).';
-          if (curLbl) curLbl.innerHTML = 'رمز حفاظتی مادر قبلی <span class="req">*</span>';
-          if (curInp) curInp.placeholder = 'رمز حفاظتی مادر قبلی...';
+          box.innerHTML = '👑 <b>تغییر رمز مدیر ارشد:</b> وارد کردن دقیق <b>رمز قبلی مدیر ارشد</b> الزامی است (کد مدیریت یا رمز گاوصندوق پذیرفته نمی‌شود).';
+          if (curLbl) curLbl.innerHTML = 'رمز قبلی مدیر ارشد <span class="req">*</span>';
+          if (curInp) curInp.placeholder = 'رمز قبلی مدیر ارشد...';
         } else {
-          box.innerHTML = '👑 <b>اولین ثبت رمز حفاظتی مادر:</b> برای امنیت بالا، ابتدا <b>رمز فعلی گاوصندوق</b> را در کادر اول وارد کنید و رمز حفاظتی مادر جدید (حداقل ۸ کاراکتر) را بسازید.';
+          box.innerHTML = '👑 <b>اولین ثبت رمز مدیر ارشد:</b> برای امنیت بالا، ابتدا <b>رمز فعلی گاوصندوق</b> را در کادر اول وارد کنید و رمز جدید مدیر ارشد (حداقل ۸ کاراکتر) را بسازید.';
           if (curLbl) curLbl.innerHTML = 'رمز فعلی گاوصندوق (برای تأیید اولیه) <span class="req">*</span>';
           if (curInp) curInp.placeholder = 'رمز فعلی گاوصندوق...';
         }
-        if (newLbl) newLbl.innerHTML = 'رمز حفاظتی مادر جدید (حداقل ۸ کاراکتر) <span class="req">*</span>';
+        if (newLbl) newLbl.innerHTML = 'رمز جدید مدیر ارشد (حداقل ۸ کاراکتر) <span class="req">*</span>';
         if (newInp) newInp.placeholder = 'حداقل ۸ کاراکتر ترکیبی...';
       } else if (t === 'vault') {
-        box.innerHTML = '🛡️ برای تغییر رمز گاوصندوق، <b>رمز فعلی گاوصندوق</b> یا <b>رمز حفاظتی مادر</b> را وارد کنید.';
-        if (curLbl) curLbl.innerHTML = 'رمز فعلی گاوصندوق (یا رمز حفاظتی مادر) <span class="req">*</span>';
+        box.innerHTML = '🛡️ برای تغییر رمز گاوصندوق، <b>رمز فعلی گاوصندوق</b> یا <b>رمز مدیر ارشد</b> را وارد کنید.';
+        if (curLbl) curLbl.innerHTML = 'رمز فعلی گاوصندوق (یا رمز مدیر ارشد) <span class="req">*</span>';
         if (curInp) curInp.placeholder = 'رمز فعلی گاوصندوق...';
         if (newLbl) newLbl.innerHTML = 'رمز گاوصندوق جدید (حداقل ۶ کاراکتر) <span class="req">*</span>';
         if (newInp) newInp.placeholder = 'حداقل ۶ کاراکتر...';
       } else {
-        box.innerHTML = '🔑 برای تغییر کد ورود مدیریت، <b>کد فعلی مدیریت</b> یا <b>رمز حفاظتی مادر</b> را وارد کنید.';
-        if (curLbl) curLbl.innerHTML = 'کد فعلی مدیریت (یا رمز حفاظتی مادر) <span class="req">*</span>';
+        box.innerHTML = '🔑 برای تغییر کد ورود مدیریت، <b>کد فعلی مدیریت</b> یا <b>رمز مدیر ارشد</b> را وارد کنید.';
+        if (curLbl) curLbl.innerHTML = 'کد فعلی مدیریت (یا رمز مدیر ارشد) <span class="req">*</span>';
         if (curInp) curInp.placeholder = 'کد فعلی مدیریت...';
         if (newLbl) newLbl.innerHTML = 'کد ورود جدید مدیریت (حداقل ۵ کاراکتر) <span class="req">*</span>';
         if (newInp) newInp.placeholder = 'حداقل ۵ کاراکتر...';
@@ -9594,7 +9962,8 @@
     }
   };
 
-  document.addEventListener('click', function () { Portal.closeJalaliPicker(); Portal.closeMsgCleanupCal(); Portal.closeStuProfCal(); });
+  document.addEventListener('click', function () { Portal.closeJalaliPicker(); Portal.closeMsgCleanupCal(); Portal.closeStuProfCal(); Portal.closeExportMenu(); });
+  window.addEventListener('resize', function () { Portal.closeExportMenu(); });
   window.addEventListener('popstate', function () {
     if (document.body.classList.contains('module-fullscreen-active')) {
       state.moduleHistoryPushed = false;

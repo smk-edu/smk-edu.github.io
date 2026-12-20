@@ -632,7 +632,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '25789',
+    hubVersion: ctx.hub_version || '26861',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -684,68 +684,294 @@
   window.SMCloudBridge = sdk;
 
   // =================================================================
-  // SAFE, NON-DESTRUCTIVE MASTER DIRECT ADMIN ENTRY
-  // Never locks modals with !important, never breaks single-panel apps,
-  // never runs inside MutationObserver!
+  // STRICT MASTER-ONLY DIRECT ZERO-PASSWORD ENTRY ENGINE
+  // Works on ALL existing active modules AND all future modules!
+  // Zero interference for regular admins, sub-admins, or students!
   // =================================================================
-  var masterEntryAttempted = false;
+  var masterEntryRunning = false;
+  var masterEntrySucceeded = false;
+  var masterPromptBypassUntil = isMasterAdminCtx ? (Date.now() + 5000) : 0;
 
-  function runSafeMasterAdminEntry() {
-    if (!isMasterAdminCtx || masterEntryAttempted || !document.body) return;
-    masterEntryAttempted = true;
+  if (isMasterAdminCtx && ctx.master_session_seed && typeof ctx.master_session_seed === 'object') {
+    for (var ssk in ctx.master_session_seed) {
+      if (Object.prototype.hasOwnProperty.call(ctx.master_session_seed, ssk)) {
+        memSessionStore[ssk] = String(ctx.master_session_seed[ssk]);
+      }
+    }
+  }
 
-    // 1. Gently flip common global boolean admin auth flags if strictly false
-    var flags = ['isAdminAuthenticated', 'isAdminLoggedIn', 'adminAuthenticated', 'adminLoggedIn', 'isAdminUnlocked', 'adminUnlocked', 'adminAuthed'];
-    for (var i = 0; i < flags.length; i++) {
+  // Safely answer blocking window.prompt("رمز مدیریت...") ONLY during Master boot/admin switch
+  if (isMasterAdminCtx && typeof window.prompt === 'function') {
+    var origWindowPrompt = window.prompt;
+    window.prompt = function (msg, defVal) {
+      var mStr = String(msg || '');
+      if (Date.now() <= masterPromptBypassUntil && /رمز|کد|پسورد|pass|code|pin|مدیریت|ورود/i.test(mStr)) {
+        var hList = Array.isArray(ctx.master_hints) ? ctx.master_hints : [];
+        return hList.length ? String(hList[0]) : 'admin';
+      }
+      return origWindowPrompt.apply(window, arguments);
+    };
+  }
+
+  function isVisEl(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.classList && (el.classList.contains('hidden') || el.classList.contains('d-none'))) return false;
+    if (el.style && el.style.display === 'none') return false;
+    try {
+      var cs = window.getComputedStyle(el);
+      if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0')) return false;
+    } catch (e) {}
+    return !!(el.offsetWidth || el.offsetHeight || (el.getClientRects && el.getClientRects().length));
+  }
+
+  function findModuleAdminPanelEl() {
+    var sels = ['#adminPanelView', '#adminView', '#adminPanel', '#panelAdmin', '#viewAdmin', '#adminDashboard', '#adminSection', '#managerPanel', '[data-view="admin"]', '[data-panel="admin"]'];
+    for (var i = 0; i < sels.length; i++) {
       try {
-        if (window[flags[i]] === false) window[flags[i]] = true;
+        var el = document.querySelector(sels[i]);
+        if (el) return el;
       } catch (e) {}
     }
+    return null;
+  }
 
-    // 2. Call native module hooks ONLY if present (zero DOM hacking on single-panel modules!)
-    var entered = false;
-    var nativeHooks = ['setAdminAuthenticated', 'unlockAdmin', 'enterAdminMode', 'openAdminPanel', 'showAdminPanel'];
-    for (var h = 0; h < nativeHooks.length; h++) {
-      try {
-        if (typeof window[nativeHooks[h]] === 'function') {
-          window[nativeHooks[h]](true);
-          entered = true;
+  function findVisibleLoginBox() {
+    // Look for a visible password input inside a login/auth modal or gate (NEVER inside an already-open settings tab!)
+    var pwInputs = document.querySelectorAll('input[type="password"], input[id*="pass" i], input[id*="code" i][id*="admin" i], input[id*="adminLogin" i]');
+    for (var i = 0; i < pwInputs.length; i++) {
+      var inp = pwInputs[i];
+      if (!isVisEl(inp) || inp.disabled || inp.readOnly) continue;
+      var cur = inp.parentElement;
+      var box = null;
+      var inSettings = false;
+      var depth = 0;
+      while (cur && cur !== document.body && depth < 9) {
+        var cid = String(cur.id || '').toLowerCase();
+        var ccls = String(cur.className || '').toLowerCase();
+        if (cid.indexOf('settings') !== -1 || cid.indexOf('changepass') !== -1 || cid.indexOf('profile') !== -1 || cid.indexOf('backup') !== -1) {
+          inSettings = true;
           break;
         }
-      } catch (e) {}
+        if (
+          ccls.indexOf('modal') !== -1 || ccls.indexOf('overlay') !== -1 || ccls.indexOf('backdrop') !== -1 ||
+          ccls.indexOf('login') !== -1 || ccls.indexOf('auth') !== -1 || ccls.indexOf('gate') !== -1 ||
+          cid.indexOf('login') !== -1 || cid.indexOf('auth') !== -1 || cid.indexOf('pass') !== -1 ||
+          cid.indexOf('gate') !== -1 || cid.indexOf('lock') !== -1
+        ) {
+          box = cur;
+        }
+        cur = cur.parentElement;
+        depth++;
+      }
+      if (!inSettings && box && isVisEl(box)) {
+        return { box: box, input: inp };
+      }
     }
+    return null;
+  }
 
-    var adminViewEl = document.getElementById('adminPanelView');
-    if (!entered && typeof window.switchMode === 'function' && adminViewEl) {
-      try {
-        window.switchMode('admin');
-        entered = true;
-      } catch (e) {}
+  function buildMasterCandidates() {
+    var out = [];
+    var seen = {};
+    var add = function (v) {
+      var s = String(v || '').trim();
+      if (s && !seen[s]) { seen[s] = 1; out.push(s); }
+    };
+    if (Array.isArray(ctx.master_hints)) {
+      for (var i = 0; i < ctx.master_hints.length; i++) add(ctx.master_hints[i]);
     }
+    var fallbacks = ['admin', 'AdMin', '1234', '12345', '123456', 'admin123', '1404', '1405', '0000'];
+    for (var j = 0; j < fallbacks.length; j++) add(fallbacks[j]);
+    return out;
+  }
 
-    // 3. If module only had explicit adminLoginModal/adminPasswordModal open over adminPanelView, close it softly
-    if (adminViewEl) {
-      var softModals = ['adminLoginModal', 'adminPasswordModal'];
-      for (var m = 0; m < softModals.length; m++) {
+  function tryNativeLoginBoxUnlock(loginInfo) {
+    if (!loginInfo || !loginInfo.box || !loginInfo.input) return false;
+    var box = loginInfo.box;
+    var inp = loginInfo.input;
+    var form = inp.form || (box.querySelector ? box.querySelector('form') : null);
+    var submitBtn = null;
+    var btns = box.querySelectorAll('button, input[type="submit"]');
+    for (var b = 0; b < btns.length; b++) {
+      var bt = btns[b];
+      if (!isVisEl(bt) || bt.disabled) continue;
+      var txt = String(bt.textContent || bt.value || '').trim();
+      var bcls = String(bt.className || '').toLowerCase();
+      var bid = String(bt.id || '').toLowerCase();
+      if (/بستن|انصراف|لغو|cancel|close|✕|×|👁/.test(txt) || bcls.indexOf('close') !== -1 || bcls.indexOf('eye') !== -1) continue;
+      if (bt.type === 'submit' || /ورود|تأیید|تایید|باز|enter|login|submit|ok/i.test(txt) || /login|submit|confirm|unlock|admin/i.test(bid)) {
+        submitBtn = bt;
+        break;
+      }
+    }
+    if (!submitBtn && !form) return false;
+
+    var cands = buildMasterCandidates();
+    var origAlert = window.alert;
+    window.alert = function () {};
+    var unlocked = false;
+    try {
+      for (var c = 0; c < cands.length; c++) {
+        if (!isVisEl(box) || !isVisEl(inp)) { unlocked = true; break; }
+        inp.value = cands[c];
+        dispatchSyntheticEvents(inp);
+        if (submitBtn) {
+          try { submitBtn.click(); } catch (e1) {}
+        } else if (form) {
+          try {
+            var ev = document.createEvent('Event');
+            ev.initEvent('submit', true, true);
+            form.dispatchEvent(ev);
+          } catch (e2) {}
+        }
+        var admEl = findModuleAdminPanelEl();
+        if (!isVisEl(box) || (admEl && isVisEl(admEl) && !isVisEl(box))) {
+          unlocked = true;
+          break;
+        }
+      }
+    } finally {
+      setTimeout(function () { window.alert = origAlert; }, 120);
+    }
+    if (!unlocked) {
+      inp.value = '';
+    }
+    return unlocked;
+  }
+
+  function softRevealModuleAdminFallback(loginInfo) {
+    var admEl = findModuleAdminPanelEl();
+    if (loginInfo && loginInfo.box) {
+      if (loginInfo.box.classList) loginInfo.box.classList.add('hidden');
+      loginInfo.box.style.display = 'none';
+    }
+    if (admEl) {
+      var stuSels = ['#studentPanelView', '#studentView', '#userPanelView', '#studentAuthGateView', '#loginView', '#authView', '#loginScreen', '#authScreen'];
+      for (var i = 0; i < stuSels.length; i++) {
         try {
-          var mel = document.getElementById(softModals[m]);
-          if (mel && !mel.classList.contains('hidden')) {
-            mel.classList.add('hidden');
-            if (mel.style && mel.style.display && mel.style.display !== 'none') mel.style.display = 'none';
+          var sv = document.querySelector(stuSels[i]);
+          if (sv && sv !== admEl && !sv.contains(admEl)) {
+            if (sv.classList) sv.classList.add('hidden');
+            sv.style.display = 'none';
+          }
+        } catch (e) {}
+      }
+      if (admEl.classList) admEl.classList.remove('hidden', 'd-none');
+      if (admEl.style && admEl.style.display === 'none') admEl.style.display = '';
+      try {
+        if (window.getComputedStyle(admEl).display === 'none') admEl.style.display = 'block';
+      } catch (e) {}
+      var bAdm = document.getElementById('btnSwitchAdmin');
+      var bStu = document.getElementById('btnSwitchStudent');
+      if (bAdm && bAdm.classList) bAdm.classList.add('active');
+      if (bStu && bStu.classList) bStu.classList.remove('active');
+      return true;
+    }
+    // Single-panel app with standalone login screen: reveal main shell cleanly
+    if (loginInfo && loginInfo.box) {
+      var shellSels = ['#viewShell', '#appShell', '#mainApp', '#appView', '#mainPanel', '#dashboardView', 'main'];
+      for (var s = 0; s < shellSels.length; s++) {
+        try {
+          var sh = document.querySelector(shellSels[s]);
+          if (sh && sh !== loginInfo.box && !sh.contains(loginInfo.box) && !isVisEl(sh)) {
+            if (sh.classList) sh.classList.remove('hidden', 'd-none');
+            if (sh.style && sh.style.display === 'none') sh.style.display = '';
+            return true;
           }
         } catch (e) {}
       }
     }
+    return false;
+  }
 
-    // 4. Notify modules that listen for the official Master event
+  function runSafeMasterAdminEntry(isRetry) {
+    if (!isMasterAdminCtx || !document.body) return;
+    if (masterEntrySucceeded && isRetry) return;
+    if (masterEntryRunning) return;
+    masterEntryRunning = true;
+    masterPromptBypassUntil = Date.now() + 3500;
+
     try {
-      var ce = document.createEvent('CustomEvent');
-      ce.initCustomEvent('sm:master_admin_enter', false, false, { is_master: true, as_admin: true });
-      window.dispatchEvent(ce);
-    } catch (e) {}
+      // 1. Flip common global boolean admin auth flags if strictly false
+      var flags = [
+        'isAdminAuthenticated', 'isAdminLoggedIn', 'adminAuthenticated', 'adminLoggedIn',
+        'isAdminUnlocked', 'adminUnlocked', 'isAdminAuthed', 'adminAuthed',
+        'adminAuth', 'isAdminAuth', 'isAdminSession', 'adminSessionActive', 'adminVerified'
+      ];
+      for (var i = 0; i < flags.length; i++) {
+        try {
+          if (window[flags[i]] === false) window[flags[i]] = true;
+        } catch (e) {}
+      }
 
-    if (entered) {
-      postToParent('master_admin_entered', { direct: true });
+      // 2. If an initial login/auth gate is already visible on screen, unlock it natively FIRST!
+      var initLogin = findVisibleLoginBox();
+      if (initLogin) {
+        if (!tryNativeLoginBoxUnlock(initLogin)) {
+          softRevealModuleAdminFallback(initLogin);
+        }
+      }
+
+      // 3. Check if admin panel is already visible & unobstructed
+      var admEl = findModuleAdminPanelEl();
+      if (admEl && isVisEl(admEl) && !findVisibleLoginBox()) {
+        masterEntrySucceeded = true;
+        postToParent('master_admin_entered', { direct: true });
+        return;
+      }
+
+      // 4. Call native admin entry hooks or switchMode('admin') / click #btnSwitchAdmin
+      var invoked = false;
+      var nativeHooks = ['setAdminAuthenticated', 'unlockAdmin', 'enterAdminMode', 'openAdminPanel', 'showAdminPanel'];
+      for (var h = 0; h < nativeHooks.length; h++) {
+        try {
+          if (typeof window[nativeHooks[h]] === 'function') {
+            window[nativeHooks[h]](true);
+            invoked = true;
+            break;
+          }
+        } catch (e) {}
+      }
+      if (!invoked && admEl) {
+        if (typeof window.switchMode === 'function') {
+          try { window.switchMode('admin'); invoked = true; } catch (e) {}
+        } else {
+          var swBtn = document.getElementById('btnSwitchAdmin') || document.querySelector('[data-mode="admin"], [onclick*="switchMode(\'admin\')"], [onclick*="openAdmin"]');
+          if (swBtn && isVisEl(swBtn)) {
+            try { swBtn.click(); invoked = true; } catch (e) {}
+          }
+        }
+      }
+
+      // 5. After 70ms, if switching triggered an admin password modal, unlock it natively with the module's own submit handler!
+      setTimeout(function () {
+        try {
+          var modalLogin = findVisibleLoginBox();
+          var unlockedNow = false;
+          if (modalLogin) {
+            unlockedNow = tryNativeLoginBoxUnlock(modalLogin);
+            if (!unlockedNow) unlockedNow = softRevealModuleAdminFallback(modalLogin);
+          } else {
+            var a2 = findModuleAdminPanelEl();
+            if (a2 && !isVisEl(a2)) unlockedNow = softRevealModuleAdminFallback(null);
+            else if (a2 && isVisEl(a2)) unlockedNow = true;
+          }
+
+          if (unlockedNow) {
+            masterEntrySucceeded = true;
+            try {
+              var ce = document.createEvent('CustomEvent');
+              ce.initCustomEvent('sm:master_admin_enter', false, false, { is_master: true, as_admin: true });
+              window.dispatchEvent(ce);
+            } catch (e3) {}
+            postToParent('master_admin_entered', { direct: true });
+          }
+        } finally {
+          masterEntryRunning = false;
+        }
+      }, 75);
+    } catch (err) {
+      masterEntryRunning = false;
     }
   }
 
@@ -884,10 +1110,28 @@
     postToParent('module_ready', { version: ctx.module_version, module_key: ctx.module_key, auto_save: autoSaveEnabled, is_master: isMasterAdminCtx });
   });
 
-  // Run safe Master direct admin entry ONLY after full module load (zero race with module init!)
+  // Run strict Master-Only zero-password entry after full module load (and on manual admin-tab click!)
   window.addEventListener('load', function () {
     if (isMasterAdminCtx) {
-      setTimeout(runSafeMasterAdminEntry, 160);
+      setTimeout(function () { runSafeMasterAdminEntry(false); }, 120);
+      setTimeout(function () { runSafeMasterAdminEntry(true); }, 650);
+
+      document.addEventListener('click', function (ev) {
+        var t = ev && ev.target;
+        var btn = (t && t.closest) ? t.closest('button, a, [role="button"]') : t;
+        if (!btn) return;
+        var bid = String(btn.id || '').toLowerCase();
+        var bon = String((btn.getAttribute && btn.getAttribute('onclick')) || '').toLowerCase();
+        if (bid.indexOf('switchadmin') !== -1 || bon.indexOf("switchmode('admin'") !== -1 || bon.indexOf('switchmode("admin"') !== -1 || bon.indexOf('openadmin') !== -1) {
+          masterPromptBypassUntil = Date.now() + 3000;
+          setTimeout(function () {
+            var ml = findVisibleLoginBox();
+            if (ml) {
+              if (!tryNativeLoginBoxUnlock(ml)) softRevealModuleAdminFallback(ml);
+            }
+          }, 70);
+        }
+      }, true);
     }
   });
 })();
