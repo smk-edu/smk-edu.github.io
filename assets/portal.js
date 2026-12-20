@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '27191';
+  var HUB_FRONTEND_VERSION = '27598';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -210,6 +210,7 @@
     apSaving: false,
     draftLogoDataUrl: '',
     draftNewModLogo: '',
+    draftNewModFile: null,
     draftEditModLogo: '',
     draftUpModLogo: '',
     hubApiVersion: '—',
@@ -954,6 +955,183 @@
   }
 
   // Smart HTML Metadata Extractor (auto-fills Persian title, subtitle, English key, version, icon, color & admin hide list)
+  function transliterateFaWordToEn(word) {
+    var s = String(word || '')
+      .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+      .replace(/[\u200c\u064b-\u065f]/g, '').trim();
+    var map = {
+      'آ': 'a', 'ا': 'a', 'أ': 'a', 'إ': 'e', 'ب': 'b', 'پ': 'p', 'ت': 't', 'ث': 's',
+      'ج': 'j', 'چ': 'ch', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'z', 'ر': 'r', 'ز': 'z',
+      'ژ': 'zh', 'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'z', 'ط': 't', 'ظ': 'z', 'ع': 'a',
+      'غ': 'gh', 'ف': 'f', 'ق': 'gh', 'ک': 'k', 'گ': 'g', 'ل': 'l', 'م': 'm', 'ن': 'n',
+      'و': 'o', 'ه': 'h', 'ی': 'i', 'ئ': 'i', 'ء': ''
+    };
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (/[a-zA-Z0-9]/.test(ch)) out += ch.toLowerCase();
+      else if (Object.prototype.hasOwnProperty.call(map, ch)) out += map[ch];
+    }
+    return out.replace(/[^a-z0-9]/g, '').slice(0, 14);
+  }
+
+  function extractCleanEnglishSlug(rawStr) {
+    var s = toEn(String(rawStr || '')).replace(/\.[^.]+$/, '');
+    var rawTokens = s.match(/[a-zA-Z][a-zA-Z0-9]*/g) || [];
+    var noise = {
+      open: 1, source: 1, opensource: 1, portable: 1, editable: 1, sourceeditable: 1,
+      final: 1, fixed: 1, fix: 1, new: 1, backup: 1, copy: 1, html: 1, htm: 1,
+      smvault: 1, app: 1, system: 1, sys: 1, web: 1, site: 1, portal: 1, hub: 1,
+      panel: 1, version: 1, ver: 1, build: 1, release: 1, stable: 1, full: 1,
+      complete: 1, smart: 1, samane: 1, gh: 1, github: 1, supabase: 1, iran: 1,
+      php: 1, fa: 1, rtl: 1, ui: 1, ux: 1, mod: 1, module: 1, file: 1, test: 1, demo: 1
+    };
+    var clean = [];
+    for (var i = 0; i < rawTokens.length; i++) {
+      var tk = rawTokens[i].toLowerCase();
+      if (/^v[0-9]+$/.test(tk) || /^[0-9]+$/.test(tk)) continue;
+      tk = tk.replace(/v[0-9]{2,}$/i, '').replace(/[0-9]{3,}$/, '');
+      if (tk.length < 3 || noise[tk]) continue;
+      if (clean.indexOf(tk) === -1) clean.push(tk);
+      if (clean.length >= 2) break;
+    }
+    return clean.join('_').slice(0, 20).replace(/^_+|_+$/g, '');
+  }
+
+  function ensureUniqueModuleKey(baseKey) {
+    var clean = String(baseKey || '').toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24);
+    if (clean.length < 2 || !/^[a-z]/.test(clean)) clean = 'mod_' + (clean || String(Date.now()).slice(-4));
+    var existing = {};
+    for (var i = 0; i < (state.modules || []).length; i++) {
+      existing[state.modules[i].module_key] = true;
+    }
+    var finalKey = clean;
+    var suffix = 2;
+    while (existing[finalKey]) {
+      finalKey = clean.slice(0, 20) + '_' + suffix;
+      suffix++;
+    }
+    return finalKey;
+  }
+
+  function suggestSmartModuleIdentity(titleRaw, fileNameRaw) {
+    var title = String(titleRaw || '').trim();
+    var fn = String(fileNameRaw || '').trim();
+    var normFa = title
+      .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+      .replace(/[\u200c\-–—_.,،:()\[\]{}«»]+/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+
+    var out = { key: '', icon: '', color: '' };
+
+    // 1. Check explicit concise English brand name in title (e.g., "(FitPro)", "ChessMaster")
+    var enFromTitle = extractCleanEnglishSlug(title);
+    var enFromFile  = extractCleanEnglishSlug(fn);
+
+    // 2. Semantic Persian -> concise English dictionary (phrases first, then core nouns)
+    var dict = [
+      { re: /فیت\s*پرو/,                     en: 'fitpro',      icon: '🏋️', color: 'emerald' },
+      { re: /روانشناسی/,                     en: 'psychology',  icon: '🧭', color: 'purple' },
+      { re: /هدایت\s*تحصیلی/,                en: 'guidance',    icon: '🧭', color: 'purple' },
+      { re: /ارزیابی\s*شناختی|شناختی|ارزیابی/, en: 'assessment',  icon: '🧠', color: 'indigo' },
+      { re: /تربیتی|رفتاری/,                 en: 'tarbiati',    icon: '🌱', color: 'indigo' },
+      { re: /مطالعاتی|برنامه\s*مطالعه|مطالعه/, en: 'study_plan',  icon: '📅', color: 'emerald' },
+      { re: /آزمون\s*ساز|آزمون|امتحان|کوئیز/, en: 'exam',        icon: '📝', color: 'sky' },
+      { re: /جلسه\s*ساز|جلسات|جلسه|نوبت\s*دهی/, en: 'meeting',    icon: '🤝', color: 'amber' },
+      { re: /حضور\s*و\s*غیاب|حضور|غیاب/,     en: 'attendance',  icon: '📋', color: 'sky' },
+      { re: /شطرنج/,                         en: 'chess',       icon: '♟️', color: 'indigo' },
+      { re: /بدنسازی|تناسب\s*اندام|باشگاه|ورزشی|ورزش/, en: 'fitness', icon: '💪', color: 'emerald' },
+      { re: /تغذیه|رژیم|کالری/,              en: 'nutrition',   icon: '🥗', color: 'emerald' },
+      { re: /فوتبال/,                        en: 'football',    icon: '⚽', color: 'emerald' },
+      { re: /مشاوره|مشاور/,                  en: 'counseling',  icon: '💬', color: 'purple' },
+      { re: /کارنامه|نمرات|نمره/,            en: 'grades',      icon: '📊', color: 'indigo' },
+      { re: /کتابخانه|کتاب|جزوه/,            en: 'library',     icon: '📚', color: 'amber' },
+      { re: /تکلیف|تکالیف/,                  en: 'homework',    icon: '✍️', color: 'sky' },
+      { re: /حسابداری|مالی|بودجه|فاکتور/,    en: 'finance',     icon: '💰', color: 'emerald' },
+      { re: /فروشگاه|فروش|انبار|سفارش/,      en: 'shop',        icon: '🛒', color: 'amber' },
+      { re: /عطر|ادکلن|اسانس/,               en: 'perfume',     icon: '🧴', color: 'purple' },
+      { re: /کافه|قهوه/,                     en: 'cafe',        icon: '☕', color: 'amber' },
+      { re: /تقویم|یادآور|وظایف|کارها/,      en: 'tasks',       icon: '✅', color: 'emerald' },
+      { re: /پزشکی|سلامت|درمان|بهداشت/,      en: 'health',      icon: '🩺', color: 'rose' },
+      { re: /نظرسنجی|پرسشنامه|فرم\s*ساز/,    en: 'survey',      icon: '📄', color: 'indigo' },
+      { re: /قرعه\s*کشی|مسابقه/,             en: 'contest',     icon: '🏆', color: 'amber' },
+      { re: /گزارش|آمار|تحلیل|داشبورد/,      en: 'analytics',   icon: '📈', color: 'indigo' },
+      { re: /پرونده|بایگانی|اسناد/,           en: 'archive',     icon: '🗂️', color: 'indigo' },
+      { re: /پیام|گفتگو|ارتباط/,             en: 'messages',    icon: '💬', color: 'sky' },
+      { re: /اخبار|اطلاعیه/,                 en: 'news',        icon: '📰', color: 'sky' },
+      { re: /تایمر|پومودورو|کرنومتر/,        en: 'timer',       icon: '⏱️', color: 'amber' },
+      { re: /ماشین\s*حساب|محاسبه/,           en: 'calc',        icon: '🧮', color: 'sky' },
+      { re: /مترجم|ترجمه|لغت|زبان/,          en: 'translate',   icon: '🌐', color: 'sky' },
+      { re: /موسیقی|آهنگ/,                   en: 'music',       icon: '🎵', color: 'purple' },
+      { re: /طراحی|گرافیک|پوستر/,            en: 'design',      icon: '🎨', color: 'rose' },
+      { re: /ریاضی|حسابان|گسسته/,            en: 'math',        icon: '📐', color: 'indigo' },
+      { re: /فیزیک/,                         en: 'physics',     icon: '⚛️', color: 'sky' },
+      { re: /شیمی/,                          en: 'chemistry',   icon: '🧪', color: 'emerald' },
+      { re: /زیست/,                          en: 'biology',     icon: '🧬', color: 'emerald' },
+      { re: /ادبیات|فارسی/,                  en: 'persian',     icon: '📖', color: 'amber' },
+      { re: /عربی/,                          en: 'arabic',      icon: '📖', color: 'emerald' },
+      { re: /جامعه\s*شناسی|اجتماعی/,         en: 'sociology',   icon: '🌍', color: 'purple' },
+      { re: /بازی|سرگرمی/,                   en: 'game',        icon: '🎮', color: 'purple' },
+      { re: /کلاس|آموزش/,                    en: 'edu',         icon: '🎓', color: 'indigo' },
+      { re: /والدین|اولیا/,                  en: 'parents',     icon: '👪', color: 'emerald' },
+      { re: /معلم|دبیر|استاد/,               en: 'teachers',    icon: '🏫', color: 'indigo' }
+    ];
+
+    var matchedParts = [];
+    for (var d = 0; d < dict.length; d++) {
+      if (dict[d].re.test(normFa)) {
+        if (!out.icon) { out.icon = dict[d].icon; out.color = dict[d].color; }
+        if (matchedParts.indexOf(dict[d].en) === -1) matchedParts.push(dict[d].en);
+        if (matchedParts.length >= 2) break;
+      }
+    }
+
+    // Decide best concise English key:
+    // - If title explicitly includes a clean English brand (e.g., FitPro, ExamPro) -> prefer it!
+    // - Else if filename has a clean English brand (not just v9653/html) -> prefer it if it matches or is brand-like!
+    // - Else use semantic Persian->English translation (1 concise word, or 2 short words <= 18 chars)
+    // - Else transliterate the meaningful Persian words (Finglish) cleanly!
+    var baseKey = '';
+    if (enFromTitle && enFromTitle.length >= 3) {
+      baseKey = enFromTitle;
+    } else if (enFromFile && enFromFile.length >= 3) {
+      baseKey = enFromFile;
+    } else if (matchedParts.length > 0) {
+      if (matchedParts.length >= 2 && (matchedParts[0].length + matchedParts[1].length + 1) <= 18 && matchedParts[0].indexOf('_') === -1 && matchedParts[1].indexOf('_') === -1) {
+        baseKey = matchedParts[0] + '_' + matchedParts[1];
+      } else {
+        baseKey = matchedParts[0];
+      }
+    } else if (normFa) {
+      var stopFa = {
+        'سامانه': 1, 'سیستم': 1, 'برنامه': 1, 'نرم': 1, 'افزار': 1, 'اپلیکیشن': 1,
+        'پلتفرم': 1, 'هوشمند': 1, 'جامع': 1, 'پیشرفته': 1, 'تخصصی': 1, 'حرفه': 1,
+        'ای': 1, 'کامل': 1, 'آنلاین': 1, 'وب': 1, 'مدیریت': 1, 'مرکز': 1, 'آکادمی': 1,
+        'بخش': 1, 'دبیرستان': 1, 'مدرسه': 1, 'پسرانه': 1, 'دخترانه': 1, 'دوره': 1,
+        'اول': 1, 'دوم': 1, 'جدید': 1, 'نسخه': 1, 'ویژه': 1, 'و': 1, 'در': 1, 'به': 1, 'از': 1, 'با': 1, 'برای': 1
+      };
+      var words = normFa.split(' ');
+      var trParts = [];
+      for (var w = 0; w < words.length; w++) {
+        var wd = words[w];
+        if (!wd || wd.length < 2 || stopFa[wd] || /^[0-9۰-۹]+$/.test(wd)) continue;
+        var lat = transliterateFaWordToEn(wd);
+        if (lat && lat.length >= 2) {
+          trParts.push(lat);
+          if (trParts.length >= 2) break;
+        }
+      }
+      baseKey = trParts.join('_').slice(0, 20);
+    }
+
+    if (!baseKey || baseKey.length < 2) {
+      baseKey = 'sys_' + String(Date.now()).slice(-4);
+    }
+    out.key = ensureUniqueModuleKey(baseKey);
+    return out;
+  }
+
+
   function extractModuleMetaFromHtml(fileName, htmlText) {
     var txt = String(htmlText || '');
     var fn = String(fileName || '');
@@ -1057,41 +1235,11 @@
       res.subtitle = 'بخش آموزشی متصل به سامانه جامع هوشمند';
     }
 
-    // 4. Smart Unique English Key + Icon + Color Theme
-    var baseKey = '';
-    if (res.title.indexOf('شناختی') !== -1 || res.title.indexOf('ارزیابی') !== -1 || /v41/i.test(fn)) {
-      baseKey = 'assessment';
-      res.icon = '🧠';
-      res.color_theme = 'indigo';
-    } else if (res.title.indexOf('مطالعه') !== -1 || res.title.indexOf('مطالعاتی') !== -1 || /motaleati|barname|planner/i.test(fn)) {
-      baseKey = 'planner';
-      res.icon = '📅';
-      res.color_theme = 'emerald';
-    } else if (res.title.indexOf('آزمون') !== -1 || /exam|quiz|test/i.test(fn)) {
-      baseKey = 'exam_studio';
-      res.icon = '📝';
-      res.color_theme = 'sky';
-    } else if (res.title.indexOf('مشاوره') !== -1 || /counsel/i.test(fn)) {
-      baseKey = 'counseling';
-      res.icon = '💬';
-      res.color_theme = 'purple';
-    } else {
-      baseKey = toEn(fn).replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24);
-      if (baseKey.length < 3) baseKey = 'sys_' + String(Date.now()).slice(-4);
-    }
-
-    // Ensure English key does not collide with an already connected module!
-    var existingKeys = {};
-    for (var i = 0; i < (state.modules || []).length; i++) {
-      existingKeys[state.modules[i].module_key] = true;
-    }
-    var finalKey = baseKey;
-    var suffix = 2;
-    while (existingKeys[finalKey]) {
-      finalKey = baseKey + '_' + suffix;
-      suffix++;
-    }
-    res.module_key = finalKey;
+    // 4. Smart Concise Meaningful English Key + Icon + Color Theme
+    var sug = suggestSmartModuleIdentity(res.title, fn);
+    res.module_key = sug.key;
+    if (sug.icon) res.icon = sug.icon;
+    if (sug.color) res.color_theme = sug.color;
 
     // 4b. Auto-extract real embedded logo image from inside the HTML system!
     res.logo_data_url = extractEmbeddedLogoClient(txt);
@@ -1889,7 +2037,8 @@
     newModShortTitleHint: 1, emShortTitleHint: 1, upModShortTitleHint: 1,
     modLoadIcon: 1, modLoadModePill: 1, modLoadTitle: 1, modLoadStatus: 1,
     iframeRoleBadge: 1, smExportMenuPop: 1,
-    vpModalIcon: 1, vpModalTitle: 1, vpModalDesc: 1, btnVpModalConfirm: 1
+    vpModalIcon: 1, vpModalTitle: 1, vpModalDesc: 1, btnVpModalConfirm: 1,
+    newModDropIcon: 1, newModDropTitle: 1, newModDropSub: 1, newModDropBadge: 1, newModKeyHint: 1
   };
 
   function hashTextKey(str) {
@@ -9295,6 +9444,35 @@
       if (shortEl && shortEl.dataset.manual !== '1') {
         shortEl.value = defShort;
       }
+      if (isNew) {
+        var keyEl = $('newModKey');
+        var kHint = $('newModKeyHint');
+        var srcFileName = state.draftNewModFile ? state.draftNewModFile.name : '';
+        var autoKey = titleVal ? suggestSmartModuleIdentity(titleVal, srcFileName).key : '';
+        if (kHint) kHint.textContent = autoKey ? ('شناسه خودکار: ' + autoKey) : 'شناسه خودکار: —';
+        if (keyEl && keyEl.dataset.manual !== '1') {
+          keyEl.value = autoKey;
+        }
+      }
+    },
+
+    onModKeyInput: function () {
+      var el = $('newModKey');
+      if (el) el.dataset.manual = el.value.trim() ? '1' : '0';
+    },
+
+    resetModKeyToAuto: function () {
+      var keyEl = $('newModKey');
+      var titleEl = $('newModTitle');
+      var kHint = $('newModKeyHint');
+      var titleVal = titleEl ? titleEl.value.trim() : '';
+      var srcFileName = state.draftNewModFile ? state.draftNewModFile.name : '';
+      var autoKey = (titleVal || srcFileName) ? suggestSmartModuleIdentity(titleVal, srcFileName).key : '';
+      if (keyEl) {
+        keyEl.value = autoKey;
+        keyEl.dataset.manual = '0';
+      }
+      if (kHint) kHint.textContent = autoKey ? ('شناسه خودکار: ' + autoKey) : 'شناسه خودکار: —';
     },
 
     onModShortTitleInput: function (which) {
@@ -9516,14 +9694,95 @@
       }
     },
 
+    onNewModDragOver: function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var dz = $('newModDropZone');
+      if (dz) dz.classList.add('is-dragover');
+      if ($('newModDropIcon') && !state.draftNewModFile) $('newModDropIcon').textContent = '📥';
+    },
+
+    onNewModDragLeave: function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var dz = $('newModDropZone');
+      if (dz && ev && ev.relatedTarget && dz.contains(ev.relatedTarget)) return;
+      if (dz) dz.classList.remove('is-dragover');
+      if ($('newModDropIcon') && !state.draftNewModFile) $('newModDropIcon').textContent = '📂';
+    },
+
+    onNewModFileDrop: function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var dz = $('newModDropZone');
+      if (dz) dz.classList.remove('is-dragover');
+      var files = ev && ev.dataTransfer && ev.dataTransfer.files;
+      if (!files || !files[0]) return;
+      var file = files[0];
+      // Sync into file input when browser supports DataTransfer constructor
+      try {
+        if (typeof DataTransfer === 'function' && $('newModFile')) {
+          var dt = new DataTransfer();
+          dt.items.add(file);
+          $('newModFile').files = dt.files;
+        }
+      } catch (e) {}
+      Portal.processNewModFile(file);
+    },
+
+    clearNewModFile: function () {
+      state.draftNewModFile = null;
+      if ($('newModFile')) $('newModFile').value = '';
+      var dz = $('newModDropZone');
+      if (dz) dz.classList.remove('has-file', 'is-dragover');
+      if ($('newModDropIcon')) $('newModDropIcon').textContent = '📂';
+      if ($('newModDropTitle')) $('newModDropTitle').textContent = 'فایل سامانه (.html یا .smvault) را بکشید و اینجا رها کنید';
+      if ($('newModDropSub')) $('newModDropSub').textContent = 'یا برای انتخاب فایل از دستگاه کلیک کنید — عنوان، لوگو، نسخه و شناسه انگلیسی به‌طور خودکار شناسایی می‌شوند';
+      if ($('newModDropBadge')) {
+        $('newModDropBadge').className = 'pill pill-indigo';
+        $('newModDropBadge').textContent = 'انتخاب فایل';
+      }
+      if ($('btnClearNewModFile')) $('btnClearNewModFile').classList.add('hidden');
+      if ($('newModAutoInspectBox')) $('newModAutoInspectBox').classList.add('hidden');
+    },
+
     handleNewModFileSelected: function (ev) {
-      var fi = ev.target;
-      var box = $('newModAutoInspectBox');
+      var fi = ev && ev.target;
       if (!fi || !fi.files || !fi.files[0]) {
-        if (box) box.classList.add('hidden');
+        Portal.clearNewModFile();
         return;
       }
-      var file = fi.files[0];
+      Portal.processNewModFile(fi.files[0]);
+    },
+
+    processNewModFile: function (file) {
+      var box = $('newModAutoInspectBox');
+      if (!file) {
+        Portal.clearNewModFile();
+        return;
+      }
+      if (!/\.(html|htm|smvault)$/i.test(file.name || '')) {
+        var extErr = 'فرمت فایل نامعتبر است. لطفاً فایل .html یا .smvault سامانه را انتخاب یا رها کنید.';
+        if (box) {
+          box.className = 'smart-file-meta err';
+          box.textContent = '❌ ' + extErr;
+          box.classList.remove('hidden');
+        }
+        setInlineStatus('newModInlineStatus', 'err', extErr);
+        return;
+      }
+
+      state.draftNewModFile = file;
+      var dz = $('newModDropZone');
+      if (dz) dz.classList.add('has-file');
+      if ($('newModDropIcon')) $('newModDropIcon').textContent = '✅';
+      if ($('newModDropTitle')) $('newModDropTitle').textContent = file.name;
+      if ($('newModDropSub')) $('newModDropSub').textContent = 'حجم فایل: ' + toFa(Math.max(1, Math.round((file.size || 0) / 1024))) + ' KB • برای تعویض، فایل دیگری را بکشید و رها کنید یا کلیک کنید';
+      if ($('newModDropBadge')) {
+        $('newModDropBadge').className = 'pill pill-green';
+        $('newModDropBadge').textContent = 'آماده اتصال ✓';
+      }
+      if ($('btnClearNewModFile')) $('btnClearNewModFile').classList.remove('hidden');
+
       if (box) {
         box.className = 'smart-file-meta';
         box.textContent = '⏳ در حال خواندن و بررسی فنی فایل سامانه...';
@@ -9533,6 +9792,13 @@
       reader.onload = function (e) {
         var meta = extractModuleMetaFromHtml(file.name, String(e.target.result || ''));
         if (!meta.valid) {
+          state.draftNewModFile = null;
+          if (dz) dz.classList.remove('has-file');
+          if ($('newModDropIcon')) $('newModDropIcon').textContent = '⚠️';
+          if ($('newModDropBadge')) {
+            $('newModDropBadge').className = 'pill pill-rose';
+            $('newModDropBadge').textContent = 'فایل نامعتبر';
+          }
           if (box) {
             box.className = 'smart-file-meta err';
             box.textContent = '❌ ' + meta.error;
@@ -9542,8 +9808,10 @@
         }
         $('newModTitle').value = meta.title;
         if ($('newModShortTitle')) $('newModShortTitle').dataset.manual = '0';
+        if ($('newModKey')) $('newModKey').dataset.manual = '0';
         Portal.onModTitleChanged('new');
         $('newModKey').value = meta.module_key;
+        if ($('newModKeyHint')) $('newModKeyHint').textContent = 'شناسه خودکار: ' + meta.module_key;
         $('newModSub').value = meta.subtitle;
         $('newModVer').value = meta.version;
         $('newModIcon').value = meta.icon;
@@ -9563,7 +9831,8 @@
 
         if (box) {
           var badges = [];
-          badges.push('حجم خام: ' + toFa(meta.checks.sizeKb) + ' KB (ارسال فشرده Gzip)');
+          badges.push('شناسه: ' + meta.module_key);
+          badges.push('حجم خام: ' + toFa(meta.checks.sizeKb) + ' KB');
           if (meta.checks.hasStudent) badges.push('پنل کاربر ✓');
           if (meta.checks.hasAdmin) badges.push('پنل مدیریت ✓');
           if (meta.checks.hasTheme) badges.push('هماهنگ با تم روز/شب ✓');
@@ -9755,7 +10024,7 @@
       var hideRaw = ($('fm_hide').value || '').trim();
       var hideArr = hideRaw ? hideRaw.split(/[,\s،]+/).filter(Boolean) : [];
       var basePayload = {
-        module_key: toEn($('newModKey').value.trim()).toLowerCase(),
+        module_key: (toEn($('newModKey').value.trim()).toLowerCase() || suggestSmartModuleIdentity($('newModTitle').value.trim(), state.draftNewModFile ? state.draftNewModFile.name : '').key),
         title: $('newModTitle').value.trim(),
         short_title: (function () {
           var el = $('newModShortTitle');
@@ -9789,7 +10058,7 @@
           }
           var okMsg = res.message || 'سامانه با موفقیت متصل شد.';
           $('newModKey').value = ''; $('newModTitle').value = ''; $('newModSub').value = ''; if ($('newModShortTitle')) { $('newModShortTitle').value = ''; $('newModShortTitle').dataset.manual = '0'; } if ($('newModShortTitleHint')) $('newModShortTitleHint').textContent = 'پیش‌فرض منو: —';
-          $('newModVer').value = ''; $('newModVaultPass').value = ''; $('newModFile').value = ''; if ($('newModAutoInspectBox')) $('newModAutoInspectBox').classList.add('hidden'); state.draftNewModLogo = ''; if ($('newModLogoFile')) $('newModLogoFile').value = ''; Portal.refreshModuleLogoThumb('new');
+          $('newModVer').value = ''; $('newModVaultPass').value = ''; if ($('newModKey')) $('newModKey').dataset.manual = '0'; if ($('newModKeyHint')) $('newModKeyHint').textContent = 'شناسه خودکار: —'; Portal.clearNewModFile(); state.draftNewModLogo = ''; if ($('newModLogoFile')) $('newModLogoFile').value = ''; Portal.refreshModuleLogoThumb('new');
           if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
           setInlineStatus('newModInlineStatus', 'ok', okMsg);
           showAlert('modAlert', okMsg, 'ok');
@@ -9803,8 +10072,9 @@
       }
 
       var fi = $('newModFile');
-      if (fi.files && fi.files[0]) {
-        var file = fi.files[0];
+      var pickedFile = state.draftNewModFile || (fi && fi.files && fi.files[0]) || null;
+      if (pickedFile) {
+        var file = pickedFile;
         if (btn) btn.disabled = true;
         setInlineStatus('newModInlineStatus', 'loading', 'در حال فشرده‌سازی فایل...');
         showAlert('modAlert', 'در حال فشرده‌سازی و ارسال فایل سامانه...', 'info');
@@ -9937,7 +10207,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v27191_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v27598_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

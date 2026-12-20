@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=27191">
+  <link rel="stylesheet" href="assets/portal.css?v=27598">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -796,20 +796,32 @@
             <p class="card-sub">ابتدا فایل HTML اوپن‌سورس سامانه را انتخاب کنید تا عنوان فارسی، توضیح کوتاه، شناسه انگلیسی، نسخه، آیکون و تنظیمات آن <b>به‌طور خودکار پر شوند</b>؛ سپس در صورت نیاز هر فیلدی را ویرایش و ثبت کنید.</p>
             <form onsubmit="Portal.createNewModule(event)">
               <div class="smart-file-box">
-                <div class="grid-2" style="align-items:end">
-                  <div class="field">
-                    <label>۱. انتخاب فایل HTML اوپن‌سورس سامانه (تکمیل خودکار تمام فیلدها)</label>
-                    <input type="file" id="newModFile" accept=".html,.htm,.smvault" onchange="Portal.handleNewModFileSelected(event)">
+                <input type="file" id="newModFile" accept=".html,.htm,.smvault" class="hidden" onchange="Portal.handleNewModFileSelected(event)">
+                <div id="newModDropZone" class="mod-dropzone" tabindex="0" role="button" aria-label="کشیدن و رها کردن یا انتخاب فایل سامانه"
+                     onclick="document.getElementById('newModFile').click()"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('newModFile').click();}"
+                     ondragenter="Portal.onNewModDragOver(event)"
+                     ondragover="Portal.onNewModDragOver(event)"
+                     ondragleave="Portal.onNewModDragLeave(event)"
+                     ondrop="Portal.onNewModFileDrop(event)">
+                  <div id="newModDropIcon" class="mod-dz-ico">📂</div>
+                  <div class="mod-dz-body">
+                    <div id="newModDropTitle" class="mod-dz-title">فایل سامانه (.html یا .smvault) را بکشید و اینجا رها کنید</div>
+                    <div id="newModDropSub" class="mod-dz-sub">یا برای انتخاب فایل از دستگاه کلیک کنید — عنوان، لوگو، نسخه و شناسه انگلیسی به‌طور خودکار شناسایی می‌شوند</div>
                   </div>
-                  <div class="field">
-                    <label>رمز اختصاصی گاوصندوق <span class="req">*</span></label>
-                    <div class="pw-wrap">
-                      <input type="password" id="newModVaultPass" required placeholder="رمز اختصاصی گاوصندوق...">
-                      <button type="button" class="pw-eye" onclick="Portal.toggleFieldEye('newModVaultPass', this)" title="نمایش/مخفی">👁️</button>
-                    </div>
+                  <div class="mod-dz-actions">
+                    <span id="newModDropBadge" class="pill pill-indigo">انتخاب فایل</span>
+                    <button type="button" id="btnClearNewModFile" class="btn btn-soft btn-sm hidden" onclick="event.stopPropagation();Portal.clearNewModFile()" title="حذف فایل انتخاب‌شده">✕</button>
                   </div>
                 </div>
                 <div id="newModAutoInspectBox" class="smart-file-meta hidden"></div>
+                <div class="field" style="margin-top:9px">
+                  <label>رمز اختصاصی گاوصندوق (یا مدیر ارشد) <span class="req">*</span></label>
+                  <div class="pw-wrap">
+                    <input type="password" id="newModVaultPass" required placeholder="رمز اختصاصی گاوصندوق...">
+                    <button type="button" class="pw-eye" onclick="Portal.toggleFieldEye('newModVaultPass', this)" title="نمایش/مخفی">👁️</button>
+                  </div>
+                </div>
               </div>
 
               <div class="grid-3" style="margin-bottom:10px">
@@ -838,7 +850,14 @@
               </div>
               <div class="grid-2" style="margin-bottom:10px">
                 <div class="field"><label>توضیح کوتاه سامانه</label><input type="text" id="newModSub" placeholder="با انتخاب فایل خودکار پر می‌شود (قابل ویرایش)"></div>
-                <div class="field"><label>شناسه انگلیسی (تولید خودکار — قابل ویرایش)</label><input type="text" id="newModKey" dir="ltr" placeholder="با انتخاب فایل خودکار پر می‌شود"></div>
+                <div class="field">
+                  <label>شناسه انگلیسی (تولید خودکار از نام سامانه)</label>
+                  <input type="text" id="newModKey" dir="ltr" maxlength="32" oninput="Portal.onModKeyInput()" placeholder="مثلاً: fitpro یا psychology (خودکار پر می‌شود)">
+                  <div class="short-title-hint-row">
+                    <span id="newModKeyHint">شناسه خودکار: —</span>
+                    <button type="button" class="short-title-reset-link" onclick="Portal.resetModKeyToAuto()">🔄 تولید خودکار</button>
+                  </div>
+                </div>
               </div>
               <div class="grid-2" style="margin-bottom:10px">
                 <div class="field"><label>ترتیب نمایش در منو</label><input type="number" id="newModOrder" value="1" min="1" max="99"></div>
@@ -2579,11 +2598,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=27191"></script>
-  <script src="assets/security-shield.js?v=27191"></script>
-  <script src="assets/student-importer.js?v=27191"></script>
-  <script src="assets/msg-center.js?v=27191"></script>
-  <script src="assets/portal.js?v=27191"></script>
+  <script src="config.js?v=27598"></script>
+  <script src="assets/security-shield.js?v=27598"></script>
+  <script src="assets/student-importer.js?v=27598"></script>
+  <script src="assets/msg-center.js?v=27598"></script>
+  <script src="assets/portal.js?v=27598"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 
