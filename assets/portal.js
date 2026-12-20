@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '27186';
+  var HUB_FRONTEND_VERSION = '27191';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -675,6 +675,8 @@
     while (stack.children.length > 3) stack.removeChild(stack.firstChild);
     setTimeout(killToast, dur);
   }
+
+  function hideAlert(elId) { showAlert(elId, ''); }
 
   function showAlert(elId, msg, type, customMs) {
     var el = $(elId);
@@ -1403,8 +1405,9 @@
     return s
       .replace(/دانش[\s\u200c]*آموزان/g, 'کاربران')
       .replace(/دانش[\s\u200c]*آموز/g, 'کاربر')
-      .replace(/رمز\s+حفاظتی\s+مادر/g, 'رمز مدیر ارشد')
-      .replace(/رمز\s+مادر/g, 'رمز مدیر ارشد')
+      .replace(/رمز\s+حفاظتی\s+مادر/g, 'مدیر ارشد')
+      .replace(/رمز\s+مادر/g, 'مدیر ارشد')
+      .replace(/رمز\s+مدیر\s+ارشد/g, 'مدیر ارشد')
       .replace(/مدیر\s+مادر/g, 'مدیر ارشد');
   }
 
@@ -2955,7 +2958,7 @@
       var allPassOpts = [
         { val: 'admin_code',        lbl: '🔑 کد ورود اصلی مدیریت',                 allow: hasAdmPerm('set_change_admin_code') },
         { val: 'vault',             lbl: '🛡️ رمز اختصاصی گاوصندوق (آپدیت/بکاپ)',   allow: hasAdmPerm('set_change_vault_pass') },
-        { val: 'master_protective', lbl: '👑 رمز مدیر ارشد (سطح بالا / اضطراری)', allow: isM }
+        { val: 'master_protective', lbl: '👑 مدیر ارشد (سطح بالا / اضطراری)', allow: isM }
       ];
       var optHtml = '';
       var firstVisVal = '';
@@ -3116,7 +3119,7 @@
           pushSb(td.id, td.icon, td.label, td.full, td.fn, '', td.badge ? state.unreadMessagesCount : 0);
         }
         if (isMasterUser()) {
-          pushSb('adm_permissions', '👑', 'مدیران و دسترسی‌ها', 'تعریف چند مدیر مجزا و کنترل دسترسی‌ها (ویژه رمز مدیر ارشد)', "Portal.showAdminTab('permissions')");
+          pushSb('adm_permissions', '👑', 'مدیران و دسترسی‌ها', 'تعریف چند مدیر مجزا و کنترل دسترسی‌ها (ویژه مدیر ارشد)', "Portal.showAdminTab('permissions')");
         }
       }
 
@@ -3307,7 +3310,7 @@
     } else if (isRealAdmin) {
       $('sbUserName').textContent = state.user.display_name || state.user.username;
       if (state.user.is_master) {
-        metaEl.textContent = '👑 ورود با رمز مدیر ارشد';
+        metaEl.textContent = '👑 مدیر ارشد';
         metaEl.classList.remove('hidden');
       } else if (state.user.admin_title) {
         metaEl.textContent = state.user.admin_title;
@@ -4317,7 +4320,7 @@
       if (mp) {
         if (asAdmin && isMasterUser()) {
           mp.className = 'pill pill-green';
-          mp.textContent = '👑 ورود مستقیم به پنل مدیریت (رمز مدیر ارشد)';
+          mp.textContent = '👑 ورود مستقیم به پنل مدیریت (مدیر ارشد)';
         } else if (asAdmin) {
           mp.className = 'pill pill-indigo';
           mp.textContent = '🛡️ در حال ورود به پنل مدیریت سامانه';
@@ -4388,7 +4391,7 @@
         if (asAdmin && isMasterUser()) {
           roleBdg.className = 'mod-float-role-badge is-master';
           roleBdg.textContent = '👑';
-          roleBdg.setAttribute('title', 'مدیر ارشد (رمز مدیر ارشد)');
+          roleBdg.setAttribute('title', 'مدیر ارشد');
           roleBdg.setAttribute('aria-label', 'مدیر ارشد');
         } else if (asAdmin) {
           roleBdg.className = 'mod-float-role-badge is-admin';
@@ -5317,7 +5320,7 @@
       if (val.indexOf('page:') === 0) {
         var tab = val.slice(5);
         if (tab === 'permissions' && !isMasterUser()) {
-          showToast('صفحه «مدیران و دسترسی‌ها» مخصوص ورود با رمز مدیر ارشد است.', 'warn', 3200);
+          showToast('صفحه «مدیران و دسترسی‌ها» مخصوص ورود مدیر ارشد است.', 'warn', 3200);
           return;
         }
         $('viewAuth').classList.add('hidden');
@@ -5346,7 +5349,7 @@
         else if (mKey === 'import') Portal.openImportStudentsModal();
         else if (mKey === 'admin_acc') {
           if (isMasterUser()) Portal.openAdminAccountModal(null);
-          else showToast('فرم افزودن مدیر مخصوص ورود با رمز مدیر ارشد است.', 'warn', 3000);
+          else showToast('فرم افزودن مدیر مخصوص ورود مدیر ارشد است.', 'warn', 3000);
         } else if (mKey === 'pwa') {
           if ($('pwaModal')) $('pwaModal').classList.remove('hidden');
         }
@@ -8469,7 +8472,7 @@
         var alCnt = Number((res.kpis && res.kpis.security_alerts) || 0);
         $('admSecuritySummary').innerHTML =
           '<div>• رمزنگاری: <span class="pill pill-green">AES-256-GCM فعال</span></div>' +
-          '<div>• رمز مدیر ارشد: ' + (state.masterCodeConfigured ? '<span class="pill pill-green">فعال ✓</span>' : '<span class="pill pill-amber">تنظیم‌نشده</span>') + '</div>' +
+          '<div>• مدیر ارشد: ' + (state.masterCodeConfigured ? '<span class="pill pill-green">فعال ✓</span>' : '<span class="pill pill-amber">تنظیم‌نشده</span>') + '</div>' +
           '<div>• سپر ضدکپی کاربر: ' + (state.securityPolicy.block_right_click ? '<span class="pill pill-green">فعال ✓</span>' : '<span class="pill pill-amber">سفارشی</span>') + '</div>' +
           '<div>• قفل دامنه: ' + (sec.domain_lock ? '<span class="pill pill-green">فعال</span>' : '<span class="pill pill-amber">تنظیم در Secrets</span>') + ' • هشدارها: <b>' + toFa(alCnt) + '</b></div>';
 
@@ -9245,7 +9248,7 @@
               (hasAdmPerm('mod_toggle_visible') ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.toggleModuleEnabled(\'' + escHtml(m.module_key) + '\', ' + (!m.enabled) + ')">' + (m.enabled ? 'مخفی' : 'فعال') + '</button>' : '') +
               (hasAdmPerm('mod_edit') ? '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.openModuleEditModal(\'' + escHtml(m.module_key) + '\')">✏️ ویرایش</button>' : '') +
               (hasAdmPerm('mod_update_core') ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.selectModuleForUpdate(\'' + escHtml(m.module_key) + '\')">🔄 آپدیت</button>' : '') +
-              (hasAdmPerm('mod_delete') ? '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.deleteModule(\'' + escHtml(m.module_key) + '\', \'' + escHtml(m.title) + '\')">حذف</button>' : '') +
+              (hasAdmPerm('mod_delete') ? '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.deleteModule(\'' + escHtml(m.module_key) + '\')">حذف</button>' : '') +
             '</div>' +
           '</div>';
         }
@@ -9660,7 +9663,7 @@
       var inp = $('vpModalInput');
       var vp = inp ? toEn(inp.value).trim() : '';
       if (!vp) {
-        showAlert('vpModalAlert', 'وارد کردن رمز اختصاصی گاوصندوق (یا رمز مدیر ارشد) الزامی است.', 'err');
+        showAlert('vpModalAlert', 'وارد کردن رمز اختصاصی گاوصندوق (یا مدیر ارشد) الزامی است.', 'err');
         if (inp) inp.focus();
         return;
       }
@@ -9719,11 +9722,13 @@
     },
 
     deleteModule: function (mk, title) {
+      var modObj = findModule(mk);
+      var modTitle = title || (modObj && modObj.title) || mk;
       Portal.openVaultPassModal({
         tone: 'danger',
         icon: '🗑️',
-        title: 'حذف سامانه «' + (title || mk) + '»',
-        descHtml: '⚠️ با تأیید این عملیات، سامانه <b>«' + escHtml(title || mk) + '»</b> به‌طور کامل از فهرست سامانه‌ها حذف می‌شود. برای تأیید، رمز گاوصندوق را وارد کنید.',
+        title: 'حذف سامانه «' + modTitle + '»',
+        descHtml: '⚠️ با تأیید این عملیات، سامانه <b>«' + escHtml(modTitle) + '»</b> به‌طور کامل از فهرست سامانه‌ها حذف می‌شود. برای تأیید، رمز گاوصندوق را وارد کنید.',
         confirmText: '🗑️ تأیید و حذف سامانه',
         btnClass: 'btn-rose',
         onConfirm: function (vp, done) {
@@ -9932,7 +9937,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v27186_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v27191_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -9964,25 +9969,25 @@
       var t = sel.value;
       if (t === 'master_protective') {
         if (state.masterCodeConfigured) {
-          box.innerHTML = '👑 <b>تغییر رمز مدیر ارشد:</b> وارد کردن دقیق <b>رمز قبلی مدیر ارشد</b> الزامی است (کد مدیریت یا رمز گاوصندوق پذیرفته نمی‌شود).';
+          box.innerHTML = '👑 <b>تغییر کد مدیر ارشد:</b> وارد کردن دقیق <b>رمز قبلی مدیر ارشد</b> الزامی است (کد مدیریت یا رمز گاوصندوق پذیرفته نمی‌شود).';
           if (curLbl) curLbl.innerHTML = 'رمز قبلی مدیر ارشد <span class="req">*</span>';
           if (curInp) curInp.placeholder = 'رمز قبلی مدیر ارشد...';
         } else {
-          box.innerHTML = '👑 <b>اولین ثبت رمز مدیر ارشد:</b> برای امنیت بالا، ابتدا <b>رمز فعلی گاوصندوق</b> را در کادر اول وارد کنید و رمز جدید مدیر ارشد (حداقل ۸ کاراکتر) را بسازید.';
+          box.innerHTML = '👑 <b>اولین ثبت کد مدیر ارشد:</b> برای امنیت بالا، ابتدا <b>رمز فعلی گاوصندوق</b> را در کادر اول وارد کنید و رمز جدید مدیر ارشد (حداقل ۸ کاراکتر) را بسازید.';
           if (curLbl) curLbl.innerHTML = 'رمز فعلی گاوصندوق (برای تأیید اولیه) <span class="req">*</span>';
           if (curInp) curInp.placeholder = 'رمز فعلی گاوصندوق...';
         }
         if (newLbl) newLbl.innerHTML = 'رمز جدید مدیر ارشد (حداقل ۸ کاراکتر) <span class="req">*</span>';
         if (newInp) newInp.placeholder = 'حداقل ۸ کاراکتر ترکیبی...';
       } else if (t === 'vault') {
-        box.innerHTML = '🛡️ برای تغییر رمز گاوصندوق، <b>رمز فعلی گاوصندوق</b> یا <b>رمز مدیر ارشد</b> را وارد کنید.';
-        if (curLbl) curLbl.innerHTML = 'رمز فعلی گاوصندوق (یا رمز مدیر ارشد) <span class="req">*</span>';
+        box.innerHTML = '🛡️ برای تغییر رمز گاوصندوق، <b>رمز فعلی گاوصندوق</b> یا <b>مدیر ارشد</b> را وارد کنید.';
+        if (curLbl) curLbl.innerHTML = 'رمز فعلی گاوصندوق (یا مدیر ارشد) <span class="req">*</span>';
         if (curInp) curInp.placeholder = 'رمز فعلی گاوصندوق...';
         if (newLbl) newLbl.innerHTML = 'رمز گاوصندوق جدید (حداقل ۶ کاراکتر) <span class="req">*</span>';
         if (newInp) newInp.placeholder = 'حداقل ۶ کاراکتر...';
       } else {
-        box.innerHTML = '🔑 برای تغییر کد ورود مدیریت، <b>کد فعلی مدیریت</b> یا <b>رمز مدیر ارشد</b> را وارد کنید.';
-        if (curLbl) curLbl.innerHTML = 'کد فعلی مدیریت (یا رمز مدیر ارشد) <span class="req">*</span>';
+        box.innerHTML = '🔑 برای تغییر کد ورود مدیریت، <b>کد فعلی مدیریت</b> یا <b>مدیر ارشد</b> را وارد کنید.';
+        if (curLbl) curLbl.innerHTML = 'کد فعلی مدیریت (یا مدیر ارشد) <span class="req">*</span>';
         if (curInp) curInp.placeholder = 'کد فعلی مدیریت...';
         if (newLbl) newLbl.innerHTML = 'کد ورود جدید مدیریت (حداقل ۵ کاراکتر) <span class="req">*</span>';
         if (newInp) newInp.placeholder = 'حداقل ۵ کاراکتر...';

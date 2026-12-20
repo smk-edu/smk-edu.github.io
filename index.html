@@ -11,7 +11,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=27186">
+  <link rel="stylesheet" href="assets/portal.css?v=27191">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -1049,8 +1049,8 @@
         <section id="secAdmSettings" class="container hidden">
           <div class="grid-2">
             <div class="card" id="settingsPassCard">
-              <h3 class="card-title">🔑 مدیریت کدها و رمز مدیر ارشد</h3>
-              <p class="card-sub">کد ورود مدیریت، رمز گاوصندوق و <b>رمز مدیر ارشد (سطح بالاتر و اضطراری)</b> را از اینجا تنظیم یا تغییر دهید.</p>
+              <h3 class="card-title">🔑 مدیریت کدها و مدیر ارشد</h3>
+              <p class="card-sub">کد ورود مدیریت، رمز گاوصندوق و <b>مدیر ارشد (سطح بالاتر و اضطراری)</b> را از اینجا تنظیم یا تغییر دهید.</p>
               <div id="passAlert" class="alert hidden"></div>
               <form onsubmit="Portal.changeAdminPassword(event)">
                 <div class="field" style="margin-bottom:9px">
@@ -1058,11 +1058,11 @@
                   <select id="chgPassType" onchange="Portal.updatePassFormHints()">
                     <option value="admin_code">🔑 کد ورود اصلی مدیریت</option>
                     <option value="vault">🛡️ رمز اختصاصی گاوصندوق (آپدیت/بکاپ)</option>
-                    <option value="master_protective">👑 رمز مدیر ارشد (سطح بالا / اضطراری)</option>
+                    <option value="master_protective">👑 مدیر ارشد (سطح بالا / اضطراری)</option>
                   </select>
                 </div>
                 <div id="chgPassHintBox" class="ve-orig-box" style="margin-bottom:9px">
-                  برای تغییر کد ورود مدیریت، کد فعلی مدیریت یا «رمز مدیر ارشد» را وارد کنید.
+                  برای تغییر کد ورود مدیریت، کد فعلی مدیریت یا «مدیر ارشد» را وارد کنید.
                 </div>
                 <div class="field" style="margin-bottom:9px">
                   <label id="chgPassCurLbl">کد / رمز فعلی <span class="req">*</span></label>
@@ -1087,7 +1087,7 @@
               <div style="font-size:0.88em;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:10px;border-radius:10px;margin:8px 0 12px;line-height:1.8">
                 🔒 <b>قفل دامنه ضدکپی:</b> از طریق متغیر <code>ALLOWED_ORIGINS</code> در بخش Secrets پنل Supabase قابل فعال‌سازی است.<br>
                 🛡️ <b>کد ورود پیش‌فرض:</b> غیرفعال است؛ ورود فقط با کد اختصاصی ثبت‌شده شما انجام می‌شود.<br>
-                👑 <b>رمز مدیر ارشد:</b> <span id="settingsMasterStatusBadge" class="pill pill-amber">در حال بررسی...</span>
+                👑 <b>مدیر ارشد:</b> <span id="settingsMasterStatusBadge" class="pill pill-amber">در حال بررسی...</span>
               </div>
               <button type="button" data-adm-perm="tab_appearance" class="btn btn-primary btn-sm" style="width:100%" onclick="Portal.showAdminTab('appearance')">🎨 باز کردن استودیوی پوسته ←</button>
             </div>
@@ -1552,7 +1552,7 @@
 
           <div class="perm-banner">
             <div>
-              <div style="font-size:1.14em;font-weight:900;margin-bottom:3px">👑 مدیریت مدیران و کنترل دسترسی‌های مجزا (ویژه رمز مدیر ارشد)</div>
+              <div style="font-size:1.14em;font-weight:900;margin-bottom:3px">👑 مدیریت مدیران و کنترل دسترسی‌های مجزا (ویژه مدیر ارشد)</div>
               <div style="font-size:0.86em;opacity:0.92">می‌توانید برای هر معاون، مشاور یا اپراتور یک کد ورود اختصاصی با دسترسی‌ها و مدارس مجاز متفاوت تعریف کنید؛ بخش‌های محدودشده برای هر مدیر کاملاً مخفی می‌شوند.</div>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1627,7 +1627,7 @@
           <div class="card perm-noperm-card" data-no-collapse="1">
             <div style="font-size:38px;margin-bottom:8px">🔒</div>
             <h2 class="card-title" style="justify-content:center;margin-bottom:6px">دسترسی بخش‌های پنل مدیریت محدود شده است</h2>
-            <p class="card-sub" style="margin-bottom:0">در حال حاضر هیچ بخشی برای کد ورود مدیریت فعال نشده است. لطفاً با مدیر ارشد (دارنده رمز مدیر ارشد) هماهنگ نمایید.</p>
+            <p class="card-sub" style="margin-bottom:0">در حال حاضر هیچ بخشی برای کد ورود مدیریت فعال نشده است. لطفاً با مدیر ارشد هماهنگ نمایید.</p>
           </div>
         </section>
       </main>
@@ -1865,7 +1865,7 @@
             <input type="password" id="aa_code" dir="ltr" autocomplete="off" placeholder="کد ورود اختصاصی و یکتا...">
             <button type="button" class="pw-eye" onclick="Portal.toggleFieldEye('aa_code', this)" title="نمایش/مخفی">👁️</button>
           </div>
-          <div id="aa_codeHint" style="font-size:0.78em;color:var(--muted);margin-top:3px">این کد نباید با رمز مدیر ارشد، کد سایر مدیران یا کد ملی کاربران یکسان باشد.</div>
+          <div id="aa_codeHint" style="font-size:0.78em;color:var(--muted);margin-top:3px">این کد نباید با کد مدیر ارشد، کد سایر مدیران یا کد ملی کاربران یکسان باشد.</div>
         </div>
 
         <div id="aa_presetRow" class="field" style="margin-bottom:9px">
@@ -1874,7 +1874,7 @@
             <option value="operator">🎓 اپراتور کاربران (مدیریت کاربران و خروجی‌ها بدون حذف کلی)</option>
             <option value="viewer">👀 فقط مشاهده و گزارش‌گیری (بدون ویرایش و حذف)</option>
             <option value="systems">🧩 مدیر سامانه‌ها (ورود و بروزرسانی سامانه‌ها)</option>
-            <option value="full">🔓 دسترسی کامل (همه بخش‌ها به جز تنظیمات رمز مدیر ارشد)</option>
+            <option value="full">🔓 دسترسی کامل (همه بخش‌ها به جز تنظیمات مدیر ارشد)</option>
             <option value="minimal">🔒 حداقل دسترسی (فقط داشبورد و ورود به سامانه‌ها)</option>
           </select>
         </div>
@@ -2561,7 +2561,7 @@
 
       <form onsubmit="Portal.submitVaultPassModal(event)">
         <div class="field" style="margin-bottom:12px">
-          <label for="vpModalInput">رمز اختصاصی گاوصندوق (یا رمز مدیر ارشد) <span class="req">*</span></label>
+          <label for="vpModalInput">رمز اختصاصی گاوصندوق (یا مدیر ارشد) <span class="req">*</span></label>
           <div class="pw-wrap vp-pw-wrap">
             <input type="password" id="vpModalInput" dir="ltr" required autocomplete="off" placeholder="••••••••••">
             <button type="button" id="btnVpModalEye" class="pw-eye" onclick="Portal.toggleFieldEye('vpModalInput', this)" title="نمایش / مخفی کردن رمز" aria-label="نمایش یا مخفی کردن رمز">👁️</button>
@@ -2579,11 +2579,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=27186"></script>
-  <script src="assets/security-shield.js?v=27186"></script>
-  <script src="assets/student-importer.js?v=27186"></script>
-  <script src="assets/msg-center.js?v=27186"></script>
-  <script src="assets/portal.js?v=27186"></script>
+  <script src="config.js?v=27191"></script>
+  <script src="assets/security-shield.js?v=27191"></script>
+  <script src="assets/student-importer.js?v=27191"></script>
+  <script src="assets/msg-center.js?v=27191"></script>
+  <script src="assets/portal.js?v=27191"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 
