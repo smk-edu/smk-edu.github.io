@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '28001';
+  var HUB_FRONTEND_VERSION = '28122';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -1661,9 +1661,16 @@
     var logoImgs = ['bootLogoImg', 'authLogoImg', 'hdrLogoImg', 'apLogoPreview'];
     for (var i = 0; i < logoImgs.length; i++) {
       var imgEl = $(logoImgs[i]);
-      if (imgEl && imgEl.src !== logoSrc) imgEl.src = logoSrc;
+      if (imgEl) {
+        var curSrcAttr = imgEl.getAttribute('data-logo-src') || imgEl.getAttribute('src') || '';
+        if (curSrcAttr !== logoSrc) {
+          imgEl.setAttribute('data-logo-src', logoSrc);
+          imgEl.src = logoSrc;
+        }
+      }
     }
     var showLogo = ap.show_logo !== false;
+    if ($('bootLogoWrap')) $('bootLogoWrap').classList.toggle('hidden', !showLogo);
     if ($('hdrLogoWrap')) $('hdrLogoWrap').classList.toggle('hidden', !showLogo);
     if ($('authLogoWrap')) $('authLogoWrap').classList.toggle('hidden', !showLogo);
     if ($('btnInstallPwa')) $('btnInstallPwa').classList.toggle('hidden', ap.show_install_btn === false);
@@ -2007,7 +2014,7 @@
   var VE_INTERNAL_SKIP_IDS = {
     smToastStack: 1, moduleIframe: 1, printPreviewFrame: 1, jalaliPickerPop: 1,
     cmsFieldsList: 1, cmsCatBar: 1, apPresetsGrid: 1,
-    veVisualDock: 1, veInspectorDrawer: 1, veFloatPill: 1, veEditedModal: 1, msgImgLightbox: 1, viewBoot: 1
+    veVisualDock: 1, veInspectorDrawer: 1, veFloatPill: 1, veEditedModal: 1, msgImgLightbox: 1, viewBoot: 1, bootCore: 1, bootLogoWrap: 1, bootSpinner: 1
   };
 
   // Dynamic live-data nodes: their STYLE/FONT/COLOR/PADDING is 100% editable, while their live text stays protected!
@@ -3502,7 +3509,29 @@
     }
   }
 
+  var bootHideTimer = null;
+  function hideBootSplash() {
+    var vb = $('viewBoot');
+    if (!vb || vb.classList.contains('hidden')) return;
+    if (bootHideTimer) { clearTimeout(bootHideTimer); bootHideTimer = null; }
+    vb.classList.add('is-fading');
+    bootHideTimer = setTimeout(function () {
+      bootHideTimer = null;
+      if (vb) {
+        vb.classList.add('hidden');
+        vb.classList.remove('is-fading');
+      }
+    }, 210);
+  }
+
   function showBootFailure(msg) {
+    var vb = $('viewBoot');
+    if (vb) {
+      if (bootHideTimer) { clearTimeout(bootHideTimer); bootHideTimer = null; }
+      vb.classList.remove('hidden', 'is-fading');
+    }
+    if ($('bootCore')) $('bootCore').classList.add('is-ready');
+    if ($('bootSpinner')) $('bootSpinner').classList.add('hidden');
     $('bootSubMsg').textContent = msg || 'ارتباط با سرور برقرار نشد. اتصال اینترنت را بررسی کرده و دوباره تلاش کنید.';
     if ($('bootRetryBox')) $('bootRetryBox').classList.remove('hidden');
   }
@@ -3510,6 +3539,7 @@
   function bootstrap(retryCount) {
     var attempt = typeof retryCount === 'number' ? retryCount : 0;
     if ($('bootRetryBox')) $('bootRetryBox').classList.add('hidden');
+    if ($('bootSpinner')) $('bootSpinner').classList.remove('hidden');
     $('bootSubMsg').textContent = 'در حال بارگذاری...';
 
     if (attempt === 0) {
@@ -3579,7 +3609,6 @@
         state.user = null;
       }
 
-      $('viewBoot').classList.add('hidden');
       applyHubRuntimePatch();
       updateHeaderAndSidebar();
       initCollapsiblePanels();
@@ -3591,8 +3620,9 @@
         $('viewAuth').classList.remove('hidden');
         if ($('formAdmin2fa')) $('formAdmin2fa').classList.add('hidden');
         if ($('formCodeLogin')) $('formCodeLogin').classList.remove('hidden');
+        hideBootSplash();
         var inp = $('accessCodeInput');
-        if (inp) { inp.value = ''; setTimeout(function () { inp.focus(); }, 60); }
+        if (inp) { inp.value = ''; setTimeout(function () { inp.focus(); }, 220); }
       } else {
         $('viewAuth').classList.add('hidden');
         $('viewShell').classList.remove('hidden');
@@ -3614,6 +3644,7 @@
             }, 350);
           }
         }
+        hideBootSplash();
       }
     }).catch(function () {
       if (attempt < 1) { setTimeout(function () { bootstrap(attempt + 1); }, 1200); return; }
@@ -10458,7 +10489,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v28001_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v28122_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

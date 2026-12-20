@@ -7,11 +7,27 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <title>سامانه جامع هوشمند</title>
+  <style id="bootCriticalCss">
+    html,body{margin:0;padding:0;height:100%;width:100%;overflow-x:hidden}
+    .hidden{display:none!important}
+    #viewBoot.boot-splash{position:fixed;inset:0;width:100%;height:100%;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;margin:0;box-sizing:border-box;overflow:hidden;direction:rtl;background:radial-gradient(circle at 20% 20%,#312e81,transparent 45%),radial-gradient(circle at 80% 80%,#065f46,transparent 45%),#060b18;color:#f1f5f9;font-family:'Vazirmatn',Tahoma,'Segoe UI',system-ui,sans-serif!important;font-size:14px!important;line-height:1.5!important;opacity:1;transition:opacity 0.2s ease;contain:layout style paint}
+    #viewBoot.boot-font-fallback{font-family:Tahoma,'Segoe UI',system-ui,sans-serif!important}
+    #viewBoot.is-fading{opacity:0;pointer-events:none}
+    .boot-core{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:340px;opacity:0;transition:opacity 0.16s ease}
+    .boot-core.is-ready{opacity:1}
+    .boot-logo-wrap{width:68px;height:68px;flex:0 0 68px;border-radius:17px;overflow:hidden;margin-bottom:14px;background:rgba(255,255,255,0.08);box-shadow:0 12px 30px -8px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center}
+    .boot-logo-img{width:68px!important;height:68px!important;max-width:68px!important;max-height:68px!important;display:block;object-fit:cover;border-radius:17px}
+    .boot-app-name{font-size:17px!important;font-weight:800!important;line-height:28px!important;min-height:28px;color:#f8fafc;margin-bottom:6px;max-width:100%;word-break:break-word}
+    .boot-status-row{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:22px;line-height:22px!important}
+    .boot-sub-msg{font-size:12.5px!important;font-weight:600!important;line-height:22px!important;color:#94a3b8}
+    .boot-spinner{width:14px;height:14px;flex:0 0 14px;border-radius:50%;border:2px solid rgba(148,163,184,0.32);border-top-color:#38bdf8;display:inline-block;box-sizing:border-box;animation:smBootSpin 0.8s linear infinite}
+    @keyframes smBootSpin{to{transform:rotate(360deg)}}
+  </style>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=28001">
+  <link rel="stylesheet" href="assets/portal.css?v=28122">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -20,15 +36,76 @@
   <!-- FLOATING AUTO-DISMISS TOAST NOTIFICATIONS -->
   <div id="smToastStack" class="toast-stack" aria-live="polite"></div>
 
-  <!-- 1. CLEAN BOOT SPLASH -->
+  <!-- 1. CLEAN ZERO-SHIFT BOOT SPLASH -->
   <div id="viewBoot" class="boot-splash">
-    <img id="bootLogoImg" src="assets/icon.svg" alt="لوگو" style="width:60px;height:60px;border-radius:15px;margin-bottom:12px;object-fit:cover">
-    <div id="bootAppName" style="font-size:16px;font-weight:900;margin-bottom:5px">سامانه جامع هوشمند</div>
-    <div id="bootSubMsg" style="font-size:12px;color:#94a3b8">در حال بارگذاری...</div>
-    <div id="bootRetryBox" class="hidden" style="margin-top:14px">
-      <button type="button" class="btn btn-emerald" onclick="Portal.retryBoot()">🔄 تلاش مجدد</button>
+    <div id="bootCore" class="boot-core">
+      <div id="bootLogoWrap" class="boot-logo-wrap">
+        <img id="bootLogoImg" class="boot-logo-img" src="assets/icon.svg" data-logo-src="assets/icon.svg" alt="لوگو" width="68" height="68" decoding="sync">
+      </div>
+      <div id="bootAppName" class="boot-app-name">سامانه جامع هوشمند</div>
+      <div class="boot-status-row">
+        <span id="bootSpinner" class="boot-spinner" aria-hidden="true"></span>
+        <span id="bootSubMsg" class="boot-sub-msg">در حال بارگذاری...</span>
+      </div>
+      <div id="bootRetryBox" class="hidden" style="margin-top:14px">
+        <button type="button" class="btn btn-emerald" onclick="Portal.retryBoot()">🔄 تلاش مجدد</button>
+      </div>
     </div>
   </div>
+  <script>
+    (function () {
+      try {
+        var b = document.body;
+        var st = localStorage.getItem('sm_portal_theme') || '';
+        if (st === 'dark' || st === 'eyecare' || st === 'light') {
+          b.classList.remove('mode-light', 'mode-dark', 'mode-eyecare');
+          b.classList.add('mode-' + st);
+        }
+        var rawAp = localStorage.getItem('sm_hub_appearance_cache_v9_7');
+        if (rawAp) {
+          var ap = JSON.parse(rawAp);
+          if (ap && typeof ap === 'object') {
+            var lw = document.getElementById('bootLogoWrap');
+            var li = document.getElementById('bootLogoImg');
+            var an = document.getElementById('bootAppName');
+            if (lw && ap.show_logo === false) lw.classList.add('hidden');
+            if (li && typeof ap.logo_data_url === 'string' && /^data:image\//i.test(ap.logo_data_url)) {
+              li.setAttribute('data-logo-src', ap.logo_data_url);
+              li.src = ap.logo_data_url;
+            }
+            if (an && typeof ap.app_name === 'string' && ap.app_name.trim()) {
+              var nm = ap.app_name.trim();
+              an.textContent = nm;
+              document.title = nm;
+            }
+          }
+        }
+      } catch (e) {}
+      var revealed = false;
+      function revealBoot(useFallbackFont) {
+        if (revealed) return;
+        revealed = true;
+        var vb = document.getElementById('viewBoot');
+        var bc = document.getElementById('bootCore');
+        if (useFallbackFont && vb) vb.classList.add('boot-font-fallback');
+        if (bc) bc.classList.add('is-ready');
+      }
+      var capTimer = setTimeout(function () {
+        var hasVazir = false;
+        try { hasVazir = !!(document.fonts && document.fonts.check && document.fonts.check('16px Vazirmatn')); } catch (e) {}
+        revealBoot(!hasVazir);
+      }, 150);
+      if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+        document.fonts.ready.then(function () {
+          clearTimeout(capTimer);
+          revealBoot(false);
+        });
+      } else {
+        clearTimeout(capTimer);
+        revealBoot(true);
+      }
+    })();
+  </script>
 
   <!-- 2. UNIFIED ACCESS-CODE LOGIN GATE -->
   <div id="viewAuth" class="auth-wrap hidden">
@@ -2681,11 +2758,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=28001"></script>
-  <script src="assets/security-shield.js?v=28001"></script>
-  <script src="assets/student-importer.js?v=28001"></script>
-  <script src="assets/msg-center.js?v=28001"></script>
-  <script src="assets/portal.js?v=28001"></script>
+  <script src="config.js?v=28122"></script>
+  <script src="assets/security-shield.js?v=28122"></script>
+  <script src="assets/student-importer.js?v=28122"></script>
+  <script src="assets/msg-center.js?v=28122"></script>
+  <script src="assets/portal.js?v=28122"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 
