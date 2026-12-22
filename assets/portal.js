@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '28045';
+  var HUB_FRONTEND_VERSION = '28046';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -54,7 +54,7 @@
     logo_data_url: '',
     logo_size: 34,
     logo_radius: 11,
-    app_name: 'سامانه جامع',
+    app_name: 'سامانه جامع هوشمند',
     login_subtitle: 'کد ورود اختصاصی خود را وارد کنید',
     login_hint: '🔑 کاربران با کد ملی و مدیریت با کد مدیریتی وارد می‌شوند.',
     login_btn_text: 'ورود به سامانه ←',
@@ -1500,13 +1500,13 @@
     'پلتفرم جامعه هوشمند': 1,
     'سامانه جامعه هوشمند': 1,
     'سامانه جامع هوشمند کاربری': 1,
-    'سامانه جامع هوشمند': 1,
+    'سامانه جامع': 1,
     'سامانه هوشمند': 1
   };
   function normalizeAppTitle(raw, isCustom) {
     var s = String(raw || '').trim();
-    if (!s) return 'سامانه جامع';
-    if (!isCustom && LEGACY_APP_NAMES[s]) return 'سامانه جامع';
+    if (!s) return 'سامانه جامع هوشمند';
+    if (!isCustom && LEGACY_APP_NAMES[s]) return 'سامانه جامع هوشمند';
     return s;
   }
 
@@ -1651,7 +1651,8 @@
       $('authFooterNote').classList.toggle('hidden', !ft);
     }
     if ($('stuHeroSub')) $('stuHeroSub').textContent = ap.student_welcome_sub || '';
-    var heroT = (ap.admin_hero_title === 'داشبورد مرکزی سامانه جامع هوشمند') ? 'داشبورد مرکزی' : (ap.admin_hero_title || 'داشبورد مرکزی');
+    var rawHeroT = String(ap.admin_hero_title || '').trim();
+    var heroT = (!rawHeroT || rawHeroT === 'داشبورد مرکزی سامانه جامع هوشمند' || rawHeroT === 'داشبورد مرکزی سامانه هوشمند' || rawHeroT === 'داشبورد مرکزی سامانه جامع') ? 'داشبورد مرکزی' : rawHeroT;
     ap.admin_hero_title = heroT;
     if ($('admHeroTitle')) $('admHeroTitle').textContent = heroT;
     if ($('admHeroSub')) $('admHeroSub').textContent = ap.admin_hero_sub || '';
@@ -1790,7 +1791,7 @@
       logo_data_url: state.draftLogoDataUrl || '',
       logo_size: Number($('ap_logo_size').value || 34),
       logo_radius: Number($('ap_logo_radius').value || 11),
-      app_name: $('ap_app_name').value.trim() || 'سامانه جامع',
+      app_name: $('ap_app_name').value.trim() || 'سامانه جامع هوشمند',
       app_name_custom: true,
       login_subtitle: $('ap_login_subtitle').value.trim(),
       login_hint: $('ap_login_hint').value.trim(),
@@ -3842,7 +3843,7 @@
   }
 
   function buildExcelExportHtml(rows, titleText) {
-    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
+    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
     var trs = '';
     for (var i = 0; i < rows.length; i++) {
       var s = rows[i];
@@ -3929,7 +3930,7 @@
   }
 
   function buildPrintAndWordListHtml(rows, titleText) {
-    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
+    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
     var trs = '';
     for (var i = 0; i < rows.length; i++) {
       var s = rows[i];
@@ -4000,7 +4001,7 @@
   }
 
   function buildSingleStudentCardHtml(s) {
-    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
+    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
     var fullName = ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.nationalId;
     var rows = [
       ['کد ملی (کد ورود)', toFa(s.nationalId || '—'), 'وضعیت کد ورود', s.is_active ? 'فعال' : 'مسدود'],
@@ -7591,7 +7592,7 @@
     exportMessages: function (format) {
       var rows = Portal.getFilteredAdminMessages();
       if (!rows.length) { showAlert('admMsgAlert', 'هیچ پیامی برای خروجی گرفتن وجود ندارد.', 'warn'); return; }
-      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
+      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
       var title = 'گزارش پیام‌ها و گزارش‌های کاربران';
       var stMap = { open: 'در انتظار پاسخ', replied: 'پاسخ داده‌شده', closed: 'حل‌شده و بسته' };
       var prMap = { urgent: 'فوری', important: 'مهم', normal: 'عادی' };
@@ -10563,7 +10564,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v28045_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v28046_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
