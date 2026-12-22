@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '28379';
+  var HUB_FRONTEND_VERSION = '28610';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -3097,6 +3097,12 @@
     if (stuExpBtn) {
       var canAnyStuExp = isM || hasAdmPerm('stu_export_excel') || hasAdmPerm('stu_export_word') || hasAdmPerm('stu_export_pdf');
       stuExpBtn.classList.toggle('perm-hidden', !canAnyStuExp);
+    }
+
+    var dashCombo = $('dashUserActionCombo');
+    if (dashCombo) {
+      var canAnyDashUser = isM || hasAdmPerm('dash_student_preview') || hasAdmPerm('stu_create') || hasAdmPerm('stu_demo_seed');
+      dashCombo.classList.toggle('perm-hidden', !canAnyDashUser);
     }
 
     // B. Security Policy server card: if !sec_edit_policy && !sec_revoke_all hide card; if !sec_edit_policy hide switches inside it
@@ -10569,7 +10575,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v28379_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v28610_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 28379 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 28610 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -6699,5 +6699,119 @@ body.mode-dark .sidebar .sb-nav::-webkit-scrollbar-thumb {
   .sidebar .sb-nav {
     padding-bottom: 44px;
     padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+
+/* =====================================================================
+ * CENTRAL DASHBOARD GRAPHICAL ZERO-GAP SEGMENTED USER ACTION PILL
+ * RTL Order: [ 🎓 نما ] [ ➕ کاربر ] [ +۱ ] [ +۳ ]
+ * ===================================================================== */
+.dash-user-combo {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  align-items: stretch !important;
+  flex-wrap: nowrap !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 999px !important;
+  overflow: hidden !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 8px 22px -6px rgba(2, 6, 23, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
+  flex-shrink: 0 !important;
+  max-width: 100% !important;
+  line-height: 1 !important;
+  vertical-align: middle !important;
+  background: transparent !important;
+}
+.dash-user-combo .duc-seg {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  outline: none !important;
+  min-height: 34px !important;
+  font-family: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  color: #ffffff !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  white-space: nowrap !important;
+  position: relative !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  transition: filter 0.15s ease, box-shadow 0.15s ease !important;
+}
+.dash-user-combo .duc-seg + .duc-seg {
+  border-right: 1px solid rgba(255, 255, 255, 0.26) !important;
+}
+.dash-user-combo .duc-seg:hover {
+  filter: brightness(1.13) saturate(1.08) !important;
+  z-index: 2;
+}
+.dash-user-combo .duc-seg:active {
+  filter: brightness(0.94) !important;
+}
+.dash-user-combo .duc-ico {
+  font-size: 1.05em;
+  line-height: 1;
+  display: inline-block;
+}
+
+/* Right compact segment: نما (Sky Blue) */
+.dash-user-combo .duc-preview {
+  background: linear-gradient(135deg, #0369a1 0%, #0ea5e9 100%) !important;
+  padding: 0 11px 0 10px !important;
+  font-size: 12px !important;
+}
+/* Center focal segment: +کاربر (Emerald Green) */
+.dash-user-combo .duc-add {
+  background: linear-gradient(135deg, #047857 0%, #10b981 100%) !important;
+  padding: 0 14px !important;
+  font-size: 13px !important;
+  font-weight: 900 !important;
+}
+/* Left attached segment 1: +۱ (Warm Amber/Orange) */
+.dash-user-combo .duc-demo-1 {
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%) !important;
+  padding: 0 10px !important;
+  min-width: 36px !important;
+  font-weight: 900 !important;
+}
+/* Left attached segment 2: +۳ (Royal Violet/Purple) */
+.dash-user-combo .duc-demo-3 {
+  background: linear-gradient(135deg, #6d28d9 0%, #8b5cf6 100%) !important;
+  padding: 0 11px 0 12px !important;
+  min-width: 38px !important;
+  font-weight: 900 !important;
+}
+
+@media screen and (max-width: 640px) {
+  .dash-user-combo .duc-seg {
+    min-height: 32px !important;
+    font-size: 12px !important;
+  }
+  .dash-user-combo .duc-preview {
+    padding: 0 9px !important;
+    font-size: 11.5px !important;
+  }
+  .dash-user-combo .duc-add {
+    padding: 0 12px !important;
+    font-size: 12.5px !important;
+  }
+  .dash-user-combo .duc-demo-1 {
+    padding: 0 9px !important;
+    min-width: 33px !important;
+  }
+  .dash-user-combo .duc-demo-3 {
+    padding: 0 10px !important;
+    min-width: 34px !important;
   }
 }
