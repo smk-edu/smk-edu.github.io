@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '28610';
+  var HUB_FRONTEND_VERSION = '28045';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -54,14 +54,14 @@
     logo_data_url: '',
     logo_size: 34,
     logo_radius: 11,
-    app_name: 'سامانه جامع هوشمند',
+    app_name: 'سامانه جامع',
     login_subtitle: 'کد ورود اختصاصی خود را وارد کنید',
     login_hint: '🔑 کاربران با کد ملی و مدیریت با کد مدیریتی وارد می‌شوند.',
     login_btn_text: 'ورود به سامانه ←',
     login_footer_text: '',
     student_welcome_title: 'سلام {name}، خوش آمدید!',
     student_welcome_sub: 'سامانه مورد نظر خود را از منوی راست، نوار پایین یا کارت‌های زیر انتخاب کنید.',
-    admin_hero_title: 'داشبورد مرکزی سامانه جامع هوشمند',
+    admin_hero_title: 'داشبورد مرکزی',
     admin_hero_sub: 'مدیریت سریع کاربران، دسترسی سامانه‌ها، فضای ابری، پوسته و آمار ورود و خروج.',
     sidebar_modules_label: 'سامانه‌ها',
     custom_texts: {},
@@ -190,16 +190,14 @@
   var state = {
     sessionToken: '',
     user: null,
-    userProfile: null,
-    profilePromptShown: false,
-    stuProfCalYear: 1388,
-    stuProfCalMonth: 1,
+
     modFloatCollapsed: false,
     modFloatDragBound: false,
     moduleHistoryPushed: false,
     activeExportTrigger: null,
     activeExportKey: '',
     vaultPassHandler: null,
+    confirmModalHandler: null,
     portalConfig: { auto_save_enabled: true },
     autoSaveEnabled: true,
     cloudSpace: null,
@@ -479,50 +477,6 @@
         '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.closeMsgCleanupCal()">بستن</button>' +
       '</div>';
   }
-
-  function renderStuProfCalBody() {
-    var pop = $('stuProfCalPop');
-    if (!pop) return;
-    var y = state.stuProfCalYear || 1388;
-    var mo = state.stuProfCalMonth || 1;
-    var sel = parseJalaliStr($('up_birthDate') ? $('up_birthDate').value : '');
-
-    var mOpts = '';
-    for (var mi = 1; mi <= 12; mi++) {
-      mOpts += '<option value="' + mi + '"' + (mi === mo ? ' selected' : '') + '>' + JALALI_MONTH_NAMES[mi - 1] + '</option>';
-    }
-    var yOpts = '';
-    for (var yi = 1405; yi >= 1340; yi--) {
-      yOpts += '<option value="' + yi + '"' + (yi === y ? ' selected' : '') + '>' + toFa(yi) + '</option>';
-    }
-    var wkHtml = '';
-    for (var w = 0; w < 7; w++) wkHtml += '<span>' + JALALI_WEEK_SHORT[w] + '</span>';
-
-    var firstW = jalaliFirstWeekday(y, mo);
-    var daysCnt = jalaliMonthLength(y, mo);
-    var dHtml = '';
-    for (var b = 0; b < firstW; b++) dHtml += '<span class="jpicker-day is-empty"></span>';
-    for (var day = 1; day <= daysCnt; day++) {
-      var isSel = sel && sel.y === y && sel.m === mo && sel.d === day;
-      dHtml += '<button type="button" class="jpicker-day' + (isSel ? ' is-sel' : '') + '" onclick="Portal.pickStuProfDate(' + y + ',' + mo + ',' + day + ')">' + toFa(day) + '</button>';
-    }
-    pop.innerHTML =
-      '<div class="jpicker-hdr">' +
-        '<button type="button" class="jpicker-nav" onclick="Portal.stepStuProfCalMonth(-1)" title="ماه قبل">›</button>' +
-        '<select class="jpicker-sel" onchange="Portal.setStuProfCalMonth(this.value)">' + mOpts + '</select>' +
-        '<select class="jpicker-sel" onchange="Portal.setStuProfCalYear(this.value)">' + yOpts + '</select>' +
-        '<button type="button" class="jpicker-nav" onclick="Portal.stepStuProfCalMonth(1)" title="ماه بعد">‹</button>' +
-      '</div>' +
-      '<div class="jpicker-wk">' + wkHtml + '</div>' +
-      '<div class="jpicker-days">' + dHtml + '</div>' +
-      '<div class="jpicker-ftr">' +
-        '<button type="button" class="btn btn-soft btn-sm" onclick="if(document.getElementById(\'up_birthDate\'))document.getElementById(\'up_birthDate\').value=\'\';Portal.closeStuProfCal()">پاک کردن</button>' +
-        '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.closeStuProfCal()">بستن</button>' +
-      '</div>';
-  }
-
-
-
 
   function shortModuleTitle(title, forBottomBar) {
     var t = String(title || '').trim();
@@ -1545,12 +1499,14 @@
     'پلتفرم جامع هوشمند': 1,
     'پلتفرم جامعه هوشمند': 1,
     'سامانه جامعه هوشمند': 1,
-    'سامانه جامع هوشمند کاربری': 1
+    'سامانه جامع هوشمند کاربری': 1,
+    'سامانه جامع هوشمند': 1,
+    'سامانه هوشمند': 1
   };
   function normalizeAppTitle(raw, isCustom) {
     var s = String(raw || '').trim();
-    if (!s) return 'سامانه جامع هوشمند';
-    if (!isCustom && LEGACY_APP_NAMES[s]) return 'سامانه جامع هوشمند';
+    if (!s) return 'سامانه جامع';
+    if (!isCustom && LEGACY_APP_NAMES[s]) return 'سامانه جامع';
     return s;
   }
 
@@ -1695,7 +1651,9 @@
       $('authFooterNote').classList.toggle('hidden', !ft);
     }
     if ($('stuHeroSub')) $('stuHeroSub').textContent = ap.student_welcome_sub || '';
-    if ($('admHeroTitle')) $('admHeroTitle').textContent = ap.admin_hero_title || '';
+    var heroT = (ap.admin_hero_title === 'داشبورد مرکزی سامانه جامع هوشمند') ? 'داشبورد مرکزی' : (ap.admin_hero_title || 'داشبورد مرکزی');
+    ap.admin_hero_title = heroT;
+    if ($('admHeroTitle')) $('admHeroTitle').textContent = heroT;
     if ($('admHeroSub')) $('admHeroSub').textContent = ap.admin_hero_sub || '';
 
     if (state.user && state.user.role === 'student' && $('stuHeroWelcome')) {
@@ -1832,7 +1790,7 @@
       logo_data_url: state.draftLogoDataUrl || '',
       logo_size: Number($('ap_logo_size').value || 34),
       logo_radius: Number($('ap_logo_radius').value || 11),
-      app_name: $('ap_app_name').value.trim() || 'سامانه جامع هوشمند',
+      app_name: $('ap_app_name').value.trim() || 'سامانه جامع',
       app_name_custom: true,
       login_subtitle: $('ap_login_subtitle').value.trim(),
       login_hint: $('ap_login_hint').value.trim(),
@@ -1940,8 +1898,6 @@
     if (window.SMShield) window.SMShield.deactivate();
     saveStoredSession('');
     state.user = null;
-    state.userProfile = null;
-    state.profilePromptShown = false;
     document.body.classList.remove('module-fullscreen-active');
     if (typeof Portal !== 'undefined' && Portal.hideModuleLoader) Portal.hideModuleLoader(true);
     state.adminStudents = [];
@@ -2046,12 +2002,12 @@
     dmStatTotal: 1, dmStatUnread: 1, dmStatRead: 1, dmStatUrgent: 1, dmStatOpen: 1, dmStatReplied: 1,
     msStorTotal: 1, msStorAudio: 1, msStorImage: 1, msStorText: 1, cmMsgKb: 1,
     dashMsgStorageBadge: 1, dashMsgUnreadBadge: 1, stuPreviewBarText: 1,
-    stuProfBannerTitle: 1, stuProfBannerSub: 1, stuProfPctPill: 1, stuProfSyncedNote: 1,
     iframeTitle: 1,
     newModShortTitleHint: 1, emShortTitleHint: 1, upModShortTitleHint: 1,
     modLoadIcon: 1, modLoadModePill: 1, modLoadTitle: 1, modLoadStatus: 1,
     iframeRoleBadge: 1, smExportMenuPop: 1,
     vpModalIcon: 1, vpModalTitle: 1, vpModalDesc: 1, btnVpModalConfirm: 1,
+    cmModalIcon: 1, cmModalTitle: 1, cmModalDesc: 1, cmConfirmCheckText: 1, btnCmModalConfirm: 1,
     newModDropIcon: 1, newModDropTitle: 1, newModDropSub: 1, newModDropBadge: 1, newModKeyHint: 1,
     upModDropIcon: 1, upModDropTitle: 1, upModDropSub: 1, upModDropBadge: 1,
     emFileDropIcon: 1, emFileDropTitle: 1, emFileDropSub: 1, emFileDropBadge: 1,
@@ -3105,6 +3061,10 @@
       dashCombo.classList.toggle('perm-hidden', !canAnyDashUser);
     }
 
+    var canAnyClearMenu = isM || hasAdmPerm('stu_delete_all') || hasAdmPerm('dash_student_preview') || hasAdmPerm('mod_delete');
+    if ($('btnDashClearAllMenu')) $('btnDashClearAllMenu').classList.toggle('perm-hidden', !canAnyClearMenu);
+    if ($('btnStuClearAllMenu')) $('btnStuClearAllMenu').classList.toggle('perm-hidden', !canAnyClearMenu);
+
     // B. Security Policy server card: if !sec_edit_policy && !sec_revoke_all hide card; if !sec_edit_policy hide switches inside it
     var secSrvCard = $('secServerCard');
     if (secSrvCard) {
@@ -3320,9 +3280,6 @@
         sbHtml += '<button type="button" class="nav-item nav-return-admin" onclick="Portal.closeMobileDrawer();Portal.exitStudentPreviewMode()" title="بازگشت به پنل مدیریت"><span class="nav-ico">🛡️</span><span class="nav-txt">بازگشت به مدیریت</span></button>';
       }
       pushSb('stu_home', '🏠', 'پیشخوان', 'پیشخوان اصلی', "Portal.showStudentHome()");
-      if (state.user && state.user.role === 'student') {
-        pushSb('stu_profile', '👤', 'مشخصات من', 'تکمیل و همگام‌سازی مشخصات واحد در همه سامانه‌ها', "Portal.openUserProfileModal()");
-      }
       var allowStuMsgNav = canCurrentUserUseMessages();
       if (allowStuMsgNav) pushSb('stu_messages', '💬', 'ارتباط با مدیر', 'ارسال پیام متنی، صوتی یا تصویری به مدیر', "Portal.showStudentMessages()", '', state.unreadMessagesCount);
       if ($('stuHeroMsgActions')) $('stuHeroMsgActions').classList.toggle('hidden', !allowStuMsgNav);
@@ -3596,7 +3553,6 @@
       state.todayIran = res.today_iran || '';
       state.modules = Array.isArray(res.modules) ? res.modules : [];
       state.user = res.authenticated ? res.user : null;
-      state.userProfile = (res.authenticated && res.user_profile && typeof res.user_profile === 'object') ? res.user_profile : null;
       if (!res.authenticated && state.sessionToken) saveStoredSession('');
       else if (res.authenticated && state.sessionToken) saveStoredSession(state.sessionToken);
       if (res.kicked_reason) showAlert('authAlert', res.kicked_reason, 'warn');
@@ -3655,14 +3611,6 @@
           }
         } else {
           Portal.showStudentHome();
-          if (state.user && state.user.role === 'student' && state.userProfile && !state.userProfile.profile_completed && !state.profilePromptShown) {
-            state.profilePromptShown = true;
-            setTimeout(function () {
-              if (state.user && state.user.role === 'student' && state.activeSection === 'stu_home') {
-                Portal.openUserProfileModal(true);
-              }
-            }, 350);
-          }
         }
         hideBootSplash();
       }
@@ -3681,10 +3629,6 @@
 
     if (msg.type === 'user_activity') { markUserActivity(); return; }
     if (msg.type === 'request_exit_module') { Portal.goHome(); return; }
-    if (msg.type === 'profile_patch' && msg.payload) {
-      Portal.handleModuleProfilePatch(msg.payload);
-      return;
-    }
     if (msg.type === 'security_event' && msg.payload && msg.payload.event_type) {
       vaultCall('report_security_event', {
         event_type: msg.payload.event_type,
@@ -3701,7 +3645,7 @@
       state.pendingEscalationBusy = true;
       vaultCall('login_code', { code: escCode, escalate_admin_only: true }).then(function (res) {
         state.pendingEscalationBusy = false;
-        if (!res || !res.ok) return;
+        if (!res || !res.ok) { if (res && !res.not_admin && res.error) showToast(res.error, 'warn', 3400); return; }
         if (res.requires_2fa && res.challenge_token) {
           flushOpenModuleSync(false, true);
           state.pending2faChallenge = res.challenge_token;
@@ -3836,10 +3780,9 @@
       if ($('adminAccountModal') && !$('adminAccountModal').classList.contains('hidden')) { Portal.closeAdminAccountModal(); return; }
       if ($('importStudentsModal') && !$('importStudentsModal').classList.contains('hidden')) { Portal.closeImportStudentsModal(); return; }
       if ($('studentModal') && !$('studentModal').classList.contains('hidden')) { Portal.closeStudentModal(); return; }
+      if ($('smConfirmModal') && !$('smConfirmModal').classList.contains('hidden')) { Portal.closeConfirmModal(); return; }
       if ($('vaultPassModal') && !$('vaultPassModal').classList.contains('hidden')) { Portal.closeVaultPassModal(); return; }
       if ($('smExportMenuPop') && !$('smExportMenuPop').classList.contains('hidden')) { Portal.closeExportMenu(); return; }
-      if ($('stuProfCalPop') && !$('stuProfCalPop').classList.contains('hidden')) { Portal.closeStuProfCal(); return; }
-      if ($('stuProfileModal') && !$('stuProfileModal').classList.contains('hidden')) { Portal.closeUserProfileModal(); return; }
       if ($('msgCleanupCalPop') && !$('msgCleanupCalPop').classList.contains('hidden')) { Portal.closeMsgCleanupCal(); return; }
       if ($('jalaliPickerPop') && !$('jalaliPickerPop').classList.contains('hidden')) { Portal.closeJalaliPicker(); return; }
       if ($('pwaModal') && !$('pwaModal').classList.contains('hidden')) { Portal.closePwaModal(); return; }
@@ -3899,7 +3842,7 @@
   }
 
   function buildExcelExportHtml(rows, titleText) {
-    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
     var trs = '';
     for (var i = 0; i < rows.length; i++) {
       var s = rows[i];
@@ -3986,7 +3929,7 @@
   }
 
   function buildPrintAndWordListHtml(rows, titleText) {
-    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
     var trs = '';
     for (var i = 0; i < rows.length; i++) {
       var s = rows[i];
@@ -4057,7 +4000,7 @@
   }
 
   function buildSingleStudentCardHtml(s) {
-    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
     var fullName = ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.nationalId;
     var rows = [
       ['کد ملی (کد ورود)', toFa(s.nationalId || '—'), 'وضعیت کد ورود', s.is_active ? 'فعال' : 'مسدود'],
@@ -4422,7 +4365,6 @@
       hideAllSections();
       state.activeSection = 'stu_home';
       $('secStuHome').classList.remove('hidden');
-      Portal.renderUserProfileBanner();
       renderStudentModulesGrid();
       renderNav();
     },
@@ -4544,33 +4486,40 @@
         return;
       }
       var isAll = Boolean(clearAllAdmins && isMasterUser());
-      var promptMsg = isAll
-        ? 'تمام داده‌های آزمایشی و پیام‌های تستیِ ثبت‌شده در حالت «نمای کاربر» برای همه مدیران پاک شود؟\n(اطلاعات و پرونده کاربران واقعی به‌هیچ‌وجه تغییر نمی‌کند.)'
-        : 'داده‌های آزمایشی سامانه‌ها و پیام‌های تستیِ ثبت‌شده شما در حالت «نمای کاربر» پاک شود؟\n(اطلاعات و پرونده کاربران واقعی کاملاً دست‌نخورده باقی می‌مانند.)';
-      if (!confirm(promptMsg)) return;
-
-      showToast('در حال پاک‌سازی داده‌های آزمایشی پیش‌نمایش...', 'ok', 2200);
-      vaultCall('admin_preview_clear', { scope: isAll ? 'all' : 'self' }).then(function (res) {
-        if (!res || !res.ok) {
-          showToast((res && res.error) || 'خطا در پاک‌سازی داده‌های پیش‌نمایش.', 'err', 3500);
-          return;
+      var descHtml = isAll
+        ? 'تمام داده‌های آزمایشی و پیام‌های تستی ثبت‌شده در حالت <b>«نمای کاربر»</b> برای <b>همه مدیران</b> پاک می‌شود.<br><span style="font-size:0.9em;opacity:0.86">اطلاعات و پرونده کاربران واقعی به‌هیچ‌وجه تغییر نمی‌کند.</span>'
+        : 'داده‌های آزمایشی سامانه‌ها و پیام‌های تستی ثبت‌شده شما در حالت <b>«نمای کاربر»</b> پاک می‌شود.<br><span style="font-size:0.9em;opacity:0.86">اطلاعات و پرونده کاربران واقعی کاملاً دست‌نخورده باقی می‌مانند.</span>';
+      Portal.openConfirmModal({
+        tone: 'warn',
+        icon: '🧹',
+        title: isAll ? 'پاک‌سازی تست پیش‌نمایش همه مدیران' : 'پاک‌سازی تست پیش‌نمایش',
+        descHtml: descHtml,
+        confirmText: '🧹 تأیید و پاک‌سازی',
+        btnClass: 'btn-amber',
+        onConfirm: function (done) {
+          vaultCall('admin_preview_clear', { scope: isAll ? 'all' : 'self' }).then(function (res) {
+            if (!res || !res.ok) {
+              done(false, (res && res.error) || 'خطا در پاک‌سازی داده‌های پیش‌نمایش.');
+              return;
+            }
+            done(true);
+            showToast(res.message || 'داده‌های آزمایشی پیش‌نمایش پاک شدند.', 'ok', 4000);
+            if (state.activeSection === 'adm_dashboard') {
+              showAlert('admDashAlert', res.message || 'داده‌های آزمایشی پاک شدند.', 'ok');
+              Portal.loadAdminOverview();
+            } else if (state.activeSection === 'adm_permissions') {
+              showAlert('permAlert', res.message || 'داده‌های آزمایشی همه مدیران پاک شدند.', 'ok');
+            } else if (state.activeSection === 'adm_messages') {
+              Portal.loadAdminMessages();
+            } else if (state.activeSection === 'stu_messages') {
+              Portal.loadStudentMessages();
+            } else if (state.adminStudentPreview && state.currentModule && !$('secModuleHost').classList.contains('hidden')) {
+              Portal.openModule(state.currentModule, false);
+            }
+          }).catch(function () {
+            done(false, 'خطا در ارتباط با سرور.');
+          });
         }
-        showToast(res.message || 'داده‌های آزمایشی پیش‌نمایش پاک شدند.', 'ok', 4000);
-        if (state.activeSection === 'adm_dashboard') {
-          showAlert('admDashAlert', res.message || 'داده‌های آزمایشی پاک شدند.', 'ok');
-          Portal.loadAdminOverview();
-        } else if (state.activeSection === 'adm_permissions') {
-          showAlert('permAlert', res.message || 'داده‌های آزمایشی همه مدیران پاک شدند.', 'ok');
-        } else if (state.activeSection === 'adm_messages') {
-          Portal.loadAdminMessages();
-        } else if (state.activeSection === 'stu_messages') {
-          Portal.loadStudentMessages();
-        } else if (state.adminStudentPreview && state.currentModule && !$('secModuleHost').classList.contains('hidden')) {
-          // Reload currently open preview module so clean fresh state appears immediately
-          Portal.openModule(state.currentModule, false);
-        }
-      }).catch(function () {
-        showToast('خطا در ارتباط با سرور.', 'err', 3200);
       });
     },
 
@@ -4652,7 +4601,6 @@
 
       var isSpecRO = !asAdmin && isSpecificStudentPreview();
       var isRealStu = Boolean(state.user && state.user.role === 'student' && !asAdmin);
-      if ($('btnIframeMyProfile')) $('btnIframeMyProfile').classList.toggle('hidden', !isRealStu);
       if ($('btnIframeReportMsg')) $('btnIframeReportMsg').classList.toggle('hidden', !!asAdmin || isSpecRO || !canCurrentUserUseMessages());
       if ($('btnIframeClearPreview')) $('btnIframeClearPreview').classList.toggle('hidden', !(state.user && state.user.role === 'admin' && !asAdmin && !isSpecRO));
       if ($('btnIframeForceSave')) $('btnIframeForceSave').classList.toggle('hidden', isSpecRO);
@@ -4717,7 +4665,7 @@
           $('moduleIframe').srcdoc = '<!DOCTYPE html><html lang="fa" dir="rtl"><body style="margin:0;padding:28px;font-family:Vazirmatn,Tahoma,sans-serif;text-align:center;background:' + (isDk ? '#070c1b' : '#f8fafc') + ';color:' + (isDk ? '#fda4af' : '#991b1b') + '"><div style="max-width:420px;margin:20px auto;padding:18px;border-radius:14px;border:1px solid ' + (isDk ? 'rgba(251,113,133,0.4)' : '#fecdd3') + ';background:' + (isDk ? '#0f172a' : '#fff1f2') + '">' + escHtml((res && res.error) || 'خطای دسترسی') + '</div></body></html>';
           return;
         }
-        Portal.updateModuleLoaderStatus((asAdmin && isMasterUser()) ? 'در حال ورود مستقیم به پنل مدیریت سامانه...' : 'در حال آماده‌سازی محیط و بارگذاری سامانه...');
+        Portal.updateModuleLoaderStatus(asAdmin ? 'در حال ورود مستقیم به پنل مدیریت سامانه...' : 'در حال آماده‌سازی محیط و بارگذاری سامانه...');
         if (frameEl) {
           frameEl.onload = function () {
             if (myLoadSeq !== state.moduleLoadSeq) return;
@@ -4874,283 +4822,6 @@
     // =================================================================
     // UNIFIED USER PROFILE COMPLETION & CROSS-SYSTEM AUTO-SYNC
     // =================================================================
-    renderUserProfileBanner: function () {
-      var banner = $('stuProfileBanner');
-      if (!banner) return;
-      var isRealStu = Boolean(state.user && state.user.role === 'student');
-      banner.classList.toggle('hidden', !isRealStu);
-      if (!isRealStu) return;
-
-      var p = state.userProfile || {};
-      var pct = Number(p.completion_pct || 0);
-      var completed = Boolean(p.profile_completed);
-      var cfCnt = (p.custom_fields && typeof p.custom_fields === 'object') ? Object.keys(p.custom_fields).length : 0;
-
-      banner.classList.toggle('is-incomplete', !completed);
-      if ($('stuProfBannerIcon')) $('stuProfBannerIcon').textContent = completed ? '✅' : '📝';
-      if ($('stuProfBannerTitle')) {
-        $('stuProfBannerTitle').textContent = completed
-          ? ('مشخصات واحد شما تکمیل است (' + (p.fullName || state.user.display_name || '') + ')')
-          : 'لطفاً مشخصات خود را یک‌بار تکمیل کنید';
-      }
-      if ($('stuProfBannerSub')) {
-        $('stuProfBannerSub').textContent = completed
-          ? ('هر تغییری در مشخصات شما (چه اینجا و چه داخل هر سامانه) به‌طور خودکار در همه سامانه‌های فعلی و آینده همگام می‌شود.' + (cfCnt > 0 ? (' (' + toFa(cfCnt) + ' فیلد تکمیلی ثبت‌شده)') : ''))
-          : 'اطلاعات خود را یک‌بار وارد کنید تا در تمام سامانه‌های فعال (و سامانه‌های جدید آینده) به‌طور خودکار ثبت شود و دیگر نیاز به ورود تکراری نباشد.';
-      }
-      if ($('stuProfPctPill')) {
-        $('stuProfPctPill').textContent = 'تکمیل: ' + toFa(pct) + '٪';
-        $('stuProfPctPill').className = pct >= 75 ? 'pill pill-green' : (pct >= 40 ? 'pill pill-indigo' : 'pill pill-amber');
-      }
-      if ($('stuProfProgFill')) $('stuProfProgFill').style.width = Math.min(100, Math.max(0, pct)) + '%';
-      if ($('btnOpenStuProfile')) {
-        $('btnOpenStuProfile').textContent = completed ? '✏️ ویرایش مشخصات من' : '✏️ تکمیل مشخصات من';
-      }
-    },
-
-    renderCustomProfileFieldsEditor: function (customObj) {
-      var box = $('stuProfCustomFieldsList');
-      if (!box) return;
-      var cf = (customObj && typeof customObj === 'object') ? customObj : {};
-      var keys = Object.keys(cf);
-      var knownLabels = {
-        province: 'استان', city: 'شهر / شهرستان', email: 'ایمیل',
-        homePhone: 'تلفن منزل', postalCode: 'کد پستی',
-        targetMajor: 'رشته هدف', targetUniversity: 'دانشگاه هدف', targetRank: 'رتبه هدف',
-        counselorName: 'نام مشاور', className: 'نام / شماره کلاس', gender: 'جنسیت'
-      };
-      if (!keys.length) {
-        box.innerHTML = '<div style="font-size:0.78em;color:var(--muted);padding:4px 2px">هنوز فیلد تکمیلی اضافه نشده است؛ هر زمان داخل یک سامانه اطلاعات جدیدی وارد کنید یا از دکمه «➕ افزودن فیلد دلخواه» بزنید، اینجا ثبت می‌شود.</div>';
-        return;
-      }
-      var html = '';
-      for (var i = 0; i < keys.length; i++) {
-        var k = keys[i];
-        var lblHint = knownLabels[k] ? (knownLabels[k] + ' (' + k + ')') : k;
-        html +=
-          '<div class="prof-custom-row" data-cf-row="1">' +
-            '<input type="text" class="prof-cf-key" value="' + escHtml(k) + '" placeholder="عنوان فیلد (مثلاً: شهر)" title="' + escHtml(lblHint) + '" maxlength="60">' +
-            '<input type="text" class="prof-cf-val" value="' + escHtml(String(cf[k] || '')) + '" placeholder="مقدار..." maxlength="240">' +
-            '<button type="button" class="btn btn-rose btn-sm" onclick="this.parentElement.remove()" title="حذف این فیلد">✕</button>' +
-          '</div>';
-      }
-      box.innerHTML = html;
-    },
-
-    addCustomProfileFieldRow: function () {
-      var box = $('stuProfCustomFieldsList');
-      if (!box) return;
-      if (!box.querySelector('[data-cf-row="1"]')) box.innerHTML = '';
-      var row = document.createElement('div');
-      row.className = 'prof-custom-row';
-      row.setAttribute('data-cf-row', '1');
-      row.innerHTML =
-        '<input type="text" class="prof-cf-key" value="" placeholder="عنوان فیلد (مثلاً: شهر، ایمیل، رشته هدف...)" maxlength="60">' +
-        '<input type="text" class="prof-cf-val" value="" placeholder="مقدار..." maxlength="240">' +
-        '<button type="button" class="btn btn-rose btn-sm" onclick="this.parentElement.remove()" title="حذف">✕</button>';
-      box.appendChild(row);
-      var kInp = row.querySelector('.prof-cf-key');
-      if (kInp) kInp.focus();
-    },
-
-    openUserProfileModal: function (isFirstPrompt) {
-      if (!state.user || state.user.role !== 'student') return;
-      var p = state.userProfile || {};
-      if ($('up_nationalId'))    $('up_nationalId').value    = toFa(p.nationalId || state.user.nationalId || state.user.username || '');
-      if ($('up_firstName'))     $('up_firstName').value     = p.firstName || '';
-      if ($('up_lastName'))      $('up_lastName').value      = p.lastName || '';
-      if ($('up_fatherName'))    $('up_fatherName').value    = p.fatherName || '';
-      if ($('up_birthDate'))     $('up_birthDate').value     = p.birthDate ? toFa(p.birthDate) : '';
-      if ($('up_schoolName'))    $('up_schoolName').value    = p.schoolName || state.user.schoolName || '';
-      if ($('up_grade'))         $('up_grade').value         = p.grade || state.user.grade || '';
-      if ($('up_major'))         $('up_major').value         = p.major || state.user.major || '';
-      if ($('up_gpa'))           $('up_gpa').value           = p.gpa || '';
-      if ($('up_studentMobile')) $('up_studentMobile').value = p.studentMobile || '';
-      if ($('up_parentMobile'))  $('up_parentMobile').value  = p.parentMobile || '';
-      if ($('up_address'))       $('up_address').value       = p.address || '';
-
-      Portal.renderCustomProfileFieldsEditor(p.custom_fields || {});
-      hideAlert('stuProfileAlert');
-      setInlineStatus('stuProfileInlineStatus', '', '');
-      if (isFirstPrompt) {
-        showAlert('stuProfileAlert', '👋 خوش آمدید! لطفاً مشخصات خود را یک‌بار کامل کنید تا در تمام سامانه‌هایی که دسترسی دارید به‌طور خودکار ثبت شود.', 'info');
-      }
-      if ($('stuProfileModal')) $('stuProfileModal').classList.remove('hidden');
-      setTimeout(function () {
-        if ($('up_firstName') && !$('up_firstName').value) $('up_firstName').focus();
-      }, 60);
-    },
-
-    closeUserProfileModal: function () {
-      Portal.closeStuProfCal();
-      if ($('stuProfileModal')) $('stuProfileModal').classList.add('hidden');
-    },
-
-    toggleStuProfCal: function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      var pop = $('stuProfCalPop');
-      if (!pop) return;
-      if (!pop.classList.contains('hidden')) { pop.classList.add('hidden'); return; }
-      var parsed = parseJalaliStr($('up_birthDate') ? $('up_birthDate').value : '');
-      state.stuProfCalYear = parsed ? parsed.y : 1388;
-      state.stuProfCalMonth = parsed ? parsed.m : 1;
-      renderStuProfCalBody();
-      pop.classList.remove('hidden');
-    },
-
-    closeStuProfCal: function () {
-      if ($('stuProfCalPop')) $('stuProfCalPop').classList.add('hidden');
-    },
-
-    setStuProfCalMonth: function (m) {
-      state.stuProfCalMonth = Math.min(12, Math.max(1, Number(m || 1)));
-      renderStuProfCalBody();
-    },
-
-    setStuProfCalYear: function (y) {
-      state.stuProfCalYear = Math.min(1405, Math.max(1340, Number(y || 1388)));
-      renderStuProfCalBody();
-    },
-
-    stepStuProfCalMonth: function (delta) {
-      var m = (state.stuProfCalMonth || 1) + Number(delta || 0);
-      var y = state.stuProfCalYear || 1388;
-      if (m < 1) { m = 12; y--; }
-      else if (m > 12) { m = 1; y++; }
-      state.stuProfCalYear = Math.max(1340, Math.min(1405, y));
-      state.stuProfCalMonth = m;
-      renderStuProfCalBody();
-    },
-
-    pickStuProfDate: function (y, m, d) {
-      var pad2 = function (n) { return n < 10 ? ('0' + n) : String(n); };
-      if ($('up_birthDate')) $('up_birthDate').value = toFa(String(y) + '/' + pad2(m) + '/' + pad2(d));
-      Portal.closeStuProfCal();
-    },
-
-    pushProfileLiveToOpenModule: function () {
-      if (!state.userProfile || state.currentAsAdmin || !state.currentModule) return;
-      var frame = $('moduleIframe');
-      if (frame && frame.contentWindow) {
-        try {
-          frame.contentWindow.postMessage({
-            source: 'SM_PORTAL',
-            nonce: state.currentBridgeNonce,
-            type: 'profile_updated',
-            profile: state.userProfile
-          }, '*');
-        } catch (e) {}
-      }
-    },
-
-    saveUserProfile: function (ev) {
-      if (ev && ev.preventDefault) ev.preventDefault();
-      if (!state.user || state.user.role !== 'student') return;
-
-      var firstName = ($('up_firstName') ? $('up_firstName').value : '').trim();
-      var lastName  = ($('up_lastName') ? $('up_lastName').value : '').trim();
-      if (!firstName || !lastName) {
-        showAlert('stuProfileAlert', 'وارد کردن نام و نام خانوادگی الزامی است.', 'err');
-        return;
-      }
-
-      var customFields = {};
-      var prevCustom = (state.userProfile && state.userProfile.custom_fields) ? state.userProfile.custom_fields : {};
-      var rows = document.querySelectorAll('#stuProfCustomFieldsList [data-cf-row="1"]');
-      for (var i = 0; i < rows.length; i++) {
-        var kEl = rows[i].querySelector('.prof-cf-key');
-        var vEl = rows[i].querySelector('.prof-cf-val');
-        var ck = kEl ? kEl.value.trim() : '';
-        var cv = vEl ? vEl.value.trim() : '';
-        if (ck && cv) customFields[ck] = cv;
-      }
-      var removedKeys = [];
-      for (var pk in prevCustom) {
-        if (Object.prototype.hasOwnProperty.call(prevCustom, pk) && !Object.prototype.hasOwnProperty.call(customFields, pk)) {
-          removedKeys.push(pk);
-        }
-      }
-
-      var payload = {
-        is_partial: false,
-        fields: {
-          firstName: firstName,
-          lastName: lastName,
-          fatherName: ($('up_fatherName') ? $('up_fatherName').value : '').trim(),
-          birthDate: toEn(($('up_birthDate') ? $('up_birthDate').value : '').trim()),
-          schoolName: ($('up_schoolName') ? $('up_schoolName').value : '').trim(),
-          grade: $('up_grade') ? $('up_grade').value : '',
-          major: $('up_major') ? $('up_major').value : '',
-          gpa: toEn(($('up_gpa') ? $('up_gpa').value : '').trim()),
-          studentMobile: toEn(($('up_studentMobile') ? $('up_studentMobile').value : '').trim()),
-          parentMobile: toEn(($('up_parentMobile') ? $('up_parentMobile').value : '').trim()),
-          address: ($('up_address') ? $('up_address').value : '').trim()
-        },
-        custom_fields: customFields,
-        remove_custom_keys: removedKeys
-      };
-
-      var btn = $('btnSaveStuProfile');
-      if (btn) btn.disabled = true;
-      setInlineStatus('stuProfileInlineStatus', 'loading', 'در حال ذخیره و همگام‌سازی مشخصات...');
-
-      vaultCall('student_profile_save', payload).then(function (res) {
-        if (btn) btn.disabled = false;
-        if (!res || !res.ok) {
-          var em = (res && res.error) || 'خطا در ذخیره مشخصات';
-          setInlineStatus('stuProfileInlineStatus', 'err', em);
-          showAlert('stuProfileAlert', em, 'err');
-          return;
-        }
-        if (res.user_profile) state.userProfile = res.user_profile;
-        if (res.display_name) state.user.display_name = res.display_name;
-        if (state.userProfile) {
-          state.user.grade = state.userProfile.grade || '';
-          state.user.major = state.userProfile.major || '';
-          state.user.schoolName = state.userProfile.schoolName || '';
-        }
-        updateHeaderAndSidebar();
-        Portal.renderUserProfileBanner();
-        Portal.pushProfileLiveToOpenModule();
-        if ($('stuHeroWelcome')) {
-          var tpl = (state.appearance && state.appearance.student_welcome_title) || 'سلام {name}، خوش آمدید!';
-          $('stuHeroWelcome').textContent = tpl.replace(/\{name\}/g, state.user.display_name || '');
-        }
-        Portal.closeUserProfileModal();
-        showToast(res.message || 'مشخصات شما ذخیره و در همه سامانه‌ها همگام شد.', 'ok', 3400);
-      }).catch(function () {
-        if (btn) btn.disabled = false;
-        setInlineStatus('stuProfileInlineStatus', 'err', 'خطا در ارتباط با سرور.');
-      });
-    },
-
-    handleModuleProfilePatch: function (patchPayload) {
-      if (!state.user || state.user.role !== 'student' || state.currentAsAdmin || isSpecificStudentPreview()) return;
-      if (!patchPayload || typeof patchPayload !== 'object') return;
-      var fields = (patchPayload.fields && typeof patchPayload.fields === 'object') ? patchPayload.fields : {};
-      var cfields = (patchPayload.custom_fields && typeof patchPayload.custom_fields === 'object') ? patchPayload.custom_fields : {};
-      if (!Object.keys(fields).length && !Object.keys(cfields).length) return;
-
-      vaultCall('student_profile_save', {
-        is_partial: true,
-        fields: fields,
-        custom_fields: cfields
-      }).then(function (res) {
-        if (!res || !res.ok) return;
-        if (res.user_profile) state.userProfile = res.user_profile;
-        if (res.display_name) state.user.display_name = res.display_name;
-        if (state.userProfile) {
-          state.user.grade = state.userProfile.grade || '';
-          state.user.major = state.userProfile.major || '';
-          state.user.schoolName = state.userProfile.schoolName || '';
-        }
-        updateHeaderAndSidebar();
-        Portal.renderUserProfileBanner();
-
-      }).catch(function () {});
-    },
-
-
     // =================================================================
     // ADMIN TABS (INSTANT SWITCHING WITH BACKGROUND REFRESH!)
     // =================================================================
@@ -5379,15 +5050,24 @@
     },
 
     resetAppearance: function () {
-      if (!confirm('تنظیمات پوسته، فونت، رنگ‌ها و نوشته‌ها به حالت پیش‌فرض برگردد؟')) return;
-      showAlert('apAlert', 'در حال بازگردانی...', 'info');
-      vaultCall('admin_appearance_reset', {}).then(function (res) {
-        if (!res || !res.ok) { showAlert('apAlert', (res && res.error) || 'خطا در بازگردانی', 'err'); return; }
-        applyAppearance(DEFAULT_APPEARANCE, true);
-        populateAppearanceForm();
-        applyTheme('light', false);
-        renderNav();
-        showAlert('apAlert', res.message, 'ok');
+      Portal.openConfirmModal({
+        tone: 'warn',
+        icon: '↩️',
+        title: 'بازگردانی پوسته به پیش‌فرض',
+        descHtml: 'تنظیمات پوسته، فونت، رنگ‌ها و نوشته‌ها به حالت پیش‌فرض سامانه بازمی‌گردد.',
+        confirmText: '↩️ بازگردانی پیش‌فرض',
+        btnClass: 'btn-amber',
+        onConfirm: function (done) {
+          vaultCall('admin_appearance_reset', {}).then(function (res) {
+            if (!res || !res.ok) { done(false, (res && res.error) || 'خطا در بازگردانی'); return; }
+            done(true);
+            applyAppearance(DEFAULT_APPEARANCE, true);
+            populateAppearanceForm();
+            applyTheme('light', false);
+            renderNav();
+            showAlert('apAlert', res.message, 'ok');
+          }).catch(function () { done(false, 'خطا در ارتباط با سرور.'); });
+        }
       });
     },
 
@@ -5490,28 +5170,48 @@
       var ct = (state.appearance && state.appearance.custom_texts) ? state.appearance.custom_texts : {};
       var cti = (state.appearance && state.appearance.custom_titles) ? state.appearance.custom_titles : {};
       if (!Object.keys(ct).length && !Object.keys(cti).length) { showAlert('apAlert', 'هیچ نوشته سفارشی ثبت نشده است.', 'warn'); return; }
-      if (!confirm('تمام نوشته‌ها و راهنماهای سفارشی‌شده به متن اصلی پیش‌فرض برگردند؟')) return;
-      pushVeUndoSnapshot();
-      state.appearance.custom_texts = {};
-      state.appearance.custom_titles = {};
-      applyAllCustomTexts();
-      Portal.renderCmsTextCatalog();
-      triggerCmsAutoSave();
-      showAlert('apAlert', 'تمام نوشته‌های سامانه به حالت پیش‌فرض بازگشتند.', 'ok');
+      Portal.openConfirmModal({
+        tone: 'warn',
+        icon: '📝',
+        title: 'بازگردانی نوشته‌های سفارشی',
+        descHtml: 'تمام نوشته‌ها و راهنماهای سفارشی‌شده به متن اصلی پیش‌فرض بازگردانی می‌شوند.',
+        confirmText: '↩️ بازگردانی نوشته‌ها',
+        btnClass: 'btn-amber',
+        onConfirm: function (done) {
+          pushVeUndoSnapshot();
+          state.appearance.custom_texts = {};
+          state.appearance.custom_titles = {};
+          applyAllCustomTexts();
+          Portal.renderCmsTextCatalog();
+          triggerCmsAutoSave();
+          done(true);
+          showAlert('apAlert', 'تمام نوشته‌های سامانه به حالت پیش‌فرض بازگشتند.', 'ok');
+        }
+      });
     },
 
     resetAllVisualStyles: function () {
       var cs = (state.appearance && state.appearance.custom_styles) ? Object.keys(state.appearance.custom_styles).length : 0;
       var ci = (state.appearance && state.appearance.custom_icons)  ? Object.keys(state.appearance.custom_icons).length  : 0;
       if (!cs && !ci) { showAlert('apAlert', 'هیچ استایل یا لوگوی سفارشی بصری ثبت نشده است.', 'warn'); return; }
-      if (!confirm('تمام استایل‌ها، رنگ‌ها، ابعاد، تصاویر و لوگوهای سفارشی به حالت پیش‌فرض برگردند؟')) return;
-      pushVeUndoSnapshot();
-      state.appearance.custom_styles = {};
-      state.appearance.custom_icons = {};
-      applyAllVisualOverrides();
-      if ($('veEditedModal') && !$('veEditedModal').classList.contains('hidden')) Portal.renderVisualEditedList();
-      triggerCmsAutoSave();
-      showAlert('apAlert', 'تمام استایل‌ها و لوگوهای بصری به حالت پیش‌فرض بازگشتند.', 'ok');
+      Portal.openConfirmModal({
+        tone: 'warn',
+        icon: '🎨',
+        title: 'پاک کردن همه استایل‌های بصری',
+        descHtml: 'تمام استایل‌ها، رنگ‌ها، ابعاد، تصاویر و لوگوهای سفارشی به حالت پیش‌فرض بازمی‌گردند.',
+        confirmText: '🗑️ پاک کردن استایل‌ها',
+        btnClass: 'btn-rose',
+        onConfirm: function (done) {
+          pushVeUndoSnapshot();
+          state.appearance.custom_styles = {};
+          state.appearance.custom_icons = {};
+          applyAllVisualOverrides();
+          if ($('veEditedModal') && !$('veEditedModal').classList.contains('hidden')) Portal.renderVisualEditedList();
+          triggerCmsAutoSave();
+          done(true);
+          showAlert('apAlert', 'تمام استایل‌ها و لوگوهای بصری به حالت پیش‌فرض بازگشتند.', 'ok');
+        }
+      });
     },
 
     exportAppearanceJson: function () {
@@ -6457,12 +6157,21 @@
     },
 
     revokeAllStudentSessions: function () {
-      if (!confirm('آیا از قطع فوری نشست فعال تمام کاربران روی همه گوشی‌ها و کامپیوترها مطمئن هستید؟')) return;
-      showAlert('secShieldAlert', 'در حال ابطال نشست همه کاربران...', 'info');
-      vaultCall('admin_revoke_all_sessions', {}).then(function (res) {
-        if (!res || !res.ok) { showAlert('secShieldAlert', (res && res.error) || 'خطا در ابطال نشست‌ها', 'err'); return; }
-        if (res.hub_security) state.securityPolicy = extendObj(DEFAULT_SECURITY_POLICY, res.hub_security);
-        showAlert('secShieldAlert', res.message, 'ok');
+      Portal.openConfirmModal({
+        tone: 'danger',
+        icon: '⚡',
+        title: 'قطع فوری نشست همه کاربران',
+        descHtml: 'نشست فعال تمام کاربران روی همه گوشی‌ها و کامپیوترها بلافاصله قطع می‌شود و برای ورود مجدد باید دوباره کد ورود بزنند.',
+        confirmText: '⚡ قطع نشست همه کاربران',
+        btnClass: 'btn-rose',
+        onConfirm: function (done) {
+          vaultCall('admin_revoke_all_sessions', {}).then(function (res) {
+            if (!res || !res.ok) { done(false, (res && res.error) || 'خطا در ابطال نشست‌ها'); return; }
+            if (res.hub_security) state.securityPolicy = extendObj(DEFAULT_SECURITY_POLICY, res.hub_security);
+            done(true);
+            showAlert('secShieldAlert', res.message, 'ok');
+          }).catch(function () { done(false, 'خطا در ارتباط با سرور.'); });
+        }
       });
     },
 
@@ -7807,30 +7516,37 @@
         ? 'فایل‌های صوتی و تصویری پیام‌های قدیمی‌تر از «' + toFa(payload.before_date) + '» پاک می‌شوند (متن پیام‌ها و پاسخ‌ها حفظ خواهد شد).'
         : 'تمامی پیام‌ها و پاسخ‌های قدیمی‌تر از «' + toFa(payload.before_date) + '» برای همیشه حذف می‌شوند و قابل بازگشت نیستند!';
       var prevNote = (state.lastMsgCleanupPreview && state.lastMsgCleanupPreview.matched_count > 0)
-        ? ('\nتعداد مشمول: ' + toFa(state.lastMsgCleanupPreview.matched_count) + ' پیام • فضای آزادشونده: ' + Portal.formatBytesFa(state.lastMsgCleanupPreview.freed_bytes || 0))
+        ? ('<br>تعداد مشمول: <b>' + toFa(state.lastMsgCleanupPreview.matched_count) + ' پیام</b> • فضای آزادشونده: <b>' + escHtml(Portal.formatBytesFa(state.lastMsgCleanupPreview.freed_bytes || 0)) + '</b>')
         : '';
-      if (!confirm('⚠️ تأیید پاک‌سازی گروهی:\n' + modeWarn + prevNote + '\n\nآیا مطمئن هستید؟')) return;
-
-      var btn = $('btnExecMsgCleanup');
-      if (btn) btn.disabled = true;
-      setInlineStatus('msgCleanupInlineStatus', 'loading', 'در حال اجرای پاک‌سازی گروهی و آزادسازی فضا...');
-
-      vaultCall('admin_msg_bulk_cleanup', payload).then(function (res) {
-        if (btn) btn.disabled = false;
-        if (!res || !res.ok) {
-          var em = (res && res.error) || 'خطا در اجرای پاک‌سازی گروهی';
-          setInlineStatus('msgCleanupInlineStatus', 'err', em);
-          showAlert('admMsgAlert', em, 'err');
-          return;
+      Portal.openConfirmModal({
+        tone: 'danger',
+        icon: '🧹',
+        title: 'تأیید پاک‌سازی گروهی پیام‌ها',
+        descHtml: escHtml(modeWarn) + prevNote,
+        confirmText: '🧹 تأیید و اجرای پاک‌سازی',
+        btnClass: 'btn-rose',
+        onConfirm: function (done) {
+          var btn = $('btnExecMsgCleanup');
+          if (btn) btn.disabled = true;
+          vaultCall('admin_msg_bulk_cleanup', payload).then(function (res) {
+            if (btn) btn.disabled = false;
+            if (!res || !res.ok) {
+              var em = (res && res.error) || 'خطا در اجرای پاک‌سازی گروهی';
+              setInlineStatus('msgCleanupInlineStatus', 'err', em);
+              done(false, em);
+              return;
+            }
+            done(true);
+            Portal.clearMsgCleanupPreview();
+            setInlineStatus('msgCleanupInlineStatus', 'ok', res.message || 'پاک‌سازی انجام شد.');
+            showAlert('admMsgAlert', res.message || 'پاک‌سازی گروهی با موفقیت انجام شد.', 'ok');
+            Portal.loadAdminMessages();
+            Portal.loadAdminOverview();
+          }).catch(function () {
+            if (btn) btn.disabled = false;
+            done(false, 'خطا در ارتباط با سرور.');
+          });
         }
-        Portal.clearMsgCleanupPreview();
-        setInlineStatus('msgCleanupInlineStatus', 'ok', res.message || 'پاک‌سازی انجام شد.');
-        showAlert('admMsgAlert', res.message || 'پاک‌سازی گروهی با موفقیت انجام شد.', 'ok');
-        Portal.loadAdminMessages();
-        Portal.loadAdminOverview();
-      }).catch(function () {
-        if (btn) btn.disabled = false;
-        setInlineStatus('msgCleanupInlineStatus', 'err', 'خطا در ارتباط با سرور.');
       });
     },
 
@@ -7875,7 +7591,7 @@
     exportMessages: function (format) {
       var rows = Portal.getFilteredAdminMessages();
       if (!rows.length) { showAlert('admMsgAlert', 'هیچ پیامی برای خروجی گرفتن وجود ندارد.', 'warn'); return; }
-      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
       var title = 'گزارش پیام‌ها و گزارش‌های کاربران';
       var stMap = { open: 'در انتظار پاسخ', replied: 'پاسخ داده‌شده', closed: 'حل‌شده و بسته' };
       var prMap = { urgent: 'فوری', important: 'مهم', normal: 'عادی' };
@@ -8144,12 +7860,22 @@
     deleteMsgThread: function () {
       var t = state.activeMsgThread;
       if (!t || !hasAdmPerm('msg_delete')) return;
-      if (!confirm('این پیام و تمام پاسخ‌های آن برای همیشه حذف شوند؟')) return;
-      vaultCall('admin_msg_action', { msg_id: t.id, sub_action: 'delete' }).then(function (res) {
-        if (!res || !res.ok) { showAlert('msgThreadAlert', (res && res.error) || 'خطا در حذف', 'err'); return; }
-        Portal.closeMsgThreadModal();
-        showAlert('admMsgAlert', res.message || 'پیام حذف شد.', 'ok');
-        Portal.loadAdminMessages();
+      Portal.openConfirmModal({
+        tone: 'danger',
+        icon: '🗑️',
+        title: 'حذف همیشگی پیام',
+        descHtml: 'این پیام و تمامی پاسخ‌ها و پیوست‌های آن برای همیشه حذف می‌شوند.',
+        confirmText: '🗑️ حذف پیام',
+        btnClass: 'btn-rose',
+        onConfirm: function (done) {
+          vaultCall('admin_msg_action', { msg_id: t.id, sub_action: 'delete' }).then(function (res) {
+            if (!res || !res.ok) { done(false, (res && res.error) || 'خطا در حذف'); return; }
+            done(true);
+            Portal.closeMsgThreadModal();
+            showAlert('admMsgAlert', res.message || 'پیام حذف شد.', 'ok');
+            Portal.loadAdminMessages();
+          }).catch(function () { done(false, 'خطا در ارتباط با سرور.'); });
+        }
       });
     },
 
@@ -8411,27 +8137,43 @@
       if (!isMasterUser()) return;
       var acc = Portal.findAdminAccount(adminId);
       if (!acc) return;
+      var runSubAdminAct = function (doneCb) {
+        if (!doneCb) showAlert('permAlert', 'در حال انجام عملیات...', 'info');
+        vaultCall('admin_subadmin_action', { admin_id: adminId, sub_action: subAct }).then(function (res) {
+          if (!res || !res.ok) {
+            var em = (res && res.error) || 'خطا در عملیات';
+            if (doneCb) doneCb(false, em);
+            else showAlert('permAlert', em, 'err');
+            return;
+          }
+          if (Array.isArray(res.admins)) state.adminAccounts = res.admins;
+          if (subAct === 'delete' && state.selectedPermAdminId === adminId) {
+            state.selectedPermAdminId = 'primary';
+          }
+          var selAcc = Portal.findAdminAccount(state.selectedPermAdminId);
+          if (selAcc) state.editingAdminPerms = cloneDeepSafe(extendObj(DEFAULT_ADMIN_PERMISSIONS, selAcc.permissions || {}));
+          if (doneCb) doneCb(true);
+          Portal.renderAdminsDirectory();
+          Portal.renderAdminPermissionsUi();
+          showAlert('permAlert', res.message || 'انجام شد.', 'ok');
+        }).catch(function () {
+          if (doneCb) doneCb(false, 'خطا در ارتباط با سرور.');
+          else showAlert('permAlert', 'خطا در ارتباط با سرور.', 'err');
+        });
+      };
       if (subAct === 'delete') {
-        if (!confirm('آیا از حذف کامل حساب مدیر «' + acc.name + '» و قطع دسترسی او مطمئن هستید؟')) return;
+        Portal.openConfirmModal({
+          tone: 'danger',
+          icon: '🗑️',
+          title: 'حذف حساب مدیر «' + acc.name + '»',
+          descHtml: 'آیا از حذف کامل حساب مدیر <b>«' + escHtml(acc.name) + '»</b> و قطع فوری دسترسی او مطمئن هستید؟',
+          confirmText: '🗑️ حذف مدیر',
+          btnClass: 'btn-rose',
+          onConfirm: runSubAdminAct
+        });
+      } else {
+        runSubAdminAct(null);
       }
-      showAlert('permAlert', 'در حال انجام عملیات...', 'info');
-      vaultCall('admin_subadmin_action', { admin_id: adminId, sub_action: subAct }).then(function (res) {
-        if (!res || !res.ok) {
-          showAlert('permAlert', (res && res.error) || 'خطا در عملیات', 'err');
-          return;
-        }
-        if (Array.isArray(res.admins)) state.adminAccounts = res.admins;
-        if (subAct === 'delete' && state.selectedPermAdminId === adminId) {
-          state.selectedPermAdminId = 'primary';
-        }
-        var selAcc = Portal.findAdminAccount(state.selectedPermAdminId);
-        if (selAcc) state.editingAdminPerms = cloneDeepSafe(extendObj(DEFAULT_ADMIN_PERMISSIONS, selAcc.permissions || {}));
-        Portal.renderAdminsDirectory();
-        Portal.renderAdminPermissionsUi();
-        showAlert('permAlert', res.message || 'انجام شد.', 'ok');
-      }).catch(function () {
-        showAlert('permAlert', 'خطا در ارتباط با سرور.', 'err');
-      });
     },
 
     updatePermCounterBadge: function () {
@@ -9002,27 +8744,34 @@
 
       var mod = findModule(mk);
       var modName = mod ? mod.title : mk;
-      if (!confirm('سامانه «' + modName + '» برای ' + toFa(rows.length) + ' کاربر موجود در فهرست ' + (allowed ? 'فعال' : 'غیرفعال') + ' شود؟')) return;
-
-      var ids = [];
-      for (var i = 0; i < rows.length; i++) {
-        ids.push(rows[i].id);
-        if (!rows[i].allowed_modules) rows[i].allowed_modules = {};
-        rows[i].allowed_modules[mk] = !!allowed;
-      }
-      Portal.renderAdminStudents(); // Instant 0ms update!
-      showAlert('admStuAlert', 'در حال ثبت گروهی در فضای ابری...', 'info');
-
-      vaultCall('admin_students_bulk_module', { module_key: mk, allowed: !!allowed, user_ids: ids }).then(function (res) {
-        if (!res || !res.ok) {
-          showAlert('admStuAlert', (res && res.error) || 'خطا در اعمال گروهی', 'err');
-          Portal.loadAdminStudents(false);
-          return;
+      Portal.openConfirmModal({
+        tone: allowed ? 'info' : 'warn',
+        icon: allowed ? '✅' : '⛔',
+        title: (allowed ? 'فعال‌سازی گروهی سامانه' : 'غیرفعال‌سازی گروهی سامانه'),
+        descHtml: 'سامانه <b>«' + escHtml(modName) + '»</b> برای <b>' + toFa(rows.length) + ' کاربر</b> موجود در فهرست ' + (allowed ? 'فعال' : 'غیرفعال') + ' شود؟',
+        confirmText: allowed ? '✓ فعال برای همه' : '✕ غیرفعال برای همه',
+        btnClass: allowed ? 'btn-emerald' : 'btn-rose',
+        onConfirm: function (done) {
+          var ids = [];
+          for (var i = 0; i < rows.length; i++) {
+            ids.push(rows[i].id);
+            if (!rows[i].allowed_modules) rows[i].allowed_modules = {};
+            rows[i].allowed_modules[mk] = !!allowed;
+          }
+          Portal.renderAdminStudents();
+          vaultCall('admin_students_bulk_module', { module_key: mk, allowed: !!allowed, user_ids: ids }).then(function (res) {
+            if (!res || !res.ok) {
+              Portal.loadAdminStudents(false);
+              done(false, (res && res.error) || 'خطا در اعمال گروهی');
+              return;
+            }
+            done(true);
+            showAlert('admStuAlert', res.message, 'ok');
+          }).catch(function () {
+            Portal.loadAdminStudents(false);
+            done(false, 'خطا در ارتباط با سرور.');
+          });
         }
-        showAlert('admStuAlert', res.message, 'ok');
-      }).catch(function () {
-        showAlert('admStuAlert', 'خطا در ارتباط با سرور.', 'err');
-        Portal.loadAdminStudents(false);
       });
     },
 
@@ -9046,18 +8795,27 @@
     // Delete ALL Students with strong confirmation
     deleteAllStudents: function () {
       var alertId = (state.activeSection === 'adm_students') ? 'admStuAlert' : 'admDashAlert';
-      if (!confirm('⚠️ هشدار: آیا از پاک کردن کل کاربران و کدهای ورود آن‌ها مطمئن هستید؟\n(حساب مدیریت، سامانه‌های متصل و تنظیمات پوسته دست‌نخورده باقی می‌مانند.)')) return;
-      if (!confirm('تأیید نهایی: این عملیات غیرقابل بازگشت است. کل کاربران پاک شوند؟')) return;
-
-      showAlert(alertId, 'در حال پاک‌سازی کل کاربران...', 'info');
-      vaultCall('admin_students_delete_all', { confirm: true }).then(function (res) {
-        if (!res || !res.ok) { showAlert(alertId, (res && res.error) || 'خطا در پاک‌سازی', 'err'); return; }
-        state.adminStudents = [];
-        Portal.renderAdminStudents();
-        Portal.loadAdminOverview();
-        showAlert(alertId, '✓ ' + res.message, 'ok');
-      }).catch(function () {
-        showAlert(alertId, 'خطا در ارتباط با سرور.', 'err');
+      Portal.openConfirmModal({
+        tone: 'danger',
+        icon: '🎓',
+        title: 'پاک کردن همه کاربران و کدهای ورود',
+        descHtml: '⚠️ با تأیید این عملیات، <b>تمام کاربران، کدهای ورود و پرونده‌های آن‌ها</b> برای همیشه پاک می‌شوند.<br><span style="font-size:0.9em;opacity:0.86">حساب‌های مدیریت، سامانه‌های متصل و تنظیمات پوسته دست‌نخورده باقی می‌مانند.</span>',
+        requireCheck: true,
+        checkLabel: 'متوجه‌ام که این عملیات غیرقابل بازگشت است و همه کاربران پاک شوند.',
+        confirmText: '🗑️ تأیید و پاک کردن همه کاربران',
+        btnClass: 'btn-rose',
+        onConfirm: function (done) {
+          vaultCall('admin_students_delete_all', { confirm: true }).then(function (res) {
+            if (!res || !res.ok) { done(false, (res && res.error) || 'خطا در پاک‌سازی'); return; }
+            done(true);
+            state.adminStudents = [];
+            Portal.renderAdminStudents();
+            Portal.loadAdminOverview();
+            showAlert(alertId, '✓ ' + res.message, 'ok');
+          }).catch(function () {
+            done(false, 'خطا در ارتباط با سرور.');
+          });
+        }
       });
     },
 
@@ -9434,23 +9192,35 @@
 
     // Optimistic 0ms Single Student Delete!
     adminStudentDelete: function (uid) {
-      if (!confirm('آیا از حذف کامل این کاربر، کد ورود و داده‌های او مطمئن هستید؟')) return;
-      var backupList = state.adminStudents.slice();
-      state.adminStudents = state.adminStudents.filter(function (s) { return Number(s.id) !== Number(uid); });
-      Portal.renderAdminStudents();
-
-      vaultCall('admin_student_action', { sub_action: 'delete', user_id: uid }).then(function (res) {
-        if (!res || !res.ok) {
-          state.adminStudents = backupList;
+      var stu = findStudent(uid);
+      var stuLabel = stu ? ((((stu.firstName || '') + ' ' + (stu.lastName || '')).trim()) || stu.nationalId || '') : '';
+      Portal.openConfirmModal({
+        tone: 'danger',
+        icon: '🗑️',
+        title: stuLabel ? ('حذف کاربر «' + stuLabel + '»') : 'حذف کاربر',
+        descHtml: 'آیا از حذف کامل این کاربر، کد ورود و داده‌های ثبت‌شده او مطمئن هستید؟',
+        confirmText: '🗑️ حذف کاربر',
+        btnClass: 'btn-rose',
+        onConfirm: function (done) {
+          var backupList = state.adminStudents.slice();
+          state.adminStudents = state.adminStudents.filter(function (s) { return Number(s.id) !== Number(uid); });
           Portal.renderAdminStudents();
-          showAlert('admStuAlert', (res && res.error) || 'خطا در حذف', 'err');
-          return;
+          vaultCall('admin_student_action', { sub_action: 'delete', user_id: uid }).then(function (res) {
+            if (!res || !res.ok) {
+              state.adminStudents = backupList;
+              Portal.renderAdminStudents();
+              done(false, (res && res.error) || 'خطا در حذف');
+              return;
+            }
+            done(true);
+            showAlert('admStuAlert', res.message, 'ok');
+            Portal.loadAdminOverview();
+          }).catch(function () {
+            state.adminStudents = backupList;
+            Portal.renderAdminStudents();
+            done(false, 'خطا در ارتباط با سرور.');
+          });
         }
-        showAlert('admStuAlert', res.message, 'ok');
-        Portal.loadAdminOverview();
-      }).catch(function () {
-        state.adminStudents = backupList;
-        Portal.renderAdminStudents();
       });
     },
 
@@ -10239,6 +10009,224 @@
       reader.readAsText(file, 'UTF-8');
     },
 
+    openConfirmModal: function (opts) {
+      var o = opts || {};
+      var modal = $('smConfirmModal');
+      if (!modal) return;
+      state.confirmModalHandler = (typeof o.onConfirm === 'function') ? o.onConfirm : null;
+
+      var tone = o.tone || 'danger';
+      var toneCls = (tone === 'warn') ? 'is-warn' : ((tone === 'info') ? 'is-info' : 'is-danger');
+      if ($('cmModalIcon')) {
+        $('cmModalIcon').textContent = o.icon || (tone === 'warn' ? '⚠️' : (tone === 'info' ? 'ℹ️' : '🗑️'));
+        $('cmModalIcon').className = 'vp-modal-icon-ring ' + toneCls;
+      }
+      if ($('cmModalTitle')) $('cmModalTitle').textContent = o.title || 'تأیید عملیات';
+      if ($('cmModalDesc')) {
+        $('cmModalDesc').innerHTML = o.descHtml || escHtml(o.desc || 'آیا از انجام این عملیات مطمئن هستید؟');
+        $('cmModalDesc').className = 'vp-modal-desc' + (tone === 'warn' ? ' is-warn' : (tone === 'info' ? ' is-info' : ''));
+      }
+
+      var reqCheck = !!o.requireCheck;
+      var chkWrap = $('cmConfirmCheckWrap');
+      var chkEl = $('cmConfirmCheckbox');
+      if (chkWrap) chkWrap.classList.toggle('hidden', !reqCheck);
+      if (chkEl) chkEl.checked = false;
+      if ($('cmConfirmCheckText') && o.checkLabel) $('cmConfirmCheckText').textContent = o.checkLabel;
+
+      var btn = $('btnCmModalConfirm');
+      if (btn) {
+        btn.disabled = reqCheck;
+        btn.textContent = o.confirmText || 'تأیید و اجرا';
+        btn.className = 'btn ' + (o.btnClass || (tone === 'warn' ? 'btn-amber' : (tone === 'info' ? 'btn-primary' : 'btn-rose'))) + ' btn-sm';
+      }
+      hideAlert('cmModalAlert');
+      setInlineStatus('cmModalInlineStatus', '', '');
+      modal.classList.remove('hidden');
+      setTimeout(function () {
+        if (reqCheck && chkEl) chkEl.focus();
+        else if (btn) btn.focus();
+      }, 50);
+    },
+
+    onConfirmModalCheckChange: function () {
+      var chkWrap = $('cmConfirmCheckWrap');
+      var chkEl = $('cmConfirmCheckbox');
+      var btn = $('btnCmModalConfirm');
+      if (!btn || !chkWrap || chkWrap.classList.contains('hidden')) return;
+      btn.disabled = !(chkEl && chkEl.checked);
+    },
+
+    closeConfirmModal: function () {
+      state.confirmModalHandler = null;
+      if ($('cmConfirmCheckbox')) $('cmConfirmCheckbox').checked = false;
+      if ($('btnCmModalConfirm')) $('btnCmModalConfirm').disabled = false;
+      hideAlert('cmModalAlert');
+      setInlineStatus('cmModalInlineStatus', '', '');
+      if ($('smConfirmModal')) $('smConfirmModal').classList.add('hidden');
+    },
+
+    submitConfirmModal: function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var chkWrap = $('cmConfirmCheckWrap');
+      var chkEl = $('cmConfirmCheckbox');
+      if (chkWrap && !chkWrap.classList.contains('hidden') && (!chkEl || !chkEl.checked)) {
+        showAlert('cmModalAlert', 'لطفاً ابتدا تیک تأیید نهایی را فعال کنید.', 'warn');
+        return;
+      }
+      var handler = state.confirmModalHandler;
+      if (typeof handler !== 'function') {
+        Portal.closeConfirmModal();
+        return;
+      }
+      var btn = $('btnCmModalConfirm');
+      if (btn) btn.disabled = true;
+      hideAlert('cmModalAlert');
+      setInlineStatus('cmModalInlineStatus', 'loading', 'در حال انجام عملیات...');
+
+      var done = function (ok, errMsg) {
+        if (btn) btn.disabled = false;
+        if (ok) {
+          Portal.closeConfirmModal();
+        } else {
+          var em = errMsg || 'خطا در اجرای عملیات.';
+          setInlineStatus('cmModalInlineStatus', 'err', em);
+          showAlert('cmModalAlert', em, 'err');
+        }
+      };
+      handler(done);
+    },
+
+    openClearAllMenu: function (ev, scope) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (ev && ev.preventDefault) ev.preventDefault();
+      var trigger = (ev && ev.currentTarget) ? ev.currentTarget : null;
+      var pop = $('smExportMenuPop');
+      if (!pop || !trigger) return;
+
+      var sig = 'clear_all:' + String(scope || 'dashboard');
+      if (!pop.classList.contains('hidden') && state.activeExportTrigger === trigger && state.activeExportKey === sig) {
+        Portal.closeExportMenu();
+        return;
+      }
+      Portal.closeExportMenu();
+
+      var items = [];
+      if (hasAdmPerm('stu_delete_all')) {
+        items.push({ ico: '🎓', lbl: 'پاک کردن همه کاربران', cls: 'is-pdf', fn: function () { Portal.deleteAllStudents(); } });
+      }
+      if (isMasterUser()) {
+        items.push({ ico: '👥', lbl: 'پاک کردن همه مدیران زیرمجموعه', cls: 'is-pdf', fn: function () { Portal.deleteAllSubAdmins(); } });
+      }
+      if (hasAdmPerm('dash_student_preview')) {
+        items.push({ sep: true });
+        items.push({ ico: '🧹', lbl: 'پاک‌سازی تست پیش‌نمایش', cls: 'is-amber', fn: function () { Portal.clearStudentPreviewData(false); } });
+        if (isMasterUser()) {
+          items.push({ ico: '🧹', lbl: 'پاک‌سازی پیش‌نمایش همه مدیران', cls: 'is-amber', fn: function () { Portal.clearStudentPreviewData(true); } });
+        }
+      }
+      if (hasAdmPerm('mod_delete')) {
+        items.push({ sep: true });
+        items.push({ ico: '🧩', lbl: 'پاک کردن همه سامانه‌ها', cls: 'is-pdf', fn: function () { Portal.clearAllModules(); } });
+      }
+
+      if (!items.length) {
+        showToast('دسترسی به عملیات پاک‌سازی برای حساب شما فعال نیست.', 'warn', 2600);
+        return;
+      }
+
+      pop.innerHTML = '';
+      var hdr = document.createElement('div');
+      hdr.className = 'sm-export-pop-hdr';
+      hdr.textContent = 'انتخاب بخش برای پاک‌سازی';
+      pop.appendChild(hdr);
+
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (it.sep) {
+          if (i > 0 && i < items.length - 1) {
+            var sp = document.createElement('div');
+            sp.className = 'sm-export-sep';
+            pop.appendChild(sp);
+          }
+          continue;
+        }
+        (function (itemObj) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'sm-export-item ' + (itemObj.cls || '');
+          b.setAttribute('role', 'menuitem');
+          b.innerHTML = '<span class="sm-export-ico">' + itemObj.ico + '</span><span class="sm-export-txt">' + escHtml(itemObj.lbl) + '</span>';
+          b.addEventListener('click', function (ce) {
+            ce.stopPropagation();
+            Portal.closeExportMenu();
+            itemObj.fn();
+          });
+          pop.appendChild(b);
+        })(it);
+      }
+
+      pop.classList.remove('hidden');
+      state.activeExportTrigger = trigger;
+      state.activeExportKey = sig;
+      trigger.classList.add('is-open');
+      trigger.setAttribute('aria-expanded', 'true');
+
+      var tr = trigger.getBoundingClientRect();
+      var pw = pop.offsetWidth || 230;
+      var ph = pop.offsetHeight || 190;
+      var leftPos = tr.left;
+      if (leftPos + pw > window.innerWidth - 8) leftPos = tr.right - pw;
+      leftPos = Math.max(8, Math.min(window.innerWidth - pw - 8, leftPos));
+      var topPos = tr.bottom + 6;
+      if (topPos + ph > window.innerHeight - 8 && tr.top - ph - 6 >= 8) {
+        topPos = tr.top - ph - 6;
+      } else {
+        topPos = Math.max(8, Math.min(window.innerHeight - ph - 8, topPos));
+      }
+      pop.style.left = leftPos + 'px';
+      pop.style.top = topPos + 'px';
+    },
+
+    deleteAllSubAdmins: function () {
+      if (!isMasterUser()) {
+        showToast('حذف مدیران زیرمجموعه منحصراً در اختیار مدیر ارشد است.', 'warn', 3000);
+        return;
+      }
+      var alertId = (state.activeSection === 'adm_permissions') ? 'permAlert' : ((state.activeSection === 'adm_students') ? 'admStuAlert' : 'admDashAlert');
+      Portal.openConfirmModal({
+        tone: 'danger',
+        icon: '👥',
+        title: 'پاک کردن همه مدیران زیرمجموعه',
+        descHtml: '⚠️ آیا از حذف کامل <b>همه مدیران زیرمجموعه</b> و قطع فوری نشست فعال آن‌ها مطمئن هستید؟<br><span style="font-size:0.9em;opacity:0.86">حساب مدیر ارشد، مدیر اصلی، کاربران و سامانه‌ها کاملاً محفوظ می‌مانند.</span>',
+        requireCheck: true,
+        checkLabel: 'تأیید می‌کنم تمام مدیران زیرمجموعه حذف شوند.',
+        confirmText: '🗑️ حذف همه مدیران زیرمجموعه',
+        btnClass: 'btn-rose',
+        onConfirm: function (done) {
+          vaultCall('admin_subadmin_action', { sub_action: 'delete_all' }).then(function (res) {
+            if (!res || !res.ok) {
+              done(false, (res && res.error) || 'خطا در حذف مدیران زیرمجموعه');
+              return;
+            }
+            if (Array.isArray(res.admins)) state.adminAccounts = res.admins;
+            state.selectedPermAdminId = 'primary';
+            var selAcc = Portal.findAdminAccount(state.selectedPermAdminId);
+            if (selAcc) state.editingAdminPerms = cloneDeepSafe(extendObj(DEFAULT_ADMIN_PERMISSIONS, selAcc.permissions || {}));
+            if (state.activeSection === 'adm_permissions') {
+              Portal.renderAdminsDirectory();
+              Portal.renderAdminPermissionsUi();
+            }
+            done(true);
+            showAlert(alertId, '✓ ' + (res.message || 'مدیران زیرمجموعه حذف شدند.'), 'ok');
+            showToast(res.message || 'مدیران زیرمجموعه حذف شدند.', 'ok', 3400);
+          }).catch(function () {
+            done(false, 'خطا در ارتباط با سرور.');
+          });
+        }
+      });
+    },
+
     openVaultPassModal: function (opts) {
       var o = opts || {};
       var modal = $('vaultPassModal');
@@ -10575,7 +10563,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v28610_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v28045_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -10585,20 +10573,41 @@
       var fi = $('bakRestoreFile');
       var pickedBak = (state.droppedFiles && state.droppedFiles.bakRestoreFile) || (fi && fi.files && fi.files[0]) || null;
       if (!vp || !pickedBak) { setInlineStatus('bakInlineStatus', 'err', 'رمز و فایل پشتیبان (.smbak) هر دو الزامی هستند.'); return; }
-      if (!confirm('بازیابی پشتیبان کل دیتابیس فعلی را جایگزین می‌کند. ادامه می‌دهید؟')) return;
-      setInlineStatus('bakInlineStatus', 'loading', 'در حال بازیابی دیتابیس...');
-      var reader = new FileReader();
-      reader.onload = function (e) {
-        vaultCall('admin_vault_backup_restore', { vault_password: vp, backup_content: String(e.target.result || '') }).then(function (res) {
-          if (res && res.ok) {
-            Portal.clearDroppedFile('bakRestoreFile');
-            Portal.loadAdminOverview();
-            Portal.loadAdminStudents(false);
-          }
-          setInlineStatus('bakInlineStatus', res && res.ok ? 'ok' : 'err', (res && (res.message || res.error)) || 'خطا');
-        }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
-      };
-      reader.readAsText(pickedBak, 'UTF-8');
+      Portal.openConfirmModal({
+        tone: 'danger',
+        icon: '💾',
+        title: 'بازیابی فایل پشتیبان ابری',
+        descHtml: '⚠️ بازیابی این فایل پشتیبان (<b>' + escHtml(pickedBak.name || '.smbak') + '</b>) کل دیتابیس فعلی را جایگزین می‌کند. ادامه می‌دهید؟',
+        requireCheck: true,
+        checkLabel: 'تأیید می‌کنم دیتابیس فعلی با این پشتیبان جایگزین شود.',
+        confirmText: '⬆️ بازیابی دیتابیس',
+        btnClass: 'btn-amber',
+        onConfirm: function (done) {
+          setInlineStatus('bakInlineStatus', 'loading', 'در حال بازیابی دیتابیس...');
+          var reader = new FileReader();
+          reader.onload = function (e) {
+            vaultCall('admin_vault_backup_restore', { vault_password: vp, backup_content: String(e.target.result || '') }).then(function (res) {
+              if (!res || !res.ok) {
+                var em = (res && res.error) || 'خطا در بازیابی پشتیبان';
+                setInlineStatus('bakInlineStatus', 'err', em);
+                done(false, em);
+                return;
+              }
+              done(true);
+              Portal.clearDroppedFile('bakRestoreFile');
+              Portal.loadAdminOverview();
+              Portal.loadAdminStudents(false);
+              setInlineStatus('bakInlineStatus', 'ok', res.message || 'بازیابی انجام شد.');
+              showAlert('hubUpdAlert', res.message || 'بازیابی دیتابیس با موفقیت انجام شد.', 'ok');
+            }).catch(function () {
+              setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.');
+              done(false, 'خطا در ارتباط با سرور.');
+            });
+          };
+          reader.onerror = function () { done(false, 'خطا در خواندن فایل پشتیبان.'); };
+          reader.readAsText(pickedBak, 'UTF-8');
+        }
+      });
     },
 
     updatePassFormHints: function () {
@@ -10729,7 +10738,7 @@
     }
   };
 
-  document.addEventListener('click', function () { Portal.closeJalaliPicker(); Portal.closeMsgCleanupCal(); Portal.closeStuProfCal(); Portal.closeExportMenu(); });
+  document.addEventListener('click', function () { Portal.closeJalaliPicker(); Portal.closeMsgCleanupCal(); Portal.closeExportMenu(); });
   window.addEventListener('resize', function () { Portal.closeExportMenu(); });
   window.addEventListener('popstate', function () {
     if (document.body.classList.contains('module-fullscreen-active')) {

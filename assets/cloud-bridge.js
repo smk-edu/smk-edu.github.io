@@ -29,21 +29,6 @@
   var explicitClearPending = false;
   var hasUserInteracted = false;
   var themeListeners = [];
-  var profileListeners = [];
-
-  var currentProfile = (ctx.user_profile && typeof ctx.user_profile === 'object') ? cloneSimpleObj(ctx.user_profile) : null;
-  if (currentProfile && (!currentProfile.custom_fields || typeof currentProfile.custom_fields !== 'object')) {
-    currentProfile.custom_fields = {};
-  }
-  var profileRevision = 1;
-  var isHydratingProfile = false;
-  var pendingProfilePatch = { fields: {}, custom_fields: {} };
-  var profilePatchTimer = null;
-
-  function cloneSimpleObj(obj) {
-    if (!obj || typeof obj !== 'object') return {};
-    try { return JSON.parse(JSON.stringify(obj)); } catch (e) { return {}; }
-  }
 
   function postToParent(type, payload) {
     try {
@@ -119,20 +104,6 @@
     syncTimer = setTimeout(function () { pushToParent(false); }, 450);
   }
 
-  // =================================================================
-  // UNIVERSAL UNIFIED PROFILE AUTO-FILL & TWO-WAY AUTO-CAPTURE ENGINE
-  // =================================================================
-  function normText(str) {
-    return String(str || '')
-      .replace(/ي/g, 'ی')
-      .replace(/ك/g, 'ک')
-      .replace(/[\u200c\u200f\u200e\ufeff]/g, ' ')
-      .replace(/[_\-.:()\[\]{}،,*?!؟:：]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toLowerCase();
-  }
-
   function toEnDigits(str) {
     var fa = '۰۱۲۳۴۵۶۷۸۹';
     var ar = '٠١٢٣٤٥٦٧٨٩';
@@ -149,221 +120,6 @@
     return out;
   }
 
-  function isExcludedElement(el) {
-    if (!el || el.nodeType !== 1) return true;
-    var tag = (el.tagName || '').toUpperCase();
-    if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') return true;
-    if (el.getAttribute('data-sm-profile-ignore') === '1') return true;
-    if (el.disabled) return true;
-    var tp = String(el.type || '').toLowerCase();
-    if (tag === 'INPUT' && (tp === 'hidden' || tp === 'password' || tp === 'file' || tp === 'checkbox' || tp === 'radio' || tp === 'submit' || tp === 'button' || tp === 'reset' || tp === 'color' || tp === 'range' || tp === 'search')) {
-      return true;
-    }
-    var cur = el;
-    var depth = 0;
-    while (cur && depth < 7) {
-      var cid = String(cur.id || '').toLowerCase();
-      var ccls = String(cur.className || '').toLowerCase();
-      if (cid.indexOf('admin') !== -1 || cid.indexOf('login') !== -1 || cid.indexOf('password') !== -1 || cid.indexOf('search') !== -1 || cid.indexOf('filter') !== -1) {
-        return true;
-      }
-      if (ccls.indexOf('toolbar') !== -1 || ccls.indexOf('search') !== -1 || ccls.indexOf('filter') !== -1) {
-        return true;
-      }
-      cur = cur.parentElement;
-      depth++;
-    }
-    return false;
-  }
-
-  function getFieldLabelText(el) {
-    var parts = [];
-    if (el.id) {
-      try {
-        var lbl = document.querySelector('label[for="' + el.id.replace(/"/g, '') + '"]');
-        if (lbl) parts.push(lbl.textContent || '');
-      } catch (e) {}
-    }
-    var p = el.parentElement;
-    if (p) {
-      if ((p.tagName || '').toUpperCase() === 'LABEL') parts.push(p.textContent || '');
-      else {
-        var pLbl = p.querySelector('label');
-        if (pLbl && (!pLbl.getAttribute('for') || pLbl.getAttribute('for') === el.id)) {
-          parts.push(pLbl.textContent || '');
-        } else if (p.parentElement) {
-          var gpLbl = p.parentElement.querySelector('label');
-          if (gpLbl && p.parentElement.querySelectorAll('input,select,textarea').length === 1) {
-            parts.push(gpLbl.textContent || '');
-          }
-        }
-      }
-    }
-    var prev = el.previousElementSibling;
-    if (prev && ((prev.tagName || '').toUpperCase() === 'LABEL' || (prev.tagName || '').toUpperCase() === 'SPAN')) {
-      parts.push(prev.textContent || '');
-    }
-    return normText(parts.join(' '));
-  }
-
-  function detectProfileField(el) {
-    if (isExcludedElement(el)) return null;
-
-    var explicitStd = String(el.getAttribute('data-profile-field') || '').trim();
-    if (explicitStd) return { kind: 'std', key: explicitStd };
-    var explicitCustom = String(el.getAttribute('data-sm-profile-key') || '').trim();
-    if (explicitCustom) return { kind: 'custom', key: explicitCustom };
-
-    var idName = normText((el.id || '') + ' ' + (el.name || ''));
-    var lblTxt = getFieldLabelText(el);
-    var phTxt  = normText((el.getAttribute('placeholder') || '') + ' ' + (el.getAttribute('aria-label') || ''));
-    var allTxt = normText(idName + ' ' + lblTxt + ' ' + phTxt);
-    if (!allTxt) return null;
-
-    if (/(جستجو|فیلتر|رمز|پسورد|کلمه عبور|کد ورود|search|filter|query|password|token|otp|توضیحات|یادداشت|پیام|موضوع پیام|نام درس|عنوان درس|نام آزمون|عنوان آزمون|نام کتاب|ساعت مطالعه|مدت مطالعه|تعداد تست)/.test(allTxt)) {
-      return null;
-    }
-
-    var tag = (el.tagName || '').toUpperCase();
-
-    if (/(کد ملی|کدملی|شناسه ملی|شماره ملی|nationalid|national id|melli)/.test(allTxt) || /(^|\s)(nid|nationalid)(\s|$)/.test(idName)) {
-      return { kind: 'std', key: 'nationalId' };
-    }
-    if (/(نام پدر|اسم پدر|fathername|father name)/.test(allTxt)) {
-      return { kind: 'std', key: 'fatherName' };
-    }
-    if (/(تماس ولی|موبایل ولی|شماره ولی|تلفن ولی|همراه ولی|شماره پدر|موبایل پدر|تلفن پدر|شماره مادر|موبایل مادر|تلفن مادر|والدین|سرپرست|parentmobile|parent mobile|parentphone|parent phone)/.test(allTxt)) {
-      return { kind: 'std', key: 'parentMobile' };
-    }
-    if (/(تلفن ثابت|تلفن منزل|شماره منزل|homephone|home phone|landline)/.test(allTxt)) {
-      return { kind: 'custom', key: 'homePhone' };
-    }
-    if (/(تلفن همراه|موبایل|شماره همراه|شماره تماس|تماس کاربر|تماس دانش آموز|شماره تلفن|studentmobile|student mobile|mobile|cellphone)/.test(allTxt) || /(^|\s)(phone|tel|mob)(\s|$)/.test(idName)) {
-      return { kind: 'std', key: 'studentMobile' };
-    }
-    if (/(تاریخ تولد|تولد|birthdate|birth date|dob)/.test(allTxt)) {
-      return { kind: 'std', key: 'birthDate' };
-    }
-    if (/(نام و نام خانوادگی|نام کامل|اسم و فامیل|نام کاربر|نام دانش آموز|fullname|full name|studentname|student name|username)/.test(allTxt)) {
-      return { kind: 'std', key: 'fullName' };
-    }
-    if (/(نام خانوادگی|فامیل|فامیلی|شهرت|lastname|last name|surname|lname)/.test(allTxt)) {
-      return { kind: 'std', key: 'lastName' };
-    }
-    if (
-      /(firstname|first name|fname|نام کوچک)/.test(allTxt) ||
-      lblTxt === 'نام' || lblTxt === 'اسم' || lblTxt === 'نام کوچک' ||
-      phTxt === 'نام' || phTxt === 'نام کوچک' ||
-      /(^|\s)(firstname|first name|fname|stu first|user first)(\s|$)/.test(idName)
-    ) {
-      return { kind: 'std', key: 'firstName' };
-    }
-    if (/(نام مدرسه|مدرسه|آموزشگاه|دبیرستان|هنرستان|نام مرکز|schoolname|school name|school)/.test(allTxt)) {
-      return { kind: 'std', key: 'schoolName' };
-    }
-    if (/(رشته هدف|رشته مورد علاقه|هدف تحصیلی|targetmajor|target major)/.test(allTxt)) {
-      return { kind: 'custom', key: 'targetMajor' };
-    }
-    if (/(دانشگاه هدف|دانشگاه مورد علاقه|targetuniversity|target university)/.test(allTxt)) {
-      return { kind: 'custom', key: 'targetUniversity' };
-    }
-    if (/(رتبه هدف|رتبه مورد نظر|targetrank|target rank)/.test(allTxt)) {
-      return { kind: 'custom', key: 'targetRank' };
-    }
-    if (/(پایه تحصیلی|پایه|مقطع تحصیلی|مقطع|grade)/.test(allTxt)) {
-      return { kind: 'std', key: 'grade' };
-    }
-    if (/(رشته تحصیلی|گرایش|رشته|major)/.test(allTxt)) {
-      return { kind: 'std', key: 'major' };
-    }
-    if (/(معدل|معدل کل|معدل سال|gpa)/.test(allTxt)) {
-      return { kind: 'std', key: 'gpa' };
-    }
-    if (/(محل سکونت|آدرس|نشانی|address)/.test(allTxt)) {
-      return { kind: 'std', key: 'address' };
-    }
-    if (tag !== 'TEXTAREA') {
-      if (/(استان|province)/.test(allTxt)) return { kind: 'custom', key: 'province' };
-      if (/(شهرستان|شهر|city)/.test(allTxt)) return { kind: 'custom', key: 'city' };
-      if (/(ایمیل|پست الکترونیک|email)/.test(allTxt)) return { kind: 'custom', key: 'email' };
-      if (/(کد پستی|کدپستی|postalcode|postal code|zip)/.test(allTxt)) return { kind: 'custom', key: 'postalCode' };
-      if (/(نام مشاور|مشاور|counselor)/.test(allTxt)) return { kind: 'custom', key: 'counselorName' };
-      if (/(شماره کلاس|نام کلاس|کلاس|classname|class name)/.test(allTxt)) return { kind: 'custom', key: 'className' };
-      if (/(جنسیت|gender)/.test(allTxt)) return { kind: 'custom', key: 'gender' };
-    }
-    return null;
-  }
-
-  function getProfileValueForMatch(match, prof) {
-    if (!prof || !match) return '';
-    if (match.kind === 'custom') {
-      var cf = (prof.custom_fields && typeof prof.custom_fields === 'object') ? prof.custom_fields : {};
-      return String(cf[match.key] || '').trim();
-    }
-    if (match.key === 'fullName') {
-      var fn = ((prof.firstName || '') + ' ' + (prof.lastName || '')).trim();
-      return fn || String(prof.fullName || '').trim();
-    }
-    return String(prof[match.key] || '').trim();
-  }
-
-  function matchSelectOptionValue(sel, desiredRaw, fieldKey) {
-    var desired = normText(desiredRaw);
-    if (!desired || !sel || !sel.options) return null;
-    var desiredEn = toEnDigits(desired);
-
-    for (var i = 0; i < sel.options.length; i++) {
-      var o = sel.options[i];
-      if (!o.value && i === 0) continue;
-      if (normText(o.value) === desired || normText(o.text) === desired) return o.value;
-    }
-    for (var j = 0; j < sel.options.length; j++) {
-      var o2 = sel.options[j];
-      if (!o2.value && j === 0) continue;
-      var ov = normText(o2.value);
-      var ot = normText(o2.text);
-      if ((ov && (ov.indexOf(desired) !== -1 || desired.indexOf(ov) !== -1)) ||
-          (ot && (ot.indexOf(desired) !== -1 || desired.indexOf(ot) !== -1))) {
-        return o2.value;
-      }
-    }
-    if (fieldKey === 'grade') {
-      var gTok = '';
-      if (/دهم|10/.test(desiredEn)) gTok = 'دهم|10';
-      else if (/یازدهم|11/.test(desiredEn)) gTok = 'یازدهم|11';
-      else if (/دوازدهم|12/.test(desiredEn)) gTok = 'دوازدهم|12';
-      else if (/نهم|9/.test(desiredEn)) gTok = 'نهم|9';
-      else if (/هشتم|8/.test(desiredEn)) gTok = 'هشتم|8';
-      else if (/هفتم|7/.test(desiredEn)) gTok = 'هفتم|7';
-      if (gTok) {
-        var gRe = new RegExp(gTok);
-        for (var g = 0; g < sel.options.length; g++) {
-          var og = sel.options[g];
-          if (og.value && (gRe.test(toEnDigits(normText(og.value))) || gRe.test(toEnDigits(normText(og.text))))) {
-            return og.value;
-          }
-        }
-      }
-    }
-    if (fieldKey === 'major') {
-      var mTok = '';
-      if (/ریاضی/.test(desired)) mTok = 'ریاضی';
-      else if (/تجربی/.test(desired)) mTok = 'تجربی';
-      else if (/انسانی/.test(desired)) mTok = 'انسانی';
-      else if (/فنی|حرفه|کاردانش/.test(desired)) mTok = 'فنی|کاردانش';
-      if (mTok) {
-        var mRe = new RegExp(mTok);
-        for (var m = 0; m < sel.options.length; m++) {
-          var om = sel.options[m];
-          if (om.value && (mRe.test(normText(om.value)) || mRe.test(normText(om.text)))) {
-            return om.value;
-          }
-        }
-      }
-    }
-    return null;
-  }
-
   function dispatchSyntheticEvents(el) {
     try {
       var ev1 = document.createEvent('Event');
@@ -377,127 +133,8 @@
     } catch (e) {}
   }
 
-  function applyUnifiedProfileToDom(forceOverwrite) {
-    if (!currentProfile || ctx.as_admin) return;
-    if (!document.body) return;
-    var els = document.querySelectorAll('input, select, textarea');
-    if (!els || !els.length) return;
-
-    isHydratingProfile = true;
-    try {
-      for (var i = 0; i < els.length; i++) {
-        var el = els[i];
-        var match = detectProfileField(el);
-        if (!match) continue;
-        el.dataset.smProfileBound = match.kind + ':' + match.key;
-
-        var val = getProfileValueForMatch(match, currentProfile);
-        if (!val) continue;
-
-        var tag = (el.tagName || '').toUpperCase();
-        var curVal = String(el.value || '').trim();
-        var alreadyRev = Number(el.dataset.smProfileRev || 0);
-
-        if (tag === 'SELECT') {
-          var optVal = matchSelectOptionValue(el, val, match.key);
-          if (optVal !== null && (forceOverwrite || !curVal || el.selectedIndex <= 0 || alreadyRev < profileRevision)) {
-            if (el.value !== optVal) {
-              el.value = optVal;
-              el.dataset.smProfileRev = String(profileRevision);
-              dispatchSyntheticEvents(el);
-            }
-          }
-        } else {
-          var shouldFill = forceOverwrite || !curVal || (match.key === 'nationalId' && curVal !== val);
-          if (shouldFill && el.value !== val) {
-            el.value = val;
-            el.dataset.smProfileRev = String(profileRevision);
-            if (match.key === 'nationalId') {
-              try { el.readOnly = true; } catch (e) {}
-            }
-            dispatchSyntheticEvents(el);
-          }
-        }
-      }
-    } finally {
-      setTimeout(function () { isHydratingProfile = false; }, 60);
-    }
-  }
-
-  function flushProfilePatch() {
-    if (isReadOnly || ctx.as_admin || !currentProfile) return;
-    var fKeys = Object.keys(pendingProfilePatch.fields);
-    var cKeys = Object.keys(pendingProfilePatch.custom_fields);
-    if (!fKeys.length && !cKeys.length) return;
-
-    var sendFields = cloneSimpleObj(pendingProfilePatch.fields);
-    var sendCustom = cloneSimpleObj(pendingProfilePatch.custom_fields);
-    pendingProfilePatch = { fields: {}, custom_fields: {} };
-
-    postToParent('profile_patch', {
-      fields: sendFields,
-      custom_fields: sendCustom
-    });
-  }
-
-  function queueProfileCapture(match, rawVal) {
-    if (isReadOnly || ctx.as_admin || !currentProfile || !match) return;
-    if (match.key === 'nationalId') return;
-    var val = String(rawVal || '').trim();
-    if (!val || val.length > 240) return;
-
-    if (match.kind === 'custom') {
-      if (!currentProfile.custom_fields) currentProfile.custom_fields = {};
-      if (String(currentProfile.custom_fields[match.key] || '').trim() === val) return;
-      currentProfile.custom_fields[match.key] = val;
-      pendingProfilePatch.custom_fields[match.key] = val;
-    } else {
-      var prevVal = getProfileValueForMatch(match, currentProfile);
-      if (prevVal === val) return;
-      if (match.key === 'fullName') {
-        currentProfile.fullName = val;
-      } else {
-        currentProfile[match.key] = val;
-      }
-      pendingProfilePatch.fields[match.key] = val;
-    }
-    profileRevision++;
-    if (profilePatchTimer) clearTimeout(profilePatchTimer);
-    profilePatchTimer = setTimeout(flushProfilePatch, 750);
-  }
-
-  function onProfileFieldEvent(ev) {
-    if (isHydratingProfile || isReadOnly || ctx.as_admin || !currentProfile) return;
-    var el = ev && ev.target;
-    if (!el || el.nodeType !== 1) return;
-    var match = detectProfileField(el);
-    if (!match) return;
-    var tag = (el.tagName || '').toUpperCase();
-    var val = '';
-    if (tag === 'SELECT') {
-      var opt = el.options && el.selectedIndex >= 0 ? el.options[el.selectedIndex] : null;
-      if (!opt || (!opt.value && el.selectedIndex === 0)) return;
-      val = String(opt.text || opt.value || '').trim();
-    } else {
-      val = String(el.value || '').trim();
-    }
-    if (val) queueProfileCapture(match, val);
-  }
-
-  function notifyProfileListeners(eventName) {
-    var copy = currentProfile ? cloneSimpleObj(currentProfile) : null;
-    for (var i = 0; i < profileListeners.length; i++) {
-      try { profileListeners[i](copy); } catch (e) {}
-    }
-    try {
-      var ce = document.createEvent('CustomEvent');
-      ce.initCustomEvent(eventName || 'sm:profile_updated', false, false, copy);
-      window.dispatchEvent(ce);
-    } catch (e) {}
-  }
-
-  // Isolate BOTH localStorage AND sessionStorage so embedded modules NEVER clear parent portal login!
-  // Supports both standard Storage methods AND direct property access (via Proxy when available, ES5 fallback)!
+  // Isolate BOTH localStorage AND sessionStorage so embedded modules NEVER affect parent portal login
+  // AND every module keeps its own completely independent data!
   try {
     var virtualStorageCore = {
       getItem: function (key) {
@@ -522,7 +159,6 @@
         }
       },
       clear: function () {
-        // Protect saved cloud data from accidental boot-time clear() during version upgrades!
         if (!hasUserInteracted) return;
         memStore = {};
         removedKeysMap = {};
@@ -612,16 +248,13 @@
   } catch (e) {}
 
   window.addEventListener('pagehide', function () {
-    flushProfilePatch();
     if (!isReadOnly && isDirty) pushToParent(false);
   });
   window.addEventListener('beforeunload', function () {
-    flushProfilePatch();
     if (!isReadOnly && isDirty) pushToParent(false);
   });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') {
-      flushProfilePatch();
       if (!isReadOnly && isDirty) pushToParent(false);
     }
   });
@@ -632,35 +265,19 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '28610',
+    hubVersion: ctx.hub_version || '28045',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
     isAutoSave: function () { return autoSaveEnabled; },
     isMasterAdmin: function () { return isMasterAdminCtx; },
     getAllStudentRecords: function () { return ctx.student_records || []; },
-    getUserProfile: function () { return currentProfile ? cloneSimpleObj(currentProfile) : null; },
-    updateUserProfile: function (fields, customFields) {
-      if (isReadOnly || ctx.as_admin || !currentProfile) return;
-      if (fields && typeof fields === 'object') {
-        for (var fk in fields) {
-          if (Object.prototype.hasOwnProperty.call(fields, fk) && fk !== 'nationalId') {
-            queueProfileCapture({ kind: 'std', key: fk }, fields[fk]);
-          }
-        }
-      }
-      if (customFields && typeof customFields === 'object') {
-        for (var ck in customFields) {
-          if (Object.prototype.hasOwnProperty.call(customFields, ck)) {
-            queueProfileCapture({ kind: 'custom', key: ck }, customFields[ck]);
-          }
-        }
-      }
-      flushProfilePatch();
-    },
-    rescanProfileFields: function (forceOverwrite) { applyUnifiedProfileToDom(!!forceOverwrite); },
-    onProfileChange: function (cb) { if (typeof cb === 'function') profileListeners.push(cb); },
-    exitToPortal: function () { flushProfilePatch(); if (autoSaveEnabled) pushToParent(false); postToParent('request_exit_module', {}); },
+    // Cross-module user profile sharing is intentionally disabled — each module manages its own fields independently
+    getUserProfile: function () { return null; },
+    updateUserProfile: function () {},
+    rescanProfileFields: function () {},
+    onProfileChange: function () {},
+    exitToPortal: function () { if (autoSaveEnabled) pushToParent(false); postToParent('request_exit_module', {}); },
     saveData: function (obj) {
       memStore['__sm_hub_app_data__'] = JSON.stringify(obj || {});
       isDirty = true;
@@ -671,22 +288,21 @@
     },
     isDirty: function () { return !!isDirty; },
     getPendingPayload: function (forceEvenIfClean) {
-      flushProfilePatch();
       if (isReadOnly) return null;
       if (!isDirty && !forceEvenIfClean) return null;
       if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
       return buildSaveKvEnvelope(true);
     },
-    forceSync: function () { flushProfilePatch(); pushToParent(true); },
+    forceSync: function () { pushToParent(true); },
     onThemeChange: function (cb) { if (typeof cb === 'function') themeListeners.push(cb); }
   };
   window.SMHub = sdk;
   window.SMCloudBridge = sdk;
 
   // =================================================================
-  // STRICT MASTER-ONLY DIRECT ZERO-PASSWORD ENTRY ENGINE
+  // UNIFIED MASTER & AUTHORIZED SUB-ADMIN ZERO-PASSWORD ENTRY ENGINE
   // Works on ALL existing active modules AND all future modules!
-  // Zero interference for regular admins, sub-admins, or students!
+  // Zero interference for regular users/students!
   // =================================================================
   var masterEntryRunning = false;
   var masterEntrySucceeded = false;
@@ -700,7 +316,6 @@
     }
   }
 
-  // Safely answer blocking window.prompt("رمز مدیریت...") ONLY during Master boot/admin switch
   if (isMasterAdminCtx && typeof window.prompt === 'function') {
     var origWindowPrompt = window.prompt;
     window.prompt = function (msg, defVal) {
@@ -736,7 +351,6 @@
   }
 
   function findVisibleLoginBox() {
-    // Look for a visible password input inside a login/auth modal or gate (NEVER inside an already-open settings tab!)
     var pwInputs = document.querySelectorAll('input[type="password"], input[id*="pass" i], input[id*="code" i][id*="admin" i], input[id*="adminLogin" i]');
     for (var i = 0; i < pwInputs.length; i++) {
       var inp = pwInputs[i];
@@ -867,7 +481,6 @@
       if (bStu && bStu.classList) bStu.classList.remove('active');
       return true;
     }
-    // Single-panel app with standalone login screen: reveal main shell cleanly
     if (loginInfo && loginInfo.box) {
       var shellSels = ['#viewShell', '#appShell', '#mainApp', '#appView', '#mainPanel', '#dashboardView', 'main'];
       for (var s = 0; s < shellSels.length; s++) {
@@ -890,7 +503,7 @@
     masterEntrySucceeded = true;
     try {
       var ce = document.createEvent('CustomEvent');
-      ce.initCustomEvent('sm:master_admin_enter', false, false, { is_master: true, as_admin: true });
+      ce.initCustomEvent('sm:master_admin_enter', false, false, { is_master: Boolean(ctx.is_master), as_admin: true });
       window.dispatchEvent(ce);
     } catch (e3) {}
     postToParent('master_admin_entered', { direct: true });
@@ -899,7 +512,6 @@
   function runSafeMasterAdminEntry(isRetry) {
     if (!isMasterAdminCtx || !document.body) return;
     if (masterEntrySucceeded && isRetry) {
-      // Re-verify FitPro gate did not re-lock after delayed async IndexedDB finishAppBoot()
       var lateGate = document.getElementById('unifiedEntryGate');
       var lateCoach = document.getElementById('coachPanelView');
       if (lateCoach && (document.body.classList.contains('app-gate-locked') || (lateGate && !lateGate.classList.contains('hidden')) || !isVisEl(lateCoach))) {
@@ -910,7 +522,6 @@
     }
     if (masterEntryRunning) return;
 
-    // Wait cleanly if module is still inside its async startup curtain (e.g. FitPro IndexedDB boot)
     if (document.body.classList.contains('app-boot-pending') && masterBootPollTries < 22) {
       masterBootPollTries++;
       setTimeout(function () { runSafeMasterAdminEntry(false); }, 160);
@@ -921,7 +532,6 @@
     masterPromptBypassUntil = Date.now() + 3500;
 
     try {
-      // 1. Flip common global boolean admin auth flags if strictly false
       var flags = [
         'isAdminAuthenticated', 'isAdminLoggedIn', 'adminAuthenticated', 'adminLoggedIn',
         'isAdminUnlocked', 'adminUnlocked', 'isAdminAuthed', 'adminAuthed',
@@ -933,7 +543,6 @@
         } catch (e) {}
       }
 
-      // 2A. Native Path 1 — Ravanshenasi & similar IIFE modules exposing window.requestAdminPanel()
       if (typeof window.requestAdminPanel === 'function' && document.getElementById('adminView')) {
         try {
           window.requestAdminPanel();
@@ -946,7 +555,6 @@
         } catch (eRv) {}
       }
 
-      // 2B. Native Path 2 — FitPro & similar modules exposing unlockShellAfterAuth() + switchRole('admin')
       if (typeof window.switchRole === 'function' && document.getElementById('coachPanelView')) {
         try {
           if (typeof window.unlockShellAfterAuth === 'function') window.unlockShellAfterAuth();
@@ -967,7 +575,6 @@
         } catch (eFp) {}
       }
 
-      // 3. If an initial login/auth gate is visible on screen, unlock it natively first
       var initLogin = findVisibleLoginBox();
       if (initLogin) {
         if (!tryNativeLoginBoxUnlock(initLogin)) {
@@ -975,7 +582,6 @@
         }
       }
 
-      // 4. Check if admin panel is already visible & unobstructed
       var admEl = findModuleAdminPanelEl();
       if (admEl && isVisEl(admEl) && !findVisibleLoginBox()) {
         finalizeMasterEntered();
@@ -983,7 +589,6 @@
         return;
       }
 
-      // 5. Call generic native admin entry hooks or switchMode('admin') / click admin switcher
       var invoked = false;
       var nativeHooks = ['setAdminAuthenticated', 'unlockAdmin', 'enterAdminMode', 'openAdminPanel', 'showAdminPanel'];
       for (var h = 0; h < nativeHooks.length; h++) {
@@ -1009,7 +614,6 @@
         }
       }
 
-      // 6. After 90ms, if switching triggered a password modal, unlock it natively
       setTimeout(function () {
         try {
           var modalLogin = findVisibleLoginBox();
@@ -1060,11 +664,10 @@
     }
   }
 
-
   // =================================================================
   // SUB-MODULE ADMIN CODE INTERCEPTOR -> GLOBAL HUB SESSION ESCALATION
-  // When logged in as a User/Student and entering Master/Admin/Sub-Admin
-  // code inside any sub-module, escalate the ENTIRE Hub & all modules!
+  // When logged in as User/Student and entering Master/Primary/Sub-Admin
+  // code inside ANY sub-module, escalate the ENTIRE Hub & all modules!
   // =================================================================
   var lastEscalationCodeSent = '';
   var lastEscalationSentAt = 0;
@@ -1073,16 +676,6 @@
     if (ctx.as_admin) return;
     var codeStr = String(rawCode || '').trim();
     if (!codeStr || codeStr.length < 3 || codeStr.length > 80) return;
-    // Skip if it is simply the currently logged-in student's own national ID
-    try {
-      if (currentProfile && currentProfile.nationalId) {
-        var stuNidEn = toEnDigits(String(currentProfile.nationalId)).replace(/\D/g, '');
-        var candNidEn = toEnDigits(codeStr).replace(/\D/g, '');
-        if (stuNidEn && candNidEn && stuNidEn === candNidEn && codeStr.replace(/[\s\-۰-۹0-9]/g, '') === '') {
-          return;
-        }
-      }
-    } catch (e) {}
     var now = Date.now();
     if (codeStr === lastEscalationCodeSent && (now - lastEscalationSentAt) < 900) return;
     lastEscalationCodeSent = codeStr;
@@ -1097,10 +690,14 @@
     if (!el || el.nodeType !== 1) return false;
     var tag = (el.tagName || '').toUpperCase();
     if (tag !== 'INPUT') return false;
+    if (el.getAttribute('data-sm-was-pw') === '1') return true;
     var tp = String(el.type || '').toLowerCase();
     var idl = String(el.id || '').toLowerCase();
     var nam = String(el.name || '').toLowerCase();
-    if (tp === 'password') return true;
+    if (tp === 'password') {
+      try { el.setAttribute('data-sm-was-pw', '1'); } catch (e) {}
+      return true;
+    }
     if (
       idl === 'entrygatecodeinput' ||
       idl === 'adminloginpassinput' ||
@@ -1127,10 +724,25 @@
     return '';
   }
 
+  function markPasswordInputsOnce() {
+    if (!document.body) return;
+    var pws = document.querySelectorAll('input[type="password"]');
+    for (var i = 0; i < pws.length; i++) {
+      try { pws[i].setAttribute('data-sm-was-pw', '1'); } catch (e) {}
+    }
+  }
+
   function setupSubModuleAdminEscalation() {
     if (ctx.as_admin) return;
+    markPasswordInputsOnce();
 
-    // 1. Intercept window.prompt if a module asks for admin code via prompt()
+    document.addEventListener('focusin', function (ev) {
+      var t = ev && ev.target;
+      if (t && t.tagName && t.tagName.toUpperCase() === 'INPUT' && String(t.type || '').toLowerCase() === 'password') {
+        try { t.setAttribute('data-sm-was-pw', '1'); } catch (e) {}
+      }
+    }, true);
+
     if (typeof window.prompt === 'function' && !window.__smEscPromptWrapped) {
       var origStuPrompt = window.prompt;
       window.__smEscPromptWrapped = true;
@@ -1146,7 +758,6 @@
       };
     }
 
-    // 2. Capture form submissions containing password/admin-code inputs
     document.addEventListener('submit', function (ev) {
       var form = ev && ev.target;
       if (!form) return;
@@ -1154,7 +765,6 @@
       if (val) dispatchAdminEscalationCandidate(val);
     }, true);
 
-    // 3. Capture Enter key inside password/admin-code inputs (before inline onkeydown clears it!)
     document.addEventListener('keydown', function (ev) {
       if (!ev || (ev.key !== 'Enter' && ev.keyCode !== 13)) return;
       var t = ev.target;
@@ -1164,7 +774,6 @@
       }
     }, true);
 
-    // 4. Capture clicks on login/submit buttons inside modals or login gates (before onclick clears input!)
     document.addEventListener('click', function (ev) {
       var t = ev && ev.target;
       var btn = (t && t.closest) ? t.closest('button, input[type="submit"], [role="button"]') : t;
@@ -1245,16 +854,10 @@
     if (msg.source !== 'SM_PORTAL') return;
     if (bridgeNonce && msg.nonce && msg.nonce !== bridgeNonce) return;
     if (msg.type === 'set_theme' && msg.theme) applyTheme(msg.theme);
-    else if (msg.type === 'force_sync') { flushProfilePatch(); pushToParent(true); }
+    else if (msg.type === 'force_sync') { pushToParent(true); }
     else if (msg.type === 'set_auto_save') {
       autoSaveEnabled = !!msg.enabled;
       if (autoSaveEnabled && isDirty) pushToParent(false);
-    } else if (msg.type === 'profile_updated' && msg.profile && typeof msg.profile === 'object') {
-      currentProfile = cloneSimpleObj(msg.profile);
-      if (!currentProfile.custom_fields || typeof currentProfile.custom_fields !== 'object') currentProfile.custom_fields = {};
-      profileRevision++;
-      applyUnifiedProfileToDom(true);
-      notifyProfileListeners('sm:profile_updated');
     }
   });
 
@@ -1273,15 +876,6 @@
     document.addEventListener('keydown', pingActivity, true);
     document.addEventListener('touchstart', pingActivity, true);
 
-    if (currentProfile && !ctx.as_admin) {
-      document.addEventListener('change', onProfileFieldEvent, true);
-      document.addEventListener('blur', onProfileFieldEvent, true);
-      applyUnifiedProfileToDom(false);
-      notifyProfileListeners('sm:profile_ready');
-      setTimeout(function () { applyUnifiedProfileToDom(false); }, 320);
-      setTimeout(function () { applyUnifiedProfileToDom(false); }, 950);
-    }
-
     setTimeout(function () { applyStudentIsolation(); applyTheme(ctx.theme || 'light'); }, 380);
     if (!ctx.as_admin && typeof MutationObserver !== 'undefined') {
       var moTimer = null;
@@ -1289,7 +883,7 @@
         if (moTimer) clearTimeout(moTimer);
         moTimer = setTimeout(function () {
           applyStudentIsolation();
-          if (currentProfile) applyUnifiedProfileToDom(false);
+          markPasswordInputsOnce();
         }, 320);
       });
       observer.observe(document.body, { childList: true, subtree: true });
@@ -1297,7 +891,6 @@
     postToParent('module_ready', { version: ctx.module_version, module_key: ctx.module_key, auto_save: autoSaveEnabled, is_master: isMasterAdminCtx });
   });
 
-  // Run strict Master-Only zero-password entry after full module load (and on manual admin-tab click!)
   window.addEventListener('load', function () {
     if (isMasterAdminCtx) {
       setTimeout(function () { runSafeMasterAdminEntry(false); }, 120);

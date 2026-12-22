@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 28610 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 28045 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -6814,4 +6814,74 @@ body.mode-dark .sidebar .sb-nav::-webkit-scrollbar-thumb {
     padding: 0 10px !important;
     min-width: 34px !important;
   }
+}
+
+
+/* =====================================================================
+ * GRAPHICAL CONFIRMATION MODAL & CLEAR-ALL DROPDOWN MENU STYLES
+ * (LIGHT / EYE-CARE / DARK)
+ * ===================================================================== */
+#smConfirmModal {
+  z-index: 162;
+}
+.modal-box.sm-confirm-modal {
+  max-width: 448px;
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 0 24px 56px -12px rgba(2, 6, 23, 0.52);
+  animation: smExpPopIn 0.16s ease-out;
+}
+.vp-modal-icon-ring.is-info {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  border-color: rgba(var(--accent-rgb), 0.36);
+}
+.vp-modal-desc.is-info {
+  border-right-color: var(--accent);
+}
+.cm-check-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--rose-soft);
+  border: 1px solid rgba(225, 29, 72, 0.32);
+  color: var(--rose);
+  font-size: 0.82em;
+  font-weight: 800;
+  line-height: 1.55;
+  cursor: pointer;
+  user-select: none;
+}
+.cm-check-box input[type="checkbox"] {
+  margin-top: 3px;
+  flex-shrink: 0;
+  accent-color: var(--rose);
+}
+.sm-export-item.is-amber:hover {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-color: rgba(245, 158, 11, 0.36);
+}
+.sm-export-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 3px 4px;
+}
+body.mode-dark .modal-box.sm-confirm-modal {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.36);
+}
+body.mode-dark .vp-modal-desc.is-info {
+  border-right-color: var(--accent-dark-fg);
+}
+body.mode-dark .cm-check-box {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(251, 113, 133, 0.38);
+  color: #fda4af;
+}
+body.mode-eyecare .modal-box.sm-confirm-modal {
+  background: #fbf6ea;
+  border-color: #cfc0a2;
 }
