@@ -27,7 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=28379">
+  <link rel="stylesheet" href="assets/portal.css?v=28476">
   <style id="hubRuntimeCustomCss"></style>
   <style id="hubVisualStylesTag"></style>
 </head>
@@ -460,10 +460,12 @@
               <p class="hero-sub" id="admHeroSub">مدیریت سریع کاربران، دسترسی سامانه‌ها، فضای ابری، پوسته و آمار ورود و خروج.</p>
             </div>
             <div class="hero-actions">
-              <button type="button" data-adm-perm="dash_student_preview" class="btn btn-glass btn-sm" onclick="Portal.enterStudentPreviewMode()">🎓 نمای کاربر</button>
-              <button type="button" data-adm-perm="stu_create" class="btn btn-glass btn-sm" onclick="Portal.openStudentModal(null)">➕ ثبت کاربر</button>
-              <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(1)">🧪 +۱ آزمایشی</button>
-              <button type="button" data-adm-perm="stu_demo_seed" class="btn btn-glass btn-sm" onclick="Portal.seedDemoStudents(5)">🧪 +۵ آزمایشی</button>
+              <div id="dashUserActionCombo" class="dash-user-combo" role="group" aria-label="عملیات سریع کاربران">
+                <button type="button" data-adm-perm="dash_student_preview" class="duc-seg duc-preview" onclick="Portal.enterStudentPreviewMode()" title="نمای کاربر (پیش‌نمایش پنل کاربر)">نما</button>
+                <button type="button" data-adm-perm="stu_create" class="duc-seg duc-add" onclick="Portal.openStudentModal(null)" title="ثبت کاربر جدید">+کاربر</button>
+                <button type="button" data-adm-perm="stu_demo_seed" class="duc-seg duc-demo-1" onclick="Portal.seedDemoStudents(1)" title="ایجاد ۱ کاربر آزمایشی">+۱</button>
+                <button type="button" data-adm-perm="stu_demo_seed" class="duc-seg duc-demo-3" onclick="Portal.seedDemoStudents(3)" title="ایجاد ۳ کاربر آزمایشی">+۳</button>
+              </div>
               <button type="button" data-adm-perm="tab_messages" class="btn btn-glass btn-sm" onclick="Portal.showAdminTab('messages')">💬 پیام‌های کاربران</button>
               <button type="button" data-adm-perm="tab_security" class="btn btn-glass btn-sm" onclick="Portal.showAdminTab('security')">🛡️ سپر امنیتی</button>
               <button type="button" data-adm-perm="stu_delete_all" class="btn btn-rose btn-sm" onclick="Portal.deleteAllStudents()">🗑️ پاک کردن همه</button>
@@ -2758,11 +2760,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=28379"></script>
-  <script src="assets/security-shield.js?v=28379"></script>
-  <script src="assets/student-importer.js?v=28379"></script>
-  <script src="assets/msg-center.js?v=28379"></script>
-  <script src="assets/portal.js?v=28379"></script>
+  <script src="config.js?v=28476"></script>
+  <script src="assets/security-shield.js?v=28476"></script>
+  <script src="assets/student-importer.js?v=28476"></script>
+  <script src="assets/msg-center.js?v=28476"></script>
+  <script src="assets/portal.js?v=28476"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 
