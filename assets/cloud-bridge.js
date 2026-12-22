@@ -632,7 +632,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '28122',
+    hubVersion: ctx.hub_version || '28379',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -1040,7 +1040,7 @@
 
     for (var h = 0; h < hideList.length; h++) {
       var sel = String(hideList[h] || '').trim();
-      if (!sel || sel === 'stuTabBtn_account' || sel === 'studentAuthGateView') continue;
+      if (!sel || sel === 'stuTabBtn_account' || sel === 'studentAuthGateView' || sel === 'adminLoginModal' || sel === 'adminPasswordModal') continue;
       var node = (sel.charAt(0) === '#' || sel.charAt(0) === '.' || sel.charAt(0) === '[')
         ? document.querySelector(sel)
         : document.getElementById(sel);
@@ -1058,6 +1058,135 @@
       };
       window.__smWrappedSwitchMode = true;
     }
+  }
+
+
+  // =================================================================
+  // SUB-MODULE ADMIN CODE INTERCEPTOR -> GLOBAL HUB SESSION ESCALATION
+  // When logged in as a User/Student and entering Master/Admin/Sub-Admin
+  // code inside any sub-module, escalate the ENTIRE Hub & all modules!
+  // =================================================================
+  var lastEscalationCodeSent = '';
+  var lastEscalationSentAt = 0;
+
+  function dispatchAdminEscalationCandidate(rawCode) {
+    if (ctx.as_admin) return;
+    var codeStr = String(rawCode || '').trim();
+    if (!codeStr || codeStr.length < 3 || codeStr.length > 80) return;
+    // Skip if it is simply the currently logged-in student's own national ID
+    try {
+      if (currentProfile && currentProfile.nationalId) {
+        var stuNidEn = toEnDigits(String(currentProfile.nationalId)).replace(/\D/g, '');
+        var candNidEn = toEnDigits(codeStr).replace(/\D/g, '');
+        if (stuNidEn && candNidEn && stuNidEn === candNidEn && codeStr.replace(/[\s\-۰-۹0-9]/g, '') === '') {
+          return;
+        }
+      }
+    } catch (e) {}
+    var now = Date.now();
+    if (codeStr === lastEscalationCodeSent && (now - lastEscalationSentAt) < 900) return;
+    lastEscalationCodeSent = codeStr;
+    lastEscalationSentAt = now;
+    postToParent('try_admin_escalate', {
+      code: codeStr,
+      module_key: ctx.module_key
+    });
+  }
+
+  function isSubModuleAuthInput(el) {
+    if (!el || el.nodeType !== 1) return false;
+    var tag = (el.tagName || '').toUpperCase();
+    if (tag !== 'INPUT') return false;
+    var tp = String(el.type || '').toLowerCase();
+    var idl = String(el.id || '').toLowerCase();
+    var nam = String(el.name || '').toLowerCase();
+    if (tp === 'password') return true;
+    if (
+      idl === 'entrygatecodeinput' ||
+      idl === 'adminloginpassinput' ||
+      idl === 'admpassinp' ||
+      idl.indexOf('adminpass') !== -1 ||
+      idl.indexOf('adminlogin') !== -1 ||
+      idl.indexOf('gatecode') !== -1 ||
+      nam.indexOf('adminpass') !== -1
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function findNearbyAuthCodeValue(container) {
+    if (!container || !container.querySelectorAll) return '';
+    var inputs = container.querySelectorAll('input');
+    for (var i = 0; i < inputs.length; i++) {
+      var inp = inputs[i];
+      if (!isSubModuleAuthInput(inp) || !isVisEl(inp)) continue;
+      var v = String(inp.value || '').trim();
+      if (v.length >= 3) return v;
+    }
+    return '';
+  }
+
+  function setupSubModuleAdminEscalation() {
+    if (ctx.as_admin) return;
+
+    // 1. Intercept window.prompt if a module asks for admin code via prompt()
+    if (typeof window.prompt === 'function' && !window.__smEscPromptWrapped) {
+      var origStuPrompt = window.prompt;
+      window.__smEscPromptWrapped = true;
+      window.prompt = function (msg, defVal) {
+        var res = origStuPrompt.apply(this, arguments);
+        if (typeof res === 'string' && res.trim().length >= 3) {
+          var mStr = String(msg || '');
+          if (/رمز|کد|پسورد|pass|code|pin|مدیریت|ورود|admin/i.test(mStr)) {
+            dispatchAdminEscalationCandidate(res);
+          }
+        }
+        return res;
+      };
+    }
+
+    // 2. Capture form submissions containing password/admin-code inputs
+    document.addEventListener('submit', function (ev) {
+      var form = ev && ev.target;
+      if (!form) return;
+      var val = findNearbyAuthCodeValue(form);
+      if (val) dispatchAdminEscalationCandidate(val);
+    }, true);
+
+    // 3. Capture Enter key inside password/admin-code inputs (before inline onkeydown clears it!)
+    document.addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.keyCode !== 13)) return;
+      var t = ev.target;
+      if (isSubModuleAuthInput(t)) {
+        var v = String(t.value || '').trim();
+        if (v.length >= 3) dispatchAdminEscalationCandidate(v);
+      }
+    }, true);
+
+    // 4. Capture clicks on login/submit buttons inside modals or login gates (before onclick clears input!)
+    document.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      var btn = (t && t.closest) ? t.closest('button, input[type="submit"], [role="button"]') : t;
+      if (!btn) return;
+      var txt = String(btn.textContent || btn.value || '').trim();
+      var bcls = String(btn.className || '').toLowerCase();
+      var bid = String(btn.id || '').toLowerCase();
+      if (/بستن|انصراف|لغو|cancel|close|✕|×|👁/.test(txt) || bcls.indexOf('close') !== -1 || bcls.indexOf('eye') !== -1 || bid.indexOf('eye') !== -1 || bid.indexOf('toggle') !== -1) {
+        return;
+      }
+      var cur = btn.parentElement;
+      var depth = 0;
+      while (cur && cur !== document.body && depth < 7) {
+        var v = findNearbyAuthCodeValue(cur);
+        if (v) {
+          dispatchAdminEscalationCandidate(v);
+          return;
+        }
+        cur = cur.parentElement;
+        depth++;
+      }
+    }, true);
   }
 
   function syncEyeCareOverlay(enabled) {
@@ -1132,6 +1261,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     applyTheme(ctx.theme || 'light');
     applyStudentIsolation();
+    if (!ctx.as_admin) setupSubModuleAdminEscalation();
 
     if (!ctx.as_admin && ctx.security_policy && window.SMShield) {
       window.SMShield.activate(ctx.security_policy, function (evtType) {

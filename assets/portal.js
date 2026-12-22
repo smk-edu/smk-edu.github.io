@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '28122';
+  var HUB_FRONTEND_VERSION = '28379';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -212,6 +212,8 @@
     draftNewModLogo: '',
     draftNewModFile: null,
     droppedFiles: {},
+    pendingPostBootAdminModule: '',
+    pendingEscalationBusy: false,
     draftEditModLogo: '',
     draftUpModLogo: '',
     draftUpModIcon: '',
@@ -1520,17 +1522,19 @@
     return '#' + toH(r) + toH(g) + toH(b);
   }
 
+  function syncAppViewportHeight() {
+    try {
+      var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || document.documentElement.clientHeight || 0;
+      if (vh > 150) {
+        document.documentElement.style.setProperty('--app-vh', Math.round(vh) + 'px');
+      }
+    } catch (e) {}
+  }
+
   function fitMobileDrawerNoScroll() {
+    syncAppViewportHeight();
     var sb = $('rightSidebar');
-    if (!sb) return;
-    sb.classList.remove('sb-fit-compact', 'sb-fit-2col');
-    if (window.innerWidth > 900) return;
-    if (sb.scrollHeight > sb.clientHeight + 2) {
-      sb.classList.add('sb-fit-compact');
-    }
-    if (sb.scrollHeight > sb.clientHeight + 2) {
-      sb.classList.add('sb-fit-2col');
-    }
+    if (sb) sb.classList.remove('sb-fit-compact', 'sb-fit-2col');
   }
 
   var LEGACY_APP_NAMES = {
@@ -3537,6 +3541,7 @@
   }
 
   function bootstrap(retryCount) {
+    syncAppViewportHeight();
     var attempt = typeof retryCount === 'number' ? retryCount : 0;
     if ($('bootRetryBox')) $('bootRetryBox').classList.add('hidden');
     if ($('bootSpinner')) $('bootSpinner').classList.remove('hidden');
@@ -3633,6 +3638,15 @@
           var firstTab = getFirstAllowedAdminTab();
           Portal.showAdminTab(firstTab);
           if (hasAdmPerm('tab_students')) Portal.loadAdminStudents(true);
+          if (state.pendingPostBootAdminModule) {
+            var targetModKey = state.pendingPostBootAdminModule;
+            state.pendingPostBootAdminModule = '';
+            if (findModule(targetModKey) && (isMasterUser() || isAdminModuleAllowed(targetModKey))) {
+              Portal.openModule(targetModKey, true);
+            } else {
+              showToast('🛡️ وارد پنل مدیریت شدید (دسترسی مدیریت این زیرسامانه برای حساب شما فعال نیست).', 'warn', 3600);
+            }
+          }
         } else {
           Portal.showStudentHome();
           if (state.user && state.user.role === 'student' && state.userProfile && !state.userProfile.profile_completed && !state.profilePromptShown) {
@@ -3673,13 +3687,79 @@
       return;
     }
 
+    if (msg.type === 'try_admin_escalate' && msg.payload && msg.payload.code) {
+      if (state.pendingEscalationBusy) return;
+      var escCode = toEn(String(msg.payload.code || '')).trim();
+      if (!escCode || escCode.length < 3) return;
+      var escModKey = String(msg.payload.module_key || state.currentModule || '').trim();
+      state.pendingEscalationBusy = true;
+      vaultCall('login_code', { code: escCode, escalate_admin_only: true }).then(function (res) {
+        state.pendingEscalationBusy = false;
+        if (!res || !res.ok) return;
+        if (res.requires_2fa && res.challenge_token) {
+          flushOpenModuleSync(false, true);
+          state.pending2faChallenge = res.challenge_token;
+          state.pendingPostBootAdminModule = escModKey;
+          state.adminStudentPreview = false;
+          state.previewStudentId = 0;
+          state.previewStudentObj = null;
+          document.body.classList.remove('module-fullscreen-active');
+          if ($('moduleIframe')) {
+            $('moduleIframe').onload = null;
+            $('moduleIframe').removeAttribute('srcdoc');
+            $('moduleIframe').removeAttribute('src');
+          }
+          if ($('viewShell')) $('viewShell').classList.add('hidden');
+          if ($('viewAuth')) $('viewAuth').classList.remove('hidden');
+          if ($('formCodeLogin')) $('formCodeLogin').classList.add('hidden');
+          if ($('formAdmin2fa')) $('formAdmin2fa').classList.remove('hidden');
+          if ($('admin2faInput')) { $('admin2faInput').value = ''; setTimeout(function () { $('admin2faInput').focus(); }, 60); }
+          showToast('🛡️ کد مدیریت تأیید شد؛ لطفاً رمز دوم امنیتی را وارد کنید.', 'info', 3400);
+          return;
+        }
+        if (res.role === 'admin' && res.session_token) {
+          flushOpenModuleSync(false, true);
+          saveStoredSession(res.session_token);
+          state.adminStudentPreview = false;
+          state.previewStudentId = 0;
+          state.previewStudentObj = null;
+          state.adminStudents = [];
+          state.adminStudentsLoaded = false;
+          state.adminOverviewLoaded = false;
+          state.pendingPostBootAdminModule = escModKey;
+          if ($('moduleIframe')) {
+            $('moduleIframe').onload = null;
+            $('moduleIframe').removeAttribute('srcdoc');
+            $('moduleIframe').removeAttribute('src');
+          }
+          document.body.classList.remove('module-fullscreen-active');
+          if (res.is_master) {
+            showToast('👑 کل سامانه جامع و تمام زیرمجموعه‌ها به حالت «مدیر ارشد» تغییر یافت!', 'ok', 3600);
+          } else {
+            showToast('🛡️ کل سامانه جامع به پنل مدیریت (' + (res.admin_name || 'مدیر') + ') تغییر یافت!', 'ok', 3600);
+          }
+          bootstrap(0);
+        }
+      }).catch(function () {
+        state.pendingEscalationBusy = false;
+      });
+      return;
+    }
+
     if (msg.type === 'master_admin_entered') {
       var rBdg = $('iframeRoleBadge');
       if (rBdg) {
-        rBdg.className = 'mod-float-role-badge is-master';
-        rBdg.textContent = '👑';
-        rBdg.setAttribute('title', 'مدیر ارشد');
-        rBdg.setAttribute('aria-label', 'مدیر ارشد');
+        if (isMasterUser()) {
+          rBdg.className = 'mod-float-role-badge is-master';
+          rBdg.textContent = '👑';
+          rBdg.setAttribute('title', 'مدیر ارشد');
+          rBdg.setAttribute('aria-label', 'مدیر ارشد');
+        } else {
+          rBdg.className = 'mod-float-role-badge is-admin';
+          rBdg.textContent = '🛡️';
+          rBdg.setAttribute('title', 'پنل مدیریت');
+          rBdg.setAttribute('aria-label', 'پنل مدیریت');
+        }
       }
       return;
     }
@@ -10489,7 +10569,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v28122_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v28379_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -10657,6 +10737,10 @@
     if (document.visibilityState === 'hidden') flushOpenModuleSync(false, true);
   });
   window.addEventListener('online', function () { replayPendingModSyncs(); });
+  window.addEventListener('orientationchange', function () { setTimeout(syncAppViewportHeight, 120); setTimeout(syncAppViewportHeight, 360); });
+  if (window.visualViewport && window.visualViewport.addEventListener) {
+    window.visualViewport.addEventListener('resize', syncAppViewportHeight);
+  }
   window.addEventListener('dragover', function (e) { if (e && e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.indexOf && e.dataTransfer.types.indexOf('Files') !== -1) e.preventDefault(); });
   window.addEventListener('drop', function (e) { if (e && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) e.preventDefault(); });
   document.addEventListener('DOMContentLoaded', function () { bootstrap(0); });

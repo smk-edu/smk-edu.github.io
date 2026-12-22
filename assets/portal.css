@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 28122 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 28379 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -2113,7 +2113,7 @@ body.mode-dark .toast-item {
 
 
 /* =====================================================================
- * V8.7 ZERO-VERTICAL-SCROLL MOBILE RIGHT SIDEBAR + 50-USER PAGINATION
+ * V8.7 SCROLLABLE MOBILE RIGHT SIDEBAR + 50-USER PAGINATION
  * + HIGH-CONTRAST DYNAMIC ACCENT POLISH (LIGHT & DARK VERIFIED)
  * ===================================================================== */
 .icon-pick-input {
@@ -2157,8 +2157,8 @@ body.mode-dark .toast-item {
   font-size: 0.92em !important;
 }
 
-/* ZERO-VERTICAL-SCROLL MOBILE RIGHT SIDEBAR (<= 900px)
- * Fits 100% of sections & items inside 100dvh with NO vertical scrollbar! */
+/* UNIVERSAL VERTICAL-SCROLL MOBILE RIGHT SIDEBAR (<= 900px)
+ * 100% Compatible with Installed PWA, Tiny Windows & Android 6 (Galaxy Note 4) */
 @media screen and (max-width: 900px) {
   .drawer-close-row {
     display: none !important;
@@ -2171,117 +2171,78 @@ body.mode-dark .toast-item {
     height: 28px;
     font-size: 13px;
     border-radius: 8px;
+    flex-shrink: 0;
   }
   .sidebar {
     position: fixed;
     top: 0;
     right: 0;
     bottom: 0;
+    height: 100%;
     height: 100vh;
+    height: var(--app-vh, 100vh);
     height: 100dvh;
-    max-height: 100dvh;
-    width: min(264px, 78vw);
-    max-width: 278px;
+    max-height: 100%;
+    max-height: var(--app-vh, 100vh);
+    width: 266px;
+    max-width: 82vw;
     z-index: 60;
     overflow: hidden !important;
-    padding: clamp(6px, 1.1dvh, 11px) 9px;
-    padding-bottom: max(clamp(6px, 1.1dvh, 11px), env(safe-area-inset-bottom));
-    gap: clamp(3px, 0.6dvh, 7px);
+    padding: 10px 9px 0 9px;
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
   }
   .sidebar .sb-profile {
     flex: 0 0 auto;
-    padding: clamp(5px, 0.9dvh, 9px) 8px;
-    gap: 7px;
+    flex-shrink: 0;
+    padding: 8px 9px;
+    margin-bottom: 6px;
     border-radius: 10px;
   }
   .sidebar .sb-avatar {
-    width: clamp(26px, 4.2dvh, 34px);
-    height: clamp(26px, 4.2dvh, 34px);
-    font-size: clamp(13px, 2.1dvh, 16px);
-    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+    border-radius: 9px;
+    flex-shrink: 0;
   }
   .sidebar .sb-nav {
     flex: 1 1 auto;
     min-height: 0;
-    overflow: hidden !important;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    gap: clamp(2px, 0.55dvh, 6px);
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    display: block;
+    padding-left: 2px;
+    padding-bottom: 34px;
+    padding-bottom: calc(34px + env(safe-area-inset-bottom, 0px));
   }
   .sidebar .sb-section-lbl {
-    flex: 0 0 auto;
-    padding: clamp(2px, 0.5dvh, 6px) 5px 1px;
-    font-size: clamp(10px, 1.55dvh, 11.5px);
-    line-height: 1.25;
+    display: block;
+    padding: 8px 6px 3px;
+    font-size: 11px;
+    line-height: 1.3;
   }
   .sidebar .nav-item {
-    flex: 0 1 auto;
-    padding: clamp(4px, 0.85dvh, 9px) 8px;
-    min-height: clamp(28px, 5.2dvh, 42px);
-    font-size: clamp(11.5px, 1.9dvh, 13.5px);
-    line-height: 1.25;
-    border-radius: 9px;
-    gap: 7px;
+    width: 100%;
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    margin-bottom: 4px;
+    padding: 7px 9px;
+    min-height: 36px;
+    font-size: 13px;
+    line-height: 1.35;
+    border-radius: 10px;
   }
   .sidebar .nav-ico {
-    width: clamp(22px, 3.4dvh, 28px);
-    height: clamp(22px, 3.4dvh, 28px);
-    font-size: clamp(12px, 1.9dvh, 15px);
+    width: 26px;
+    height: 26px;
+    font-size: 14px;
     border-radius: 7px;
-  }
-
-  /* Auto-activated by JS only if user connects many systems or uses ultra-short landscape phone */
-  .sidebar.sb-fit-compact {
-    padding: 5px 7px;
-    gap: 2px;
-  }
-  .sidebar.sb-fit-compact .sb-profile {
-    padding: 4px 7px;
-  }
-  .sidebar.sb-fit-compact .sb-section-lbl {
-    padding: 2px 4px 1px;
-    font-size: 9.8px;
-  }
-  .sidebar.sb-fit-compact .nav-item {
-    min-height: 26px;
-    padding: 3px 7px;
-    font-size: 11px;
-  }
-  .sidebar.sb-fit-compact .nav-ico {
-    width: 20px;
-    height: 20px;
-    font-size: 11.5px;
-  }
-
-  /* Auto 2-column compact tile grid fallback for 12+ items or very short landscape screens */
-  .sidebar.sb-fit-2col {
-    width: min(304px, 88vw);
-    max-width: 312px;
-  }
-  .sidebar.sb-fit-2col .sb-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-content: start;
-    gap: 4px;
-  }
-  .sidebar.sb-fit-2col .sb-section-lbl {
-    grid-column: 1 / -1;
-    padding: 2px 4px;
-    font-size: 10px;
-  }
-  .sidebar.sb-fit-2col .nav-item {
-    min-height: 30px;
-    padding: 4px 6px;
-    font-size: 10.8px;
-    gap: 5px;
-  }
-  .sidebar.sb-fit-2col .nav-ico {
-    width: 20px;
-    height: 20px;
-    font-size: 11.5px;
+    flex-shrink: 0;
   }
 }
 
@@ -6661,5 +6622,82 @@ body.mode-eyecare .mod-dropzone.has-file {
 @media (max-width: 640px) {
   .dnd-inline-hint {
     display: none;
+  }
+}
+
+
+/* =====================================================================
+ * UNIVERSAL RIGHT SIDEBAR VERTICAL SCROLL & ANDROID 6 / PWA HEIGHT FIX
+ * Guarantees 100% access to ALL bottom menu items & connected modules
+ * on smallest desktop PWA windows, phones & Android 6 (Galaxy Note 4)
+ * ===================================================================== */
+.app-shell {
+  height: 100%;
+  height: 100vh;
+  height: var(--app-vh, 100vh);
+  height: 100dvh;
+}
+.sidebar {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar .sb-profile {
+  flex: 0 0 auto;
+  flex-shrink: 0;
+}
+.sidebar .sb-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: block;
+  padding-bottom: 28px;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+}
+.sidebar .sb-nav .sb-section-lbl {
+  display: block;
+  margin-top: 4px;
+}
+.sidebar .sb-nav .nav-item {
+  width: 100%;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  margin-bottom: 4px;
+}
+.sidebar .sb-nav .nav-item:last-child {
+  margin-bottom: 14px;
+}
+/* Visible thin scrollbar inside right sidebar so users immediately see more items below */
+.sidebar .sb-nav::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar .sb-nav::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.48);
+  border-radius: 999px;
+}
+body.mode-dark .sidebar .sb-nav::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.42);
+}
+@media screen and (max-width: 900px) {
+  .sidebar {
+    width: 266px;
+    max-width: 82vw;
+    height: 100%;
+    height: 100vh;
+    height: var(--app-vh, 100vh);
+    height: 100dvh;
+    max-height: 100%;
+    max-height: var(--app-vh, 100vh);
+    padding: 10px 9px 0 9px;
+  }
+  .sidebar .sb-nav {
+    padding-bottom: 44px;
+    padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px));
   }
 }
