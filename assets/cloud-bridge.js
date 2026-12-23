@@ -247,12 +247,15 @@
     });
   } catch (e) {}
 
-  // Isolate IndexedDB per module + role + user so mirror DBs NEVER leak across users/admins on shared devices
+  // Non-blocking per-module/per-user IndexedDB namespace isolation (prototype-safe; never replaces window.indexedDB)
   try {
-    if (window.indexedDB && typeof window.indexedDB.open === 'function' && !window.__smIdbIsolated) {
-      var origIdbOpen = window.indexedDB.open.bind(window.indexedDB);
-      var origIdbDel = typeof window.indexedDB.deleteDatabase === 'function'
-        ? window.indexedDB.deleteDatabase.bind(window.indexedDB) : null;
+    if (
+      window.indexedDB &&
+      typeof window.IDBFactory === 'function' &&
+      window.IDBFactory.prototype &&
+      typeof window.IDBFactory.prototype.open === 'function' &&
+      !window.__smIdbIsolated
+    ) {
       var idbRolePart = ctx.as_admin
         ? 'adm_'
         : (isReadOnly ? ('ro_u' + String(ctx.preview_student_id || ctx.user_id || 0) + '_') : ('u' + String(ctx.user_id || 0) + '_'));
@@ -261,30 +264,25 @@
         var s = String(name || 'default');
         return s.indexOf(idbPrefix) === 0 ? s : (idbPrefix + s);
       };
-      try {
-        window.indexedDB.open = function (name, version) {
-          return arguments.length >= 2 ? origIdbOpen(scopeDbName(name), version) : origIdbOpen(scopeDbName(name));
-        };
-        if (origIdbDel) {
-          window.indexedDB.deleteDatabase = function (name) { return origIdbDel(scopeDbName(name)); };
+      var origProtoOpen = window.IDBFactory.prototype.open;
+      var origProtoDel = window.IDBFactory.prototype.deleteDatabase;
+      window.IDBFactory.prototype.open = function (name, version) {
+        try {
+          return arguments.length >= 2
+            ? origProtoOpen.call(this, scopeDbName(name), version)
+            : origProtoOpen.call(this, scopeDbName(name));
+        } catch (eOpen) {
+          return origProtoOpen.apply(this, arguments);
         }
-      } catch (eAssign) {
-        var virtualIdb = {
-          open: function (name, version) {
-            return arguments.length >= 2 ? origIdbOpen(scopeDbName(name), version) : origIdbOpen(scopeDbName(name));
-          },
-          deleteDatabase: function (name) {
-            return origIdbDel ? origIdbDel(scopeDbName(name)) : undefined;
-          },
-          cmp: function (a, b) {
-            return window.indexedDB.cmp ? window.indexedDB.cmp(a, b) : 0;
+      };
+      if (typeof origProtoDel === 'function') {
+        window.IDBFactory.prototype.deleteDatabase = function (name) {
+          try {
+            return origProtoDel.call(this, scopeDbName(name));
+          } catch (eDel) {
+            return origProtoDel.apply(this, arguments);
           }
         };
-        Object.defineProperty(window, 'indexedDB', {
-          configurable: true,
-          enumerable: true,
-          get: function () { return virtualIdb; }
-        });
       }
       window.__smIdbIsolated = true;
     }
@@ -308,7 +306,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '28047',
+    hubVersion: ctx.hub_version || '28048',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -383,7 +381,7 @@
   }
 
   function findModuleAdminPanelEl() {
-    var sels = ['#adminPanelView', '#coachPanelView', '#adminView', '#adminPanel', '#panelAdmin', '#viewAdmin', '#adminDashboard', '#adminSection', '#managerPanel', '#btnAdminPanel', '[data-view="admin"]', '[data-panel="admin"]'];
+    var sels = ['#adminPanelView', '#coachPanelView', '#adminView', '#adminPanel', '#panelAdmin', '#viewAdmin', '#adminDashboard', '#adminSection', '#managerPanel', '[data-view="admin"]', '[data-panel="admin"]'];
     for (var i = 0; i < sels.length; i++) {
       try {
         var el = document.querySelector(sels[i]);
@@ -557,7 +555,14 @@
     if (masterEntrySucceeded && isRetry) {
       var lateGate = document.getElementById('unifiedEntryGate');
       var lateCoach = document.getElementById('coachPanelView');
+      var lateChessLogin = document.getElementById('loginScreen');
+      var lateChessShell = document.getElementById('appShell');
+      var lateRvAdm = document.getElementById('adminView');
       if (lateCoach && (document.body.classList.contains('app-gate-locked') || (lateGate && !lateGate.classList.contains('hidden')) || !isVisEl(lateCoach))) {
+        masterEntrySucceeded = false;
+      } else if (lateChessLogin && lateChessShell && (!lateChessLogin.classList.contains('hidden') || lateChessShell.classList.contains('hidden'))) {
+        masterEntrySucceeded = false;
+      } else if (lateRvAdm && !isVisEl(lateRvAdm)) {
         masterEntrySucceeded = false;
       } else {
         return;
@@ -618,6 +623,45 @@
         } catch (eFp) {}
       }
 
+      // Dedicated safe Master auto-entry for Chess Master Pro (waits cleanly for loginScreen/appShell)
+      if (document.getElementById('loginScreen') && document.getElementById('appShell') && document.getElementById('accessCodeInput')) {
+        try {
+          var cLogin = document.getElementById('loginScreen');
+          var cShell = document.getElementById('appShell');
+          var cInp = document.getElementById('accessCodeInput');
+          if (cShell && !cShell.classList.contains('hidden') && (!cLogin || cLogin.classList.contains('hidden'))) {
+            finalizeMasterEntered();
+            masterEntryRunning = false;
+            return;
+          }
+          if (cLogin && !cLogin.classList.contains('hidden') && cInp) {
+            var cCands = buildMasterCandidates();
+            if (cCands.indexOf('MaMareza') === -1) cCands.unshift('MaMareza');
+            var cForm = document.getElementById('loginForm');
+            for (var ci = 0; ci < cCands.length; ci++) {
+              cInp.value = cCands[ci];
+              dispatchSyntheticEvents(cInp);
+              if (typeof window.handleLoginSubmit === 'function') {
+                try { window.handleLoginSubmit({ preventDefault: function () {} }); } catch (eCh1) {}
+              } else if (cForm) {
+                try {
+                  var evCh = document.createEvent('Event');
+                  evCh.initEvent('submit', true, true);
+                  cForm.dispatchEvent(evCh);
+                } catch (eCh2) {}
+              }
+              if (cShell && !cShell.classList.contains('hidden') && cLogin.classList.contains('hidden')) {
+                finalizeMasterEntered();
+                masterEntryRunning = false;
+                return;
+              }
+            }
+          }
+          masterEntryRunning = false;
+          return;
+        } catch (eChess) {}
+      }
+
       var initLogin = findVisibleLoginBox();
       if (initLogin) {
         if (!tryNativeLoginBoxUnlock(initLogin)) {
@@ -633,21 +677,27 @@
       }
 
       var invoked = false;
-      var nativeHooks = ['setAdminAuthenticated', 'unlockAdmin', 'enterAdminMode', 'openAdminPanel', 'showAdminPanel'];
-      for (var h = 0; h < nativeHooks.length; h++) {
-        try {
-          if (typeof window[nativeHooks[h]] === 'function') {
-            window[nativeHooks[h]](true);
-            invoked = true;
-            break;
-          }
-        } catch (e) {}
+      var isChessModule = !!(document.getElementById('loginScreen') && document.getElementById('appShell'));
+      if (!isChessModule) {
+        var nativeHooks = ['setAdminAuthenticated', 'unlockAdmin', 'enterAdminMode', 'openAdminPanel', 'showAdminPanel'];
+        for (var h = 0; h < nativeHooks.length; h++) {
+          try {
+            var hName = nativeHooks[h];
+            if (typeof window[hName] === 'function') {
+              if (hName === 'openAdminPanel' || hName === 'showAdminPanel') window[hName]();
+              else window[hName](true);
+              invoked = true;
+              break;
+            }
+          } catch (e) {}
+        }
       }
       if (!invoked && admEl) {
         if (typeof window.switchMode === 'function') {
           try { window.switchMode('admin'); invoked = true; } catch (e) {}
         } else {
           var swBtn = document.getElementById('btnSwitchAdmin') ||
+            document.getElementById('btnPanelModeToggle') ||
             document.getElementById('btnPanelToggle') ||
             document.getElementById('btnRoleToggleSingle') ||
             document.querySelector('[data-mode="admin"], [onclick*="switchMode(\'admin\')"], [onclick*="openAdmin"]');
@@ -682,7 +732,7 @@
   function applyStudentIsolation() {
     if (ctx.as_admin) return;
     var universalHide = [
-      'btnSwitchAdmin', 'headerModeSwitcher', 'adminPanelView', 'portableControlBar',
+      'btnSwitchAdmin', 'btnPanelModeToggle', 'headerModeSwitcher', 'adminPanelView', 'portableControlBar',
       'btnPanelToggle', 'adminView',
       'btnRoleToggleSingle', 'headerRoleSwitchWrap', 'coachPanelView',
       'btnAdminPanel', 'adminModal'
@@ -728,7 +778,7 @@
       };
       window.__smWrappedSwitchRole = true;
     }
-    var blockedFns = ['requestAdminPanel', 'openAdminPanel', 'toggleRoleSwitchV38', 'togglePanelMode'];
+    var blockedFns = ['requestAdminPanel', 'openAdminPanel', 'toggleRoleSwitchV38', 'togglePanelMode', 'togglePanelModeQuick'];
     for (var bf = 0; bf < blockedFns.length; bf++) {
       var fnName = blockedFns[bf];
       if (typeof window[fnName] === 'function' && !window['__smWrap_' + fnName]) {
@@ -890,37 +940,44 @@
     } catch (e) {}
   }
 
-  function applyTheme(mode) {
+  var currentPortalTheme = (ctx.theme === 'dark' || ctx.theme === 'eyecare') ? ctx.theme : 'light';
+  var moduleFullyLoaded = false;
+
+  function applyTheme(mode, cssOnly) {
     var m = (mode === 'dark' || mode === 'eyecare') ? mode : 'light';
+    currentPortalTheme = m;
     var hasNativeEyeCare = false;
     try {
-      var nativeMode = (m === 'dark') ? 'dark' : 'light';
-      if (typeof window.setDisplayThemeMode === 'function') {
-        try { window.setDisplayThemeMode(nativeMode); } catch (e1) {}
-      }
-      if (typeof window.setMode === 'function' && window.appState && window.appState.appearance) {
-        hasNativeEyeCare = true;
-        try { window.setMode(m === 'eyecare' ? 'comfort' : m); } catch (e2) {}
-      }
-      if (typeof window.setDisplayMode === 'function' && typeof window.applyThemeAndAppearance === 'function') {
-        hasNativeEyeCare = true;
-        try { window.setDisplayMode(m === 'eyecare' ? 'eye' : m); } catch (e3) {}
-      }
-      if (typeof window.applyDisplayModePreset === 'function') {
-        hasNativeEyeCare = true;
-        var origToast = window.showToast;
-        try {
-          if (typeof origToast === 'function') window.showToast = function () {};
-          window.applyDisplayModePreset(m);
-        } catch (e4) {
-        } finally {
-          if (typeof origToast === 'function') window.showToast = origToast;
+      if (!cssOnly && moduleFullyLoaded) {
+        if (typeof window.setDisplayThemeMode === 'function') {
+          hasNativeEyeCare = true;
+          try { window.setDisplayThemeMode(m === 'eyecare' ? 'eye' : m); } catch (e1) {}
+        }
+        if (typeof window.setMode === 'function' && window.appState && window.appState.appearance) {
+          hasNativeEyeCare = true;
+          try { window.setMode(m === 'eyecare' ? 'comfort' : m); } catch (e2) {}
+        }
+        if (typeof window.setDisplayMode === 'function' && typeof window.applyThemeAndAppearance === 'function' && window.appState) {
+          hasNativeEyeCare = true;
+          try { window.setDisplayMode(m === 'eyecare' ? 'eye' : m); } catch (e3) {}
+        }
+        if (typeof window.applyDisplayModePreset === 'function' && document.getElementById('appearanceModal')) {
+          hasNativeEyeCare = true;
+          var origToast = window.showToast;
+          try {
+            if (typeof origToast === 'function') window.showToast = function () {};
+            window.applyDisplayModePreset(m);
+          } catch (e4) {
+          } finally {
+            if (typeof origToast === 'function') window.showToast = origToast;
+          }
+        }
+        if (typeof window.setJalasehUiTheme === 'function') {
+          hasNativeEyeCare = true;
+          try { window.setJalasehUiTheme(m); } catch (e5) {}
         }
       }
-      if (typeof window.setJalasehUiTheme === 'function') {
-        hasNativeEyeCare = true;
-        try { window.setJalasehUiTheme(m); } catch (e5) {}
-      } else if (document.documentElement && document.documentElement.hasAttribute('data-ui-theme')) {
+      if (document.documentElement && document.documentElement.hasAttribute('data-ui-theme')) {
         hasNativeEyeCare = true;
         try { document.documentElement.setAttribute('data-ui-theme', m === 'eyecare' ? 'comfort' : m); } catch (e6) {}
       }
@@ -956,7 +1013,7 @@
     var msg = ev.data || {};
     if (msg.source !== 'SM_PORTAL') return;
     if (bridgeNonce && msg.nonce && msg.nonce !== bridgeNonce) return;
-    if (msg.type === 'set_theme' && msg.theme) applyTheme(msg.theme);
+    if (msg.type === 'set_theme' && msg.theme) applyTheme(msg.theme, false);
     else if (msg.type === 'force_sync') { pushToParent(true); }
     else if (msg.type === 'set_auto_save') {
       autoSaveEnabled = !!msg.enabled;
@@ -965,7 +1022,8 @@
   });
 
   document.addEventListener('DOMContentLoaded', function () {
-    applyTheme(ctx.theme || 'light');
+    // Only apply lightweight CSS theme classes at DOMContentLoaded so we NEVER interfere with module initState/initPortableApp/hydratePortableStorageOnBoot!
+    applyTheme(currentPortalTheme, true);
     applyStudentIsolation();
     if (!ctx.as_admin) setupSubModuleAdminEscalation();
 
@@ -979,7 +1037,7 @@
     document.addEventListener('keydown', pingActivity, true);
     document.addEventListener('touchstart', pingActivity, true);
 
-    setTimeout(function () { applyStudentIsolation(); applyTheme(ctx.theme || 'light'); }, 380);
+    setTimeout(function () { applyStudentIsolation(); }, 450);
     if (!ctx.as_admin && typeof MutationObserver !== 'undefined') {
       var moTimer = null;
       var observer = new MutationObserver(function () {
@@ -995,10 +1053,12 @@
   });
 
   window.addEventListener('load', function () {
+    moduleFullyLoaded = true;
+    setTimeout(function () { applyTheme(currentPortalTheme, false); }, 320);
     if (isMasterAdminCtx) {
-      setTimeout(function () { runSafeMasterAdminEntry(false); }, 120);
-      setTimeout(function () { runSafeMasterAdminEntry(true); }, 650);
-      setTimeout(function () { runSafeMasterAdminEntry(true); }, 1500);
+      setTimeout(function () { runSafeMasterAdminEntry(false); }, 180);
+      setTimeout(function () { runSafeMasterAdminEntry(true); }, 750);
+      setTimeout(function () { runSafeMasterAdminEntry(true); }, 1650);
 
       document.addEventListener('click', function (ev) {
         var t = ev && ev.target;
@@ -1009,6 +1069,7 @@
         if (
           bid.indexOf('switchadmin') !== -1 ||
           bid === 'btnpaneltoggle' ||
+          bid === 'btnpanelmodetoggle' ||
           bid === 'btnroletogglesingle' ||
           bon.indexOf("switchmode('admin'") !== -1 ||
           bon.indexOf('switchmode("admin"') !== -1 ||

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '28047';
+  var HUB_FRONTEND_VERSION = '28048';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -1149,20 +1149,33 @@
         .trim();
     };
 
-    // 1. Extract Persian Title (prefer dedicated student H1, then first H1, then <title>)
-    var titleMatch =
-      txt.match(/<h1[^>]*id=["'](?:headerStudentTitleText|studentHeaderMainTitle)["'][^>]*>([\s\S]*?)<\/h1>/i) ||
-      txt.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) ||
-      txt.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    if (titleMatch && titleMatch[1]) {
-      res.title = cleanTitle(titleMatch[1]).slice(0, 80);
+    // Strip <script> and <style> before reading HTML headings/titles so JS template literals like ${escHtml(...)} are NEVER mistaken for titles!
+    var htmlNoScript = txt
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ');
+    var isCleanReadableText = function (raw) {
+      var t = cleanTitle(raw);
+      return t.length >= 2 && !/\$\{|\{\{|escHtml\s*\(|toFaDigits\s*\(|function\s*\(/i.test(t);
+    };
+
+    // 1. Extract Persian Title (prefer dedicated student H1, then clean visible H1, then <title>)
+    var titleCandidates = [
+      (htmlNoScript.match(/<h1[^>]*id=["'](?:headerStudentTitleText|studentHeaderMainTitle)["'][^>]*>([\s\S]*?)<\/h1>/i) || ['', ''])[1],
+      (htmlNoScript.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i) || ['', ''])[1],
+      (htmlNoScript.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || ['', ''])[1]
+    ];
+    for (var tc = 0; tc < titleCandidates.length; tc++) {
+      if (isCleanReadableText(titleCandidates[tc])) {
+        res.title = cleanTitle(titleCandidates[tc]).slice(0, 80);
+        break;
+      }
     }
     if (!res.title) {
-      res.title = fn.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 60) || 'سامانه جدید';
+      res.title = fn.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\bv[0-9]+\b/gi, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'سامانه جدید';
     }
 
     // 2. Extract Version (from <title>, filename, or version markers)
-    var rawTitleTag = (txt.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || ['', ''])[1];
+    var rawTitleTag = (htmlNoScript.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || ['', ''])[1];
     var vFromTitle = rawTitleTag.match(/نسخه\s*([0-9۰-۹]+(?:[.\-/_][0-9۰-۹]+)*)/i);
     var vFromFnComplex = fn.match(/v([0-9]+)[-_]v?([0-9]+)[-_]([0-9]+)/i);
     var vFromFnSimple = fn.match(/v([0-9]+(?:[._][0-9]+)*)/i);
@@ -1176,18 +1189,26 @@
       res.version = 'v1.0';
     }
 
-    // 3. Extract Short Description / Subtitle
-    var metaDesc = txt.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i);
-    var heroP = txt.match(/data-cms-key=["']stu_heroDesc["'][^>]*>([\s\S]*?)<\/p>/i) ||
-                txt.match(/id=["']studentJourneyHeading["'][^>]*>([\s\S]*?)<\/h2>/i) ||
-                txt.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
-    if (metaDesc && metaDesc[1]) {
+    // 3. Extract Short Description / Subtitle (also using script-stripped HTML)
+    var metaDesc = htmlNoScript.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i);
+    var heroP = htmlNoScript.match(/data-cms-key=["']stu_heroDesc["'][^>]*>([\s\S]*?)<\/p>/i) ||
+                htmlNoScript.match(/id=["']studentJourneyHeading["'][^>]*>([\s\S]*?)<\/h2>/i) ||
+                htmlNoScript.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
+    if (metaDesc && metaDesc[1] && isCleanReadableText(metaDesc[1])) {
       res.subtitle = stripTags(metaDesc[1]).slice(0, 130);
     } else if (res.title.indexOf('شناختی') !== -1 || res.title.indexOf('ارزیابی') !== -1) {
       res.subtitle = 'تکمیل پرونده کاربری، ارزیابی شناختی–تربیتی و دریافت کارنامه تحلیلی';
     } else if (res.title.indexOf('مطالعه') !== -1 || res.title.indexOf('مطالعاتی') !== -1 || res.title.indexOf('برنامه‌ریزی') !== -1) {
       res.subtitle = 'طراحی هوشمند برنامه مطالعه هفتگی، ثبت گزارش مطالعه و پایش پیشرفت درسی';
-    } else if (heroP && heroP[1]) {
+    } else if (res.title.indexOf('جلسه') !== -1) {
+      res.subtitle = 'طراحی و چاپ حرفه‌ای جدول زمان‌بندی جلسات، نوبت‌دهی و فرم‌های رسمی';
+    } else if (res.title.indexOf('روانشناسی') !== -1 || res.title.indexOf('هدایت') !== -1) {
+      res.subtitle = 'آزمون‌های روانشناسی، هدایت تحصیلی و تحلیل کارنامه شخصیتی';
+    } else if (res.title.indexOf('شطرنج') !== -1) {
+      res.subtitle = 'بازی هوشمند شطرنج سه‌بعدی و دو‌بعدی، آموزش و رقابت';
+    } else if (/fitpro|فیت/i.test(res.title)) {
+      res.subtitle = 'مدیریت برنامه تمرینی، تغذیه و پایش پیشرفت ورزشکاران';
+    } else if (heroP && heroP[1] && isCleanReadableText(heroP[1])) {
       var subTxt = stripTags(heroP[1]);
       res.subtitle = subTxt.length > 120 ? (subTxt.slice(0, 117) + '...') : subTxt;
     } else {
@@ -1208,12 +1229,12 @@
     }
 
     // 5. Auto-detect internal student/admin/theme capabilities & admin elements to hide for students
-    res.checks.hasStudent = /id\s*=\s*["']studentPanelView["']/i.test(txt);
-    res.checks.hasAdmin = /id\s*=\s*["']adminPanelView["']/i.test(txt);
-    res.checks.hasTheme = /function\s+setDisplayThemeMode\b/.test(txt);
+    res.checks.hasStudent = /id\s*=\s*["'](?:studentPanelView|userView|athletePanelView|appShell)["']/i.test(txt);
+    res.checks.hasAdmin = /id\s*=\s*["'](?:adminPanelView|adminView|coachPanelView|adminModal)["']/i.test(txt);
+    res.checks.hasTheme = /(?:function\s+(?:setDisplayThemeMode|setMode|setDisplayMode|applyDisplayModePreset)|setJalasehUiTheme)\b/.test(txt);
     res.has_admin_view = true;
 
-    var candidateHideIds = ['btnSwitchAdmin', 'headerModeSwitcher', 'adminPanelView', 'portableControlBar', 'adminLoginModal', 'adminPasswordModal'];
+    var candidateHideIds = ['btnSwitchAdmin', 'btnPanelModeToggle', 'headerModeSwitcher', 'adminPanelView', 'portableControlBar', 'adminLoginModal', 'adminPasswordModal', 'btnPanelToggle', 'adminView', 'btnRoleToggleSingle', 'headerRoleSwitchWrap', 'coachPanelView', 'btnAdminPanel', 'adminModal'];
     for (var h = 0; h < candidateHideIds.length; h++) {
       if (txt.indexOf('id="' + candidateHideIds[h] + '"') !== -1 || txt.indexOf("id='" + candidateHideIds[h] + "'") !== -1) {
         res.hide_for_student.push(candidateHideIds[h]);
@@ -10564,7 +10585,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v28047_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v28048_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
