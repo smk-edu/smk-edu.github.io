@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '30228';
+  var HUB_FRONTEND_VERSION = '30240';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -616,17 +616,31 @@
     }
   }
 
+  var lastToastSig = '';
+  var lastToastAt = 0;
+
   function showToast(msg, type, durationMs) {
     var stack = $('smToastStack');
     if (!stack || !msg) return;
     var t = type || 'info';
-    if (t === 'info') return;
-    var dur = (typeof durationMs === 'number') ? durationMs : (t === 'ok' ? 3600 : 5600);
-    var ico = t === 'ok' ? '✅' : (t === 'err' ? '❌' : '⚠️');
+    var cleanMsg = String(msg).replace(/^[✓✅❌⚠️ℹ️\s]+/, '').trim() || String(msg);
+    var sig = t + '|' + cleanMsg;
+    var now = Date.now();
+    if (sig === lastToastSig && (now - lastToastAt) < 1800) return;
+    for (var ti = 0; ti < stack.children.length; ti++) {
+      var ex = stack.children[ti];
+      if (ex && !ex.classList.contains('is-leaving') && ex.getAttribute('data-toast-sig') === sig) return;
+    }
+    lastToastSig = sig;
+    lastToastAt = now;
+
+    var dur = (typeof durationMs === 'number') ? durationMs : (t === 'ok' ? 3600 : (t === 'info' ? 3000 : 5600));
+    var ico = t === 'ok' ? '✅' : (t === 'err' ? '❌' : (t === 'info' ? 'ℹ️' : '⚠️'));
     var node = document.createElement('div');
     node.className = 'toast-item t-' + t;
+    node.setAttribute('data-toast-sig', sig);
     node.innerHTML =
-      '<span class="alert-body"><span class="sm-st-ico">' + ico + '</span><span>' + escHtml(msg) + '</span></span>' +
+      '<span class="alert-body"><span class="sm-st-ico">' + ico + '</span><span>' + escHtml(cleanMsg) + '</span></span>' +
       '<button type="button" class="alert-close" title="بستن">✕</button>' +
       '<div class="toast-bar" style="animation-duration:' + dur + 'ms"></div>';
     var closeBtn = node.querySelector('.alert-close');
@@ -669,7 +683,7 @@
     el.classList.remove('hidden', 'is-fading');
 
     var duration = (typeof customMs === 'number') ? customMs : (t === 'info' ? 0 : (t === 'ok' ? 3600 : 5800));
-    if (elId !== 'authAlert') showToast(msg, t, duration || 3600);
+    if (elId !== 'authAlert' && t !== 'info') showToast(msg, t, duration || 3600);
 
     if (duration > 0) {
       alertTimers[elId] = setTimeout(function () {
@@ -4610,12 +4624,11 @@
               return;
             }
             done(true);
-            showToast(res.message || 'داده‌های آزمایشی پیش‌نمایش پاک شدند.', 'ok', 4000);
+            hideAlert('admDashAlert');
+            hideAlert('permAlert');
+            showToast(res.message || 'داده‌های آزمایشی پیش‌نمایش پاک شدند.', 'ok', 3800);
             if (state.activeSection === 'adm_dashboard') {
-              showAlert('admDashAlert', res.message || 'داده‌های آزمایشی پاک شدند.', 'ok');
               Portal.loadAdminOverview();
-            } else if (state.activeSection === 'adm_permissions') {
-              showAlert('permAlert', res.message || 'داده‌های آزمایشی همه مدیران پاک شدند.', 'ok');
             } else if (state.activeSection === 'adm_messages') {
               Portal.loadAdminMessages();
             } else if (state.activeSection === 'stu_messages') {
@@ -5134,7 +5147,6 @@
         if (!res || !res.ok) {
           var errMsg = (res && res.error) || 'خطا در ذخیره پوسته';
           showAlert('apAlert', errMsg, 'err');
-          if (!isAuto) showToast(errMsg, 'err', 3800);
           return;
         }
         var savedAp = extendObj(payload, res.hub_appearance || {});
@@ -5147,12 +5159,10 @@
         renderNav();
         var okMsg = isAuto ? '✓ تغییرات ظاهر به‌صورت خودکار ذخیره شد.' : ('✓ ' + (res.message || 'تنظیمات پوسته با موفقیت ذخیره شد.'));
         showAlert('apAlert', okMsg, 'ok');
-        if (!isAuto) showToast(okMsg, 'ok', 3200);
       }).catch(function () {
         state.apSaving = false;
         if (!isAuto) {
-          showAlert('apAlert', 'خطا در ارتباط با سرور.', 'err');
-          showToast('خطا در ذخیره ظاهر — اتصال اینترنت را بررسی کنید.', 'err', 3600);
+          showAlert('apAlert', 'خطا در ذخیره ظاهر — اتصال اینترنت را بررسی کنید.', 'err');
         }
       });
     },
@@ -8925,7 +8935,8 @@
             state.adminStudents = [];
             Portal.renderAdminStudents();
             Portal.loadAdminOverview();
-            showAlert(alertId, '✓ ' + res.message, 'ok');
+            hideAlert(alertId);
+            showToast(res.message || 'تمامی کاربران با موفقیت پاکسازی شدند.', 'ok', 3600);
           }).catch(function () {
             done(false, 'خطا در ارتباط با سرور.');
           });
@@ -10602,8 +10613,8 @@
           }
           done(true);
           var okMsg = res.message || 'پاکسازی با موفقیت انجام شد.';
-          showAlert(alertId, '✓ ' + okMsg, 'ok');
-          showToast(okMsg, 'ok', 3400);
+          hideAlert(alertId);
+          showToast(okMsg, 'ok', 3600);
           if (target === 'inactive_students' || target === 'zero_login_students') {
             Portal.loadAdminStudents(false);
           } else if (target === 'restore_points') {
@@ -10831,8 +10842,8 @@
               Portal.renderAdminPermissionsUi();
             }
             done(true);
-            showAlert(alertId, '✓ ' + (res.message || 'مدیران حذف شدند.'), 'ok');
-            showToast(res.message || 'مدیران حذف شدند.', 'ok', 3400);
+            hideAlert(alertId);
+            showToast(res.message || 'مدیران حذف شدند.', 'ok', 3600);
           }).catch(function () {
             done(false, 'خطا در ارتباط با سرور.');
           });
@@ -10940,7 +10951,8 @@
               return;
             }
             done(true);
-            showAlert('modAlert', res.message || 'تمامی سامانه‌ها حذف شدند.', 'ok');
+            hideAlert('modAlert');
+            showToast(res.message || 'تمامی سامانه‌ها حذف شدند.', 'ok', 3600);
             if (Array.isArray(res.modules)) { state.modules = res.modules; syncDynamicModuleSelectors(); renderNav(); }
             Portal.loadAdminModules();
             Portal.loadAdminOverview();
@@ -11176,7 +11188,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v30228_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v30240_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
