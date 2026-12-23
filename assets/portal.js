@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '28051';
+  var HUB_FRONTEND_VERSION = '30228';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -201,6 +201,13 @@
     portalConfig: { auto_save_enabled: true },
     autoSaveEnabled: true,
     cloudSpace: null,
+    cleanupCounts: null,
+    onlinePresence: null,
+    presenceTimer: null,
+    lastPresencePingAt: 0,
+    lastPresenceSection: '',
+    activeDossierTarget: null,
+    activeDossierData: null,
     lastLatencyMs: 0,
     hubPatch: {},
     appearance: extendObj(DEFAULT_APPEARANCE, {}),
@@ -1851,6 +1858,77 @@
     }
   }
 
+  var SECTION_FA_LABELS = {
+    stu_home: '🏠 پیشخوان کاربر',
+    stu_messages: '💬 ارتباط با مدیر',
+    adm_dashboard: '📊 داشبورد مرکزی',
+    adm_students: '🎓 مدیریت کاربران',
+    adm_modules: '🧩 مدیریت سامانه‌ها',
+    adm_permissions: '👥 مدیران و دسترسی‌ها',
+    adm_messages: '💬 صندوق پیام‌ها',
+    adm_appearance: '🎨 پوسته و ظاهر',
+    adm_security: '🛡️ سپر امنیتی',
+    adm_hubupdate: '☁️ فضای ابری و بکاپ',
+    adm_settings: '⚙️ تنظیمات و لاگ‌ها'
+  };
+
+  function resolveCurrentSectionMeta() {
+    var sec = String(state.activeSection || '').trim();
+    if (state.currentModule && (sec.indexOf('mod_') === 0 || sec.indexOf('adm_mod_') === 0)) {
+      var mObj = findModule(state.currentModule);
+      var mLbl = ((mObj && mObj.icon) ? mObj.icon : '🧩') + ' ' + ((mObj && mObj.title) ? mObj.title : state.currentModule) + (state.currentAsAdmin ? ' (مدیریت)' : '');
+      return { section: 'module:' + state.currentModule, label: mLbl };
+    }
+    if (SECTION_FA_LABELS[sec]) {
+      return { section: sec, label: SECTION_FA_LABELS[sec] };
+    }
+    return {
+      section: sec || ((state.user && state.user.role === 'admin') ? 'adm_dashboard' : 'stu_home'),
+      label: (state.user && state.user.role === 'admin') ? '📊 داشبورد مرکزی' : '🏠 پیشخوان کاربر'
+    };
+  }
+
+  function sendPresencePing(isNav) {
+    if (!state.user || !state.sessionToken) return;
+    if (document.visibilityState === 'hidden' && !isNav) return;
+    var meta = resolveCurrentSectionMeta();
+    var now = Date.now();
+    if (!isNav && (now - (state.lastPresencePingAt || 0)) < 25000) return;
+    if (isNav && meta.section === state.lastPresenceSection && (now - (state.lastPresencePingAt || 0)) < 6000) return;
+
+    state.lastPresencePingAt = now;
+    state.lastPresenceSection = meta.section;
+    var wantOnline = Boolean(state.user.role === 'admin' && !state.adminStudentPreview && state.activeSection === 'adm_dashboard');
+
+    vaultCall('presence_ping', {
+      section: meta.section,
+      section_label: meta.label,
+      is_nav: !!isNav,
+      include_online: wantOnline
+    }).then(function (res) {
+      if (res && res.ok && res.online_presence && wantOnline) {
+        Portal.renderDashboardOnlineCard(res.online_presence);
+      }
+    }).catch(function () {});
+  }
+
+  function stopPresenceHeartbeat() {
+    if (state.presenceTimer) {
+      clearInterval(state.presenceTimer);
+      state.presenceTimer = null;
+    }
+  }
+
+  function startPresenceHeartbeat() {
+    stopPresenceHeartbeat();
+    if (!state.user || !state.sessionToken) return;
+    setTimeout(function () { sendPresencePing(true); }, 300);
+    state.presenceTimer = setInterval(function () {
+      if (!state.user || !state.sessionToken) { stopPresenceHeartbeat(); return; }
+      sendPresencePing(false);
+    }, 40000);
+  }
+
   function stopIdleMonitor() {
     if (state.idleCheckInterval) { clearInterval(state.idleCheckInterval); state.idleCheckInterval = null; }
     if ($('idleWarnBar')) $('idleWarnBar').classList.add('hidden');
@@ -2030,6 +2108,7 @@
     iframeRoleBadge: 1, smExportMenuPop: 1,
     vpModalIcon: 1, vpModalTitle: 1, vpModalDesc: 1, btnVpModalConfirm: 1,
     cmModalIcon: 1, cmModalTitle: 1, cmModalDesc: 1, cmConfirmCheckText: 1, btnCmModalConfirm: 1,
+    kpiStuOnlineSub: 1, onlLiveWindowBadge: 1, onlStudentsCountPill: 1, onlSubAdminsCountPill: 1, adModalAvatar: 1, adModalTitle: 1, adModalSub: 1, adOnlinePill: 1, adStatLoginOut: 1, adStatVisits: 1, adStatUniqueSec: 1, adStatActiveDays: 1, adSecCountPill: 1, adTimelineCountPill: 1,
     newModDropIcon: 1, newModDropTitle: 1, newModDropSub: 1, newModDropBadge: 1, newModKeyHint: 1,
     upModDropIcon: 1, upModDropTitle: 1, upModDropSub: 1, upModDropBadge: 1,
     emFileDropIcon: 1, emFileDropTitle: 1, emFileDropSub: 1, emFileDropBadge: 1,
@@ -3083,7 +3162,7 @@
       dashCombo.classList.toggle('perm-hidden', !canAnyDashUser);
     }
 
-    var canAnyClearMenu = isM || hasAdmPerm('stu_delete_all') || hasAdmPerm('dash_student_preview') || hasAdmPerm('mod_delete');
+    var canAnyClearMenu = isM || hasAdmPerm('stu_delete_all') || hasAdmPerm('dash_student_preview') || hasAdmPerm('msg_delete') || hasAdmPerm('mod_rollback') || hasAdmPerm('mod_update_core') || hasAdmPerm('mod_delete');
     if ($('btnDashClearAllMenu')) $('btnDashClearAllMenu').classList.toggle('perm-hidden', !canAnyClearMenu);
     if ($('btnStuClearAllMenu')) $('btnStuClearAllMenu').classList.toggle('perm-hidden', !canAnyClearMenu);
 
@@ -3605,6 +3684,7 @@
       applyClientSecurityShield();
       if (!state.user) {
         stopIdleMonitor();
+        stopPresenceHeartbeat();
         $('viewShell').classList.add('hidden');
         $('viewAuth').classList.remove('hidden');
         if ($('formAdmin2fa')) $('formAdmin2fa').classList.add('hidden');
@@ -3616,6 +3696,7 @@
         $('viewAuth').classList.add('hidden');
         $('viewShell').classList.remove('hidden');
         startIdleMonitor();
+        startPresenceHeartbeat();
         replayPendingModSyncs();
         if (state.user.role === 'admin' && !state.adminStudentPreview) {
           applyAdminPermissionsToUi();
@@ -3803,6 +3884,7 @@
       if ($('importStudentsModal') && !$('importStudentsModal').classList.contains('hidden')) { Portal.closeImportStudentsModal(); return; }
       if ($('studentModal') && !$('studentModal').classList.contains('hidden')) { Portal.closeStudentModal(); return; }
       if ($('smConfirmModal') && !$('smConfirmModal').classList.contains('hidden')) { Portal.closeConfirmModal(); return; }
+      if ($('activityDossierModal') && !$('activityDossierModal').classList.contains('hidden')) { Portal.closeActivityDossier(); return; }
       if ($('vaultPassModal') && !$('vaultPassModal').classList.contains('hidden')) { Portal.closeVaultPassModal(); return; }
       if ($('smExportMenuPop') && !$('smExportMenuPop').classList.contains('hidden')) { Portal.closeExportMenu(); return; }
       if ($('msgCleanupCalPop') && !$('msgCleanupCalPop').classList.contains('hidden')) { Portal.closeMsgCleanupCal(); return; }
@@ -4173,6 +4255,7 @@
       var pop = $('smExportMenuPop');
       if (pop) {
         pop.classList.add('hidden');
+        pop.classList.remove('is-cleanup-pop');
         pop.innerHTML = '';
       }
       if (state.activeExportTrigger) {
@@ -4359,6 +4442,7 @@
       if (state.veActive) Portal.toggleVisualEditMode(false);
       Portal.closeMobileDrawer();
       stopIdleMonitor();
+      stopPresenceHeartbeat();
       if (window.SMShield) window.SMShield.deactivate();
       var tok = state.sessionToken;
       if (tok) {
@@ -4389,6 +4473,7 @@
       $('secStuHome').classList.remove('hidden');
       renderStudentModulesGrid();
       renderNav();
+      sendPresencePing(true);
     },
 
     goHome: function (fromPopstate) {
@@ -4876,6 +4961,7 @@
       hideAllSections();
       state.activeSection = (tab === '__none__') ? '' : ('adm_' + tab);
       renderNav();
+      if (tab && tab !== '__none__') sendPresencePing(true);
       applyAdminPermissionsToUi();
 
       if (state.veActive) {
@@ -6283,6 +6369,7 @@
       if (preselectCat) Portal.selectStuMsgCategory(preselectCat);
       Portal.syncStudentMsgComposerConfig();
       Portal.loadStudentMessages();
+      sendPresencePing(true);
     },
 
     openStudentMessagesForCurrentModule: function () {
@@ -8052,7 +8139,7 @@
               '<div class="admin-acc-ident">' +
                 '<div class="admin-acc-ava">' + (a.is_primary ? '🔑' : '👤') + '</div>' +
                 '<div style="min-width:0;flex:1">' +
-                  '<div class="admin-acc-name">' + escHtml(a.name || 'مدیر') + '</div>' +
+                  '<div class="admin-acc-name">' + escHtml(a.name || 'مدیر') + (a.is_online ? (' <span class="onl-badge-inline" title="' + escHtml(a.current_section_label || 'آنلاین') + '">● آنلاین</span>') : '') + '</div>' +
                   '<div class="admin-acc-title">' + escHtml(a.title || (a.is_primary ? 'مدیر اصلی سیستم' : 'مدیر فرعی')) + '</div>' +
                 '</div>' +
               '</div>' +
@@ -8066,6 +8153,7 @@
             (a.last_login_at ? ('<div style="font-size:0.75em;color:var(--muted)">آخرین ورود: ' + escHtml(a.last_login_at) + '</div>') : '') +
             '<div class="admin-acc-actions" onclick="event.stopPropagation()">' +
               '<button type="button" class="btn ' + (isSel ? 'btn-emerald' : 'btn-primary') + ' btn-sm" onclick="Portal.selectAdminForPermissions(\'' + escHtml(a.id) + '\')">🛡️ دسترسی‌ها</button>' +
+              '<button type="button" class="btn btn-sky btn-sm" onclick="Portal.openActivityDossier(\'admin\', \'' + escHtml(a.id) + '\')" title="خلاصه پرونده فعالیت و زمان‌بندی استفاده">📊 پرونده</button>' +
               '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.openAdminAccountModal(\'' + escHtml(a.id) + '\')">✏️ ویرایش</button>' +
               '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.subAdminAction(\'' + escHtml(a.id) + '\', \'revoke_session\')" title="قطع فوری نشست فعال">⚡ نشست</button>' +
               '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.subAdminAction(\'' + escHtml(a.id) + '\', \'toggle_active\')">' + (a.is_active ? '🔒 قفل' : '🔓 باز') + '</button>' +
@@ -8470,6 +8558,8 @@
         $('kpiModTotal').textContent = toFa(res.kpis.total_modules) + ' سامانه';
         $('kpiIoTotal').innerHTML = '<span class="kpi-io-part">' + toFa(res.kpis.total_student_logins || 0) + ' ورود</span><span class="kpi-io-sep">/</span><span class="kpi-io-part">' + toFa(res.kpis.total_student_logouts || 0) + ' خروج</span>';
 
+        if (res.online_presence && typeof res.online_presence === 'object') Portal.renderDashboardOnlineCard(res.online_presence);
+        if (res.cleanup_counts && typeof res.cleanup_counts === 'object') state.cleanupCounts = res.cleanup_counts;
         if (res.cloud_space) renderCloudSpaceMetrics(res.cloud_space);
 
         var counts = res.module_counts || {};
@@ -8632,7 +8722,7 @@
         var canRevStu    = hasAdmPerm('stu_revoke_session');
         var canLockStu   = hasAdmPerm('stu_toggle_lock');
         var canDelStu    = hasAdmPerm('stu_delete_one');
-        var anyRowAct    = canPrevStu || canEditStu || canWordStu || canPdfStu || canRevStu || canLockStu || canDelStu;
+        var anyRowAct    = true;
 
         var modChips = '';
         var allowed = s.allowed_modules || {};
@@ -8663,13 +8753,14 @@
           '</div>';
 
           tbHtml += '<tr>' +
-            '<td><b>' + escHtml(fullName) + '</b><div style="font-size:0.84em;color:var(--muted)">' + escHtml(fatherTxt + birthTxt || '—') + '</div></td>' +
+            '<td><b>' + escHtml(fullName) + '</b>' + (s.is_online ? (' <span class="onl-badge-inline" title="' + escHtml(s.current_section_label || 'آنلاین') + '">● آنلاین</span>') : '') + '<div style="font-size:0.84em;color:var(--muted)">' + escHtml(fatherTxt + birthTxt || '—') + '</div></td>' +
             '<td><code dir="ltr">' + escHtml(toFa(s.nationalId)) + '</code>' + ioHtml + '</td>' +
             '<td>' + (s.schoolName ? ('<div class="school-chip">🏫 ' + escHtml(s.schoolName) + '</div>') : '') + '<div style="margin-top:2px">' + escHtml(s.grade || '—') + '</div><div style="font-size:0.84em;color:var(--muted)">' + escHtml(s.major || '—') + '</div></td>' +
             '<td style="font-size:0.86em"><div>📱 ' + escHtml(toFa(s.studentMobile || '—')) + (s.parentMobile ? (' | ولی: ' + escHtml(toFa(s.parentMobile))) : '') + '</div><div style="color:var(--muted)">📍 ' + escHtml(s.address || '—') + '</div></td>' +
             '<td>' + (modChips || '—') + '</td>' +
             '<td>' + (s.is_active ? '<span class="pill pill-green">فعال</span>' : '<span class="pill pill-rose">مسدود</span>') + '</td>' +
             (anyRowAct ? ('<td><div class="desk-act-wrap">' +
+              '<button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openActivityDossier(\'student\', ' + s.id + ')" title="خلاصه پرونده فعالیت و زمان‌بندی استفاده">📊</button> ' +
               (canPrevStu ? '<button type="button" class="btn btn-sky btn-sm" onclick="Portal.previewSpecificStudent(' + s.id + ')" title="مشاهده پنل این کاربر (فقط خواندنی)">👁️</button> ' : '') +
               (canEditStu ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')" title="ویرایش">✏️</button> ' : '') +
               ((canWordStu || canPdfStu) ? '<button type="button" class="btn btn-soft btn-sm export-dd-btn is-mini" onclick="Portal.openExportMenu(event, \'student_one\', ' + s.id + ')" title="خروجی و چاپ پرونده">📤 <span class="dd-caret">▾</span></button> ' : '') +
@@ -8680,7 +8771,7 @@
         } else {
           mbHtml += '<div class="stu-mob-card">' +
             '<div class="smc-top">' +
-              '<div style="min-width:0"><b style="font-size:1.05em">' + escHtml(fullName) + '</b>' + (fatherTxt ? (' <span style="font-size:0.84em;color:var(--muted)">(' + escHtml(fatherTxt) + ')</span>') : '') + '</div>' +
+              '<div style="min-width:0"><b style="font-size:1.05em">' + escHtml(fullName) + '</b>' + (s.is_online ? ' <span class="onl-badge-inline">● آنلاین</span>' : '') + (fatherTxt ? (' <span style="font-size:0.84em;color:var(--muted)">(' + escHtml(fatherTxt) + ')</span>') : '') + '</div>' +
               (s.is_active ? '<span class="pill pill-green">فعال</span>' : '<span class="pill pill-rose">مسدود</span>') +
             '</div>' +
             '<div class="smc-grid">' +
@@ -8696,6 +8787,7 @@
             (s.address ? ('<div style="font-size:0.84em;color:var(--muted)">📍 ' + escHtml(s.address) + '</div>') : '') +
             '<div class="smc-mods">' + (modChips || '<span style="font-size:0.84em;color:var(--muted)">بدون سامانه</span>') + '</div>' +
             (anyRowAct ? ('<div class="smc-actions">' +
+              '<button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openActivityDossier(\'student\', ' + s.id + ')">📊 پرونده</button>' +
               (canPrevStu ? '<button type="button" class="btn btn-sky btn-sm" onclick="Portal.previewSpecificStudent(' + s.id + ')">👁️ نمای پنل</button>' : '') +
               (canEditStu ? '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.openStudentModal(' + s.id + ')">✏️ ویرایش</button>' : '') +
               ((canWordStu || canPdfStu) ? '<button type="button" class="btn btn-soft btn-sm export-dd-btn" onclick="Portal.openExportMenu(event, \'student_one\', ' + s.id + ')">📤 خروجی / چاپ <span class="dd-caret">▾</span></button>' : '') +
@@ -8820,7 +8912,7 @@
       Portal.openConfirmModal({
         tone: 'danger',
         icon: '🎓',
-        title: 'پاک کردن همه کاربران و کدهای ورود',
+        title: 'پاک کردن همه کاربران (' + toFa(Portal.getLiveCleanupCounts().total_students) + ' نفر)',
         descHtml: '⚠️ با تأیید این عملیات، <b>تمام کاربران، کدهای ورود و پرونده‌های آن‌ها</b> برای همیشه پاک می‌شوند.<br><span style="font-size:0.9em;opacity:0.86">حساب‌های مدیریت، سامانه‌های متصل و تنظیمات پوسته دست‌نخورده باقی می‌مانند.</span>',
         requireCheck: true,
         checkLabel: 'متوجه‌ام که این عملیات غیرقابل بازگشت است و همه کاربران پاک شوند.',
@@ -10031,6 +10123,276 @@
       reader.readAsText(file, 'UTF-8');
     },
 
+    renderDashboardOnlineCard: function (op) {
+      if (!op || typeof op !== 'object') return;
+      state.onlinePresence = op;
+      var stuCnt = Number(op.online_students_count || 0);
+      var subCnt = Number(op.online_defined_admins_count || 0);
+      var subTot = Number(op.total_defined_admins_count || 0);
+
+      var kpiSub = $('kpiStuOnlineSub');
+      if (kpiSub) {
+        kpiSub.textContent = '● ' + toFa(stuCnt) + ' آنلاین';
+        kpiSub.classList.toggle('hidden', stuCnt <= 0);
+      }
+      if ($('onlStudentsCountPill')) {
+        $('onlStudentsCountPill').textContent = toFa(stuCnt) + ' نفر';
+        $('onlStudentsCountPill').className = stuCnt > 0 ? 'pill pill-green' : 'pill';
+      }
+
+      var stuBox = $('onlStudentsChips');
+      if (stuBox) {
+        var sList = Array.isArray(op.online_students) ? op.online_students : [];
+        if (!sList.length) {
+          stuBox.innerHTML = '<span class="onl-empty-txt">در حال حاضر کاربری آنلاین نیست.</span>';
+        } else {
+          var sHtml = '';
+          for (var i = 0; i < sList.length; i++) {
+            var u = sList[i];
+            sHtml += '<button type="button" class="onl-chip" onclick="Portal.openActivityDossier(\'student\', ' + Number(u.id) + ')" title="کلیک برای مشاهده خلاصه پرونده فعالیت • آخرین حضور: ' + escHtml(u.last_seen_at || '') + '">' +
+              '<span class="onl-chip-dot"></span>' +
+              '<span>' + escHtml(u.name || 'کاربر') + '</span>' +
+              (u.section_label ? ('<span class="onl-chip-sec">(' + escHtml(u.section_label) + ')</span>') : '') +
+            '</button>';
+          }
+          stuBox.innerHTML = sHtml;
+        }
+      }
+
+      var admPane = $('onlAdminsPane');
+      if (admPane) admPane.classList.toggle('hidden', !isMasterUser());
+      if ($('btnOnlOpenPerms')) $('btnOnlOpenPerms').classList.toggle('hidden', !isMasterUser());
+
+      if (isMasterUser()) {
+        if ($('onlSubAdminsCountPill')) {
+          $('onlSubAdminsCountPill').textContent = toFa(subCnt) + ' از ' + toFa(subTot) + ' مدیر';
+          $('onlSubAdminsCountPill').className = subCnt > 0 ? 'pill pill-green' : 'pill pill-indigo';
+        }
+        var admBox = $('onlAdminsChips');
+        if (admBox) {
+          var aList = Array.isArray(op.online_defined_admins) ? op.online_defined_admins : [];
+          if (!aList.length) {
+            admBox.innerHTML = '<span class="onl-empty-txt">' + (subTot > 0 ? 'در حال حاضر هیچ‌یک از مدیران تعریف‌شده آنلاین نیستند.' : 'هنوز مدیر زیرمجموعه‌ای توسط مدیر ارشد تعریف نشده است.') + '</span>';
+          } else {
+            var aHtml = '';
+            for (var j = 0; j < aList.length; j++) {
+              var a = aList[j];
+              aHtml += '<button type="button" class="onl-chip is-admin" onclick="Portal.openActivityDossier(\'admin\', \'' + escHtml(a.id) + '\')" title="کلیک برای مشاهده خلاصه پرونده فعالیت مدیر • آخرین حضور: ' + escHtml(a.last_seen_at || '') + '">' +
+                '<span class="onl-chip-dot"></span>' +
+                '<span>👤 ' + escHtml(a.name || 'مدیر') + '</span>' +
+                (a.section_label ? ('<span class="onl-chip-sec">(' + escHtml(a.section_label) + ')</span>') : '') +
+              '</button>';
+            }
+            admBox.innerHTML = aHtml;
+          }
+        }
+        var otherStrip = $('onlOtherAdminsStrip');
+        if (otherStrip) {
+          var oList = Array.isArray(op.online_other_admins) ? op.online_other_admins : [];
+          if (!oList.length) {
+            otherStrip.classList.add('hidden');
+            otherStrip.innerHTML = '';
+          } else {
+            var oHtml = '<span>سایر سطوح آنلاین:</span>';
+            for (var k = 0; k < oList.length; k++) {
+              var oa = oList[k];
+              oHtml += '<button type="button" class="btn btn-soft btn-sm onl-mini-btn" onclick="Portal.openActivityDossier(\'admin\', \'' + escHtml(oa.id) + '\')" title="مشاهده خلاصه پرونده فعالیت">' + (oa.is_master ? '👑 ' : '🔑 ') + escHtml(oa.name || oa.title || 'مدیر') + '</button>';
+            }
+            otherStrip.innerHTML = oHtml;
+            otherStrip.classList.remove('hidden');
+          }
+        }
+      }
+    },
+
+    refreshOnlinePresenceNow: function () {
+      state.lastPresencePingAt = 0;
+      sendPresencePing(false);
+      showToast('آمار افراد آنلاین بروزرسانی شد.', 'ok', 1800);
+    },
+
+    openActivityDossier: function (targetType, targetId) {
+      var modal = $('activityDossierModal');
+      if (!modal) return;
+      state.activeDossierTarget = { target_type: String(targetType || 'student'), target_id: String(targetId || '') };
+      state.activeDossierData = null;
+
+      hideAlert('adModalAlert');
+      if ($('adModalTitle')) $('adModalTitle').textContent = 'خلاصه پرونده فعالیت';
+      if ($('adModalSub')) $('adModalSub').textContent = 'در حال دریافت اطلاعات...';
+      if ($('adModalBody')) $('adModalBody').classList.add('hidden');
+      if ($('adModalLoading')) $('adModalLoading').classList.remove('hidden');
+      modal.classList.remove('hidden');
+
+      Portal.refreshActivityDossier();
+    },
+
+    closeActivityDossier: function () {
+      if ($('activityDossierModal')) $('activityDossierModal').classList.add('hidden');
+    },
+
+    refreshActivityDossier: function () {
+      var tgt = state.activeDossierTarget;
+      if (!tgt || !tgt.target_id) return;
+      hideAlert('adModalAlert');
+      if ($('adModalLoading')) $('adModalLoading').classList.remove('hidden');
+      if ($('adModalBody')) $('adModalBody').classList.add('hidden');
+
+      vaultCall('admin_activity_dossier', {
+        target_type: tgt.target_type,
+        target_id: tgt.target_id
+      }).then(function (res) {
+        if ($('adModalLoading')) $('adModalLoading').classList.add('hidden');
+        if (!res || !res.ok || !res.dossier) {
+          showAlert('adModalAlert', (res && res.error) || 'خطا در دریافت خلاصه پرونده.', 'err');
+          return;
+        }
+        state.activeDossierData = res.dossier;
+        Portal.renderActivityDossier(res.dossier);
+        if ($('adModalBody')) $('adModalBody').classList.remove('hidden');
+      }).catch(function () {
+        if ($('adModalLoading')) $('adModalLoading').classList.add('hidden');
+        showAlert('adModalAlert', 'خطا در ارتباط با سرور.', 'err');
+      });
+    },
+
+    renderActivityDossier: function (d) {
+      if (!d) return;
+      var idn = d.identity || {};
+      var pr  = d.presence || {};
+      var st  = d.stats || {};
+
+      if ($('adModalAvatar')) $('adModalAvatar').textContent = idn.avatar || (d.target_type === 'admin' ? '🛡️' : '🎓');
+      if ($('adModalTitle')) $('adModalTitle').textContent = 'خلاصه پرونده: ' + (idn.name || '—');
+      if ($('adModalSub')) {
+        var subParts = [idn.role_label || ''];
+        if (idn.code) subParts.push('شناسه: ' + toFa(idn.code));
+        $('adModalSub').textContent = subParts.filter(Boolean).join(' • ');
+      }
+      if ($('adOnlinePill')) {
+        if (pr.is_online) {
+          $('adOnlinePill').className = 'pill pill-green';
+          $('adOnlinePill').textContent = '● آنلاین' + (pr.current_section_label ? (' — ' + pr.current_section_label) : '');
+        } else {
+          $('adOnlinePill').className = 'pill';
+          $('adOnlinePill').textContent = 'آفلاین';
+        }
+      }
+
+      if ($('adStatLoginOut')) $('adStatLoginOut').textContent = toFa(st.login_count || 0) + ' / ' + toFa(st.logout_count || 0);
+      if ($('adStatVisits')) $('adStatVisits').textContent = toFa(st.total_visits || 0) + ' بار';
+      if ($('adStatUniqueSec')) $('adStatUniqueSec').textContent = toFa(st.unique_sections_count || 0) + ' بخش';
+      if ($('adStatActiveDays')) $('adStatActiveDays').textContent = toFa(st.active_days_count || 0) + ' روز';
+
+      if ($('adTimingStrip')) {
+        $('adTimingStrip').innerHTML =
+          '<div class="ad-timing-item">🕒 اولین ورود / ثبت: <b>' + escHtml(st.first_login_at || '—') + '</b></div>' +
+          '<div class="ad-timing-item">🔑 آخرین ورود: <b>' + escHtml(st.last_login_at || '—') + '</b></div>' +
+          '<div class="ad-timing-item">🚪 آخرین خروج: <b>' + escHtml(st.last_logout_at || '—') + '</b></div>' +
+          '<div class="ad-timing-item">📍 آخرین فعالیت: <b>' + escHtml(pr.last_seen_at || '—') + '</b></div>';
+      }
+
+      if ($('adMetaChips')) {
+        var chips = [];
+        chips.push(idn.is_active ? '<span class="pill pill-green">حساب فعال ✓</span>' : '<span class="pill pill-rose">حساب مسدود</span>');
+        if (idn.school) chips.push('<span class="pill pill-indigo">🏫 ' + escHtml(idn.school) + '</span>');
+        if (idn.grade) chips.push('<span class="pill pill-amber">' + escHtml(idn.grade) + (idn.major ? (' • ' + escHtml(idn.major)) : '') + '</span>');
+        if (idn.mobile) chips.push('<span class="pill">📱 ' + escHtml(toFa(idn.mobile)) + '</span>');
+        if (d.target_type === 'student') {
+          chips.push('<span class="pill pill-purple">💾 ' + toFa(st.saved_modules_count || 0) + ' سامانه دارای داده</span>');
+          chips.push('<span class="pill">💬 ' + toFa(st.messages_count || 0) + ' پیام</span>');
+        }
+        $('adMetaChips').innerHTML = chips.join('');
+      }
+
+      var secs = Array.isArray(d.sections) ? d.sections : [];
+      if ($('adSecCountPill')) $('adSecCountPill').textContent = toFa(secs.length) + ' بخش';
+      if ($('adSectionsList')) {
+        if (!secs.length) {
+          $('adSectionsList').innerHTML = '<div class="onl-empty-txt" style="padding:10px;text-align:center">هنوز استفاده‌ای از بخش‌ها و سامانه‌ها ثبت نشده است.</div>';
+        } else {
+          var sHtml = '';
+          for (var i = 0; i < secs.length; i++) {
+            var sc = secs[i];
+            sHtml +=
+              '<div class="ad-sec-row">' +
+                '<div class="ad-sec-top">' +
+                  '<span class="ad-sec-name">' + escHtml(sc.label || sc.key) + '</span>' +
+                  '<span class="pill pill-indigo" style="font-size:0.74em;padding:1px 7px">' + toFa(sc.count || 0) + ' بار</span>' +
+                '</div>' +
+                '<div class="ad-sec-dates">' +
+                  '<span>آخرین استفاده: <b>' + escHtml(sc.last_at || '—') + '</b></span>' +
+                  (sc.has_saved_data ? '<span class="pill pill-green" style="font-size:0.86em;padding:0 6px">داده ذخیره‌شده ✓</span>' : '') +
+                '</div>' +
+              '</div>';
+          }
+          $('adSectionsList').innerHTML = sHtml;
+        }
+      }
+
+      var tl = Array.isArray(d.timeline) ? d.timeline : [];
+      if ($('adTimelineCountPill')) $('adTimelineCountPill').textContent = toFa(tl.length) + ' رویداد';
+      if ($('adTimelineList')) {
+        if (!tl.length) {
+          $('adTimelineList').innerHTML = '<div class="onl-empty-txt" style="padding:10px;text-align:center">رویداد زمانی ثبت نشده است.</div>';
+        } else {
+          var tHtml = '';
+          for (var j = 0; j < tl.length; j++) {
+            var ev = tl[j];
+            var kCls = (ev.kind === 'login') ? 'is-login' : ((ev.kind === 'logout') ? 'is-logout' : ((ev.kind === 'module') ? 'is-module' : ((ev.kind === 'sec') ? 'is-sec' : '')));
+            tHtml +=
+              '<div class="ad-tl-item ' + kCls + '">' +
+                '<div class="ad-tl-top">' +
+                  '<span class="ad-tl-lbl">' + escHtml(ev.label || '—') + '</span>' +
+                  '<span class="ad-tl-at">' + escHtml(ev.at || '—') + '</span>' +
+                '</div>' +
+                (ev.note ? ('<div class="ad-tl-note">' + escHtml(ev.note) + '</div>') : '') +
+              '</div>';
+          }
+          $('adTimelineList').innerHTML = tHtml;
+        }
+      }
+    },
+
+    printActivityDossier: function () {
+      var d = state.activeDossierData;
+      if (!d) return;
+      var idn = d.identity || {};
+      var pr  = d.presence || {};
+      var st  = d.stats || {};
+      var secs = Array.isArray(d.sections) ? d.sections : [];
+      var tl   = Array.isArray(d.timeline) ? d.timeline : [];
+      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+
+      var secRows = secs.map(function (sc, idx) {
+        return '<tr><td>' + toFa(idx + 1) + '</td><td><b>' + escHtml(sc.label || sc.key) + '</b></td><td>' + toFa(sc.count || 0) + ' بار</td><td>' + escHtml(sc.first_at || '—') + '</td><td>' + escHtml(sc.last_at || '—') + '</td></tr>';
+      }).join('') || '<tr><td colspan="5" style="text-align:center">موردی ثبت نشده است.</td></tr>';
+
+      var tlRows = tl.slice(0, 35).map(function (ev, idx) {
+        return '<tr><td>' + toFa(idx + 1) + '</td><td>' + escHtml(ev.label || '—') + (ev.note ? (' — ' + escHtml(ev.note)) : '') + '</td><td dir="ltr">' + escHtml(ev.at || '—') + '</td></tr>';
+      }).join('') || '<tr><td colspan="3" style="text-align:center">موردی ثبت نشده است.</td></tr>';
+
+      var docHtml = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><title>خلاصه پرونده فعالیت — ' + escHtml(idn.name || '') + '</title>' +
+        '<style>@page{size:A4;margin:12mm}body{font-family:Vazirmatn,Tahoma,sans-serif;font-size:12px;color:#0f172a;background:#fff;margin:0;padding:14px;direction:rtl}h2{margin:0 0 6px;color:#1e1b4b}h3{margin:14px 0 6px;font-size:13px;color:#312e81;border-bottom:1px solid #cbd5e1;padding-bottom:4px}.meta{display:flex;flex-wrap:wrap;gap:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px;font-size:11.5px}table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-size:11px}th{background:#eef2ff;color:#1e1b4b}</style></head><body>' +
+        '<h2>' + escHtml(appName) + ' — خلاصه پرونده فعالیت</h2>' +
+        '<div class="meta">' +
+          '<div>نام: <b>' + escHtml(idn.name || '—') + '</b></div>' +
+          '<div>نقش: <b>' + escHtml(idn.role_label || '—') + '</b></div>' +
+          '<div>شناسه: <b dir="ltr">' + escHtml(toFa(idn.code || '—')) + '</b></div>' +
+          '<div>وضعیت: <b>' + (pr.is_online ? 'آنلاین' : 'آفلاین') + '</b></div>' +
+          '<div>تعداد ورود / خروج: <b>' + toFa(st.login_count || 0) + ' / ' + toFa(st.logout_count || 0) + '</b></div>' +
+          '<div>آخرین ورود: <b>' + escHtml(st.last_login_at || '—') + '</b></div>' +
+          '<div>آخرین فعالیت: <b>' + escHtml(pr.last_seen_at || '—') + '</b></div>' +
+        '</div>' +
+        '<h3>بخش‌ها و سامانه‌های استفاده‌شده</h3>' +
+        '<table><thead><tr><th>ردیف</th><th>نام بخش / سامانه</th><th>تعداد استفاده</th><th>اولین استفاده</th><th>آخرین استفاده</th></tr></thead><tbody>' + secRows + '</tbody></table>' +
+        '<h3>ریز زمان‌بندی فعالیت‌ها</h3>' +
+        '<table><thead><tr><th>ردیف</th><th>شرح فعالیت</th><th>تاریخ و ساعت</th></tr></thead><tbody>' + tlRows + '</tbody></table>' +
+        '</body></html>';
+
+      openInAppPrintPreview(docHtml, 'خلاصه پرونده فعالیت: ' + (idn.name || ''), 'Activity_Dossier_' + (d.target_id || 'user') + '.doc');
+    },
+
     openConfirmModal: function (opts) {
       var o = opts || {};
       var modal = $('smConfirmModal');
@@ -10119,6 +10481,147 @@
       handler(done);
     },
 
+    getLiveCleanupCounts: function () {
+      var c = extendObj({
+        total_students: 0,
+        inactive_students: 0,
+        zero_login_students: 0,
+        sub_admins_count: 0,
+        preview_self_count: 0,
+        preview_all_count: 0,
+        messages_count: 0,
+        restore_points_count: 0,
+        restore_points_kb: 0,
+        audit_logs_count: 0,
+        modules_count: 0,
+        records_count: 0
+      }, state.cleanupCounts || {});
+
+      if (state.adminStudentsLoaded && Array.isArray(state.adminStudents)) {
+        var inact = 0, zeroL = 0;
+        for (var i = 0; i < state.adminStudents.length; i++) {
+          var s = state.adminStudents[i];
+          if (!s.is_active) inact++;
+          if (Number(s.login_count || 0) <= 0 && !String(s.last_login_at || '').trim()) zeroL++;
+        }
+        c.total_students = state.adminStudents.length;
+        c.inactive_students = inact;
+        c.zero_login_students = zeroL;
+      }
+      if (Array.isArray(state.modules)) {
+        c.modules_count = state.modules.length;
+      }
+      if (Array.isArray(state.adminAccounts) && state.adminAccounts.length) {
+        var saCnt = 0;
+        for (var a = 0; a < state.adminAccounts.length; a++) {
+          if (state.adminAccounts[a] && state.adminAccounts[a].id !== 'primary') saCnt++;
+        }
+        c.sub_admins_count = saCnt;
+      }
+      if (state.admMsgStats && typeof state.admMsgStats.total === 'number') {
+        c.messages_count = Number(state.admMsgStats.total || 0);
+      }
+      if (state.cloudSpace && typeof state.cloudSpace.restore_points_count === 'number') {
+        c.restore_points_count = Number(state.cloudSpace.restore_points_count || 0);
+      }
+      if (state.cloudSpace && typeof state.cloudSpace.backups_kb === 'number') {
+        c.restore_points_kb = Number(state.cloudSpace.backups_kb || 0);
+      }
+      return c;
+    },
+
+    runTargetedCleanup: function (target) {
+      var counts = Portal.getLiveCleanupCounts();
+      var alertId = (state.activeSection === 'adm_students')
+        ? 'admStuAlert'
+        : (state.activeSection === 'adm_messages' ? 'admMsgAlert' : (state.activeSection === 'adm_modules' ? 'modAlert' : 'admDashAlert'));
+
+      var cfg = null;
+      if (target === 'inactive_students') {
+        if (!hasAdmPerm('stu_delete_all')) return;
+        if (!counts.inactive_students) { showToast('هیچ کاربر مسدودشده‌ای برای پاکسازی وجود ندارد.', 'info', 2600); return; }
+        cfg = {
+          tone: 'danger', icon: '🔒',
+          title: 'پاکسازی کاربران مسدودشده (' + toFa(counts.inactive_students) + ' نفر)',
+          descHtml: 'فقط <b>' + toFa(counts.inactive_students) + ' کاربر مسدودشده (غیرفعال)</b> به همراه کد ورود آن‌ها حذف می‌شوند.<br><span style="font-size:0.9em;opacity:0.86">تمامی کاربران فعال بدون هیچ تغییری حفظ خواهند شد.</span>',
+          requireCheck: true,
+          checkLabel: 'تأیید می‌کنم ' + toFa(counts.inactive_students) + ' کاربر مسدودشده حذف شوند.',
+          confirmText: '🗑️ حذف کاربران مسدودشده', btnClass: 'btn-rose'
+        };
+      } else if (target === 'zero_login_students') {
+        if (!hasAdmPerm('stu_delete_all')) return;
+        if (!counts.zero_login_students) { showToast('همه کاربران حداقل یک‌بار وارد شده‌اند؛ موردی برای پاکسازی نیست.', 'info', 2800); return; }
+        cfg = {
+          tone: 'warn', icon: '👻',
+          title: 'پاکسازی کاربران بدون ورود (' + toFa(counts.zero_login_students) + ' نفر)',
+          descHtml: 'فقط <b>' + toFa(counts.zero_login_students) + ' کاربر</b> که تاکنون هیچ ورودی به سامانه ثبت نکرده‌اند پاک می‌شوند.<br><span style="font-size:0.9em;opacity:0.86">کاربرانی که سابقه ورود دارند کاملاً محفوظ می‌مانند.</span>',
+          requireCheck: true,
+          checkLabel: 'تأیید می‌کنم ' + toFa(counts.zero_login_students) + ' کاربر بدون ورود حذف شوند.',
+          confirmText: '🗑️ حذف کاربران بدون ورود', btnClass: 'btn-amber'
+        };
+      } else if (target === 'restore_points') {
+        if (!isMasterUser() && !hasAdmPerm('mod_rollback') && !hasAdmPerm('mod_update_core')) return;
+        if (!counts.restore_points_count) { showToast('هیچ نقطه بازیابی برای پاکسازی وجود ندارد.', 'info', 2600); return; }
+        var kbTxt = counts.restore_points_kb ? (' (آزادسازی حدود ' + toFa(counts.restore_points_kb) + ' KB)') : '';
+        cfg = {
+          tone: 'warn', icon: '⏪',
+          title: 'پاکسازی نقاط بازیابی قدیمی (' + toFa(counts.restore_points_count) + ' نسخه)',
+          descHtml: 'تمام <b>' + toFa(counts.restore_points_count) + ' نقطه بازیابی خودکار قبلی</b>' + escHtml(kbTxt) + ' حذف می‌شوند.<br><span style="font-size:0.9em;opacity:0.86">سامانه‌های فعلی نصب‌شده و تمام اطلاعات کاربران ۱۰۰٪ دست‌نخورده باقی می‌مانند.</span>',
+          requireCheck: false,
+          confirmText: '⏪ پاکسازی نقاط بازیابی', btnClass: 'btn-amber'
+        };
+      } else if (target === 'audit_logs') {
+        if (!isMasterUser()) return;
+        if (!counts.audit_logs_count) { showToast('تاریخچه لاگ‌ها در حال حاضر خالی است.', 'info', 2600); return; }
+        cfg = {
+          tone: 'warn', icon: '📜',
+          title: 'پاکسازی تاریخچه ورود و لاگ‌ها (' + toFa(counts.audit_logs_count) + ' رویداد)',
+          descHtml: 'کل <b>' + toFa(counts.audit_logs_count) + ' رویداد ثبت‌شده</b> در تاریخچه امنیتی و ورود/خروج پاکسازی می‌شود.<br><span style="font-size:0.9em;opacity:0.86">حساب‌های کاربری، آمار و سامانه‌ها تغییری نمی‌کنند.</span>',
+          requireCheck: false,
+          confirmText: '📜 پاکسازی تاریخچه لاگ‌ها', btnClass: 'btn-amber'
+        };
+      } else if (target === 'all_messages') {
+        if (!hasAdmPerm('msg_delete')) return;
+        if (!counts.messages_count) { showToast('هیچ پیامی برای پاکسازی وجود ندارد.', 'info', 2600); return; }
+        cfg = {
+          tone: 'danger', icon: '💬',
+          title: 'پاک کردن همه پیام‌ها (' + toFa(counts.messages_count) + ' پیام)',
+          descHtml: '⚠️ تمامی <b>' + toFa(counts.messages_count) + ' پیام</b> به همراه پاسخ‌ها، ویس‌ها و تصاویر پیوست آن‌ها برای همیشه پاکسازی می‌شوند.',
+          requireCheck: true,
+          checkLabel: 'تأیید می‌کنم تمام ' + toFa(counts.messages_count) + ' پیام برای همیشه حذف شوند.',
+          confirmText: '🗑️ حذف همه پیام‌ها', btnClass: 'btn-rose'
+        };
+      }
+      if (!cfg) return;
+
+      cfg.onConfirm = function (done) {
+        vaultCall('admin_cleanup_targeted', { target: target }).then(function (res) {
+          if (!res || !res.ok) {
+            done(false, (res && res.error) || 'خطا در اجرای پاکسازی.');
+            return;
+          }
+          done(true);
+          var okMsg = res.message || 'پاکسازی با موفقیت انجام شد.';
+          showAlert(alertId, '✓ ' + okMsg, 'ok');
+          showToast(okMsg, 'ok', 3400);
+          if (target === 'inactive_students' || target === 'zero_login_students') {
+            Portal.loadAdminStudents(false);
+          } else if (target === 'restore_points') {
+            if (state.activeSection === 'adm_modules') Portal.loadAdminModules();
+          } else if (target === 'audit_logs') {
+            state.adminAuditLogs = [];
+            if (state.activeSection === 'adm_settings') Portal.loadAdminAudit();
+          } else if (target === 'all_messages') {
+            if (state.activeSection === 'adm_messages') Portal.loadAdminMessages();
+          }
+          Portal.loadAdminOverview();
+        }).catch(function () {
+          done(false, 'خطا در ارتباط با سرور.');
+        });
+      };
+      Portal.openConfirmModal(cfg);
+    },
+
     openClearAllMenu: function (ev, scope) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       if (ev && ev.preventDefault) ev.preventDefault();
@@ -10133,59 +10636,147 @@
       }
       Portal.closeExportMenu();
 
-      var items = [];
+      var cnt = Portal.getLiveCleanupCounts();
+      var sections = [];
+
+      // Group 1: Users & Admins
+      var grpUsers = [];
       if (hasAdmPerm('stu_delete_all')) {
-        items.push({ ico: '🎓', lbl: 'پاک کردن همه کاربران', cls: 'is-pdf', fn: function () { Portal.deleteAllStudents(); } });
+        grpUsers.push({
+          ico: '🎓', lbl: 'پاک کردن همه کاربران', sub: 'حذف کل کدهای ورود و پرونده‌ها',
+          cnt: cnt.total_students, unit: 'نفر', tone: 'danger', cls: 'is-pdf',
+          fn: function () {
+            if (!cnt.total_students) { showToast('هیچ کاربری برای پاکسازی ثبت نشده است.', 'info', 2500); return; }
+            Portal.deleteAllStudents();
+          }
+        });
+        grpUsers.push({
+          ico: '🔒', lbl: 'کاربران مسدودشده', sub: 'فقط کدهای قفل و غیرفعال',
+          cnt: cnt.inactive_students, unit: 'نفر', tone: 'danger', cls: 'is-pdf',
+          fn: function () { Portal.runTargetedCleanup('inactive_students'); }
+        });
+        grpUsers.push({
+          ico: '👻', lbl: 'کاربران بدون ورود', sub: 'کدهایی که هنوز وارد نشده‌اند',
+          cnt: cnt.zero_login_students, unit: 'نفر', tone: 'warn', cls: 'is-amber',
+          fn: function () { Portal.runTargetedCleanup('zero_login_students'); }
+        });
       }
       if (isMasterUser()) {
-        items.push({ ico: '👥', lbl: 'پاک کردن همه مدیران', cls: 'is-pdf', fn: function () { Portal.deleteAllSubAdmins(); } });
+        grpUsers.push({
+          ico: '👥', lbl: 'پاک کردن همه مدیران', sub: 'حذف مدیران زیرمجموعه (ارشد محفوظ)',
+          cnt: cnt.sub_admins_count, unit: 'نفر', tone: 'danger', cls: 'is-pdf',
+          fn: function () {
+            if (!cnt.sub_admins_count) { showToast('هیچ مدیر زیرمجموعه‌ای برای پاکسازی وجود ندارد.', 'info', 2600); return; }
+            Portal.deleteAllSubAdmins();
+          }
+        });
       }
+      if (grpUsers.length) sections.push({ title: 'کاربران و حساب‌ها', items: grpUsers });
+
+      // Group 2: Preview Sandbox & Messages
+      var grpData = [];
       if (hasAdmPerm('dash_student_preview')) {
-        items.push({ sep: true });
-        items.push({ ico: '🧹', lbl: 'پاک‌سازی تست پیش‌نمایش', cls: 'is-amber', fn: function () { Portal.clearStudentPreviewData(false); } });
+        grpData.push({
+          ico: '🧹', lbl: 'پاکسازی تست پیش‌نمایش', sub: 'داده‌ها و پیام‌های تستی نمای کاربر',
+          cnt: cnt.preview_self_count, unit: 'مورد', tone: 'warn', cls: 'is-amber',
+          fn: function () { Portal.clearStudentPreviewData(false); }
+        });
         if (isMasterUser()) {
-          items.push({ ico: '🧹', lbl: 'پاک‌سازی پیش‌نمایش همه مدیران', cls: 'is-amber', fn: function () { Portal.clearStudentPreviewData(true); } });
+          grpData.push({
+            ico: '🧹', lbl: 'پیش‌نمایش همه مدیران', sub: 'پاکسازی تست کل مدیران',
+            cnt: cnt.preview_all_count, unit: 'مورد', tone: 'warn', cls: 'is-amber',
+            fn: function () { Portal.clearStudentPreviewData(true); }
+          });
         }
       }
-      if (hasAdmPerm('mod_delete')) {
-        items.push({ sep: true });
-        items.push({ ico: '🧩', lbl: 'پاک کردن همه سامانه‌ها', cls: 'is-pdf', fn: function () { Portal.clearAllModules(); } });
+      if (hasAdmPerm('msg_delete')) {
+        grpData.push({
+          ico: '💬', lbl: 'پاک کردن همه پیام‌ها', sub: 'حذف گفتگوها، ویس‌ها و تصاویر',
+          cnt: cnt.messages_count, unit: 'پیام', tone: 'danger', cls: 'is-pdf',
+          fn: function () { Portal.runTargetedCleanup('all_messages'); }
+        });
       }
+      if (grpData.length) sections.push({ title: 'تست پیش‌نمایش و پیام‌ها', items: grpData });
 
-      if (!items.length) {
-        showToast('دسترسی به عملیات پاک‌سازی برای حساب شما فعال نیست.', 'warn', 2600);
+      // Group 3: Systems, Restore Points & Logs
+      var grpSys = [];
+      if (isMasterUser() || hasAdmPerm('mod_rollback') || hasAdmPerm('mod_update_core')) {
+        var rpSub = cnt.restore_points_kb ? ('آزادسازی ' + toFa(cnt.restore_points_kb) + ' KB بدون حذف سامانه') : 'نسخه‌های پشتیبان قبلی سامانه‌ها';
+        grpSys.push({
+          ico: '⏪', lbl: 'نقاط بازیابی قدیمی', sub: rpSub,
+          cnt: cnt.restore_points_count, unit: 'نسخه', tone: 'warn', cls: 'is-amber',
+          fn: function () { Portal.runTargetedCleanup('restore_points'); }
+        });
+      }
+      if (isMasterUser()) {
+        grpSys.push({
+          ico: '📜', lbl: 'تاریخچه ورود و لاگ‌ها', sub: 'گزارش‌های ثبت‌شده امنیتی',
+          cnt: cnt.audit_logs_count, unit: 'مورد', tone: 'info', cls: 'is-primary',
+          fn: function () { Portal.runTargetedCleanup('audit_logs'); }
+        });
+      }
+      if (hasAdmPerm('mod_delete')) {
+        grpSys.push({
+          ico: '🧩', lbl: 'پاک کردن همه سامانه‌ها', sub: 'نیازمند رمز گاوصندوق (کاربران محفوظ)',
+          cnt: cnt.modules_count, unit: 'سامانه', tone: 'danger', cls: 'is-pdf',
+          fn: function () { Portal.clearAllModules(); }
+        });
+      }
+      if (grpSys.length) sections.push({ title: 'سامانه‌ها و حافظه ابری', items: grpSys });
+
+      if (!sections.length) {
+        showToast('دسترسی به عملیات پاکسازی برای حساب شما فعال نیست.', 'warn', 2600);
         return;
       }
 
       pop.innerHTML = '';
+      pop.classList.add('is-cleanup-pop');
+
       var hdr = document.createElement('div');
-      hdr.className = 'sm-export-pop-hdr';
-      hdr.textContent = 'انتخاب بخش برای پاک‌سازی';
+      hdr.className = 'sm-cleanup-hdr';
+      hdr.innerHTML =
+        '<span class="sm-cleanup-hdr-title">🧹 مرکز پاکسازی تخصصی</span>' +
+        '<span class="pill pill-indigo" style="font-size:0.72em;padding:2px 7px">' + toFa(cnt.total_students) + ' کاربر • ' + toFa(cnt.modules_count) + ' سامانه</span>';
       pop.appendChild(hdr);
 
-      for (var i = 0; i < items.length; i++) {
-        var it = items[i];
-        if (it.sep) {
-          if (i > 0 && i < items.length - 1) {
-            var sp = document.createElement('div');
-            sp.className = 'sm-export-sep';
-            pop.appendChild(sp);
-          }
-          continue;
+      for (var sIdx = 0; sIdx < sections.length; sIdx++) {
+        var sec = sections[sIdx];
+        if (sIdx > 0) {
+          var sepEl = document.createElement('div');
+          sepEl.className = 'sm-export-sep';
+          pop.appendChild(sepEl);
         }
-        (function (itemObj) {
-          var b = document.createElement('button');
-          b.type = 'button';
-          b.className = 'sm-export-item ' + (itemObj.cls || '');
-          b.setAttribute('role', 'menuitem');
-          b.innerHTML = '<span class="sm-export-ico">' + itemObj.ico + '</span><span class="sm-export-txt">' + escHtml(itemObj.lbl) + '</span>';
-          b.addEventListener('click', function (ce) {
-            ce.stopPropagation();
-            Portal.closeExportMenu();
-            itemObj.fn();
-          });
-          pop.appendChild(b);
-        })(it);
+        var sLbl = document.createElement('div');
+        sLbl.className = 'sm-cleanup-sec-lbl';
+        sLbl.textContent = sec.title;
+        pop.appendChild(sLbl);
+
+        for (var j = 0; j < sec.items.length; j++) {
+          (function (itemObj) {
+            var nVal = Number(itemObj.cnt || 0);
+            var isZero = (nVal <= 0);
+            var badgeTone = isZero ? 'is-zero' : ('is-' + (itemObj.tone || 'danger'));
+            var badgeText = toFa(nVal) + (itemObj.unit ? (' ' + itemObj.unit) : '');
+
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'sm-export-item ' + (itemObj.cls || '') + (isZero ? ' is-empty-opt' : '');
+            b.setAttribute('role', 'menuitem');
+            b.innerHTML =
+              '<span class="sm-export-ico">' + itemObj.ico + '</span>' +
+              '<span class="sm-cleanup-item-info">' +
+                '<span class="sm-cleanup-item-lbl">' + escHtml(itemObj.lbl) + '</span>' +
+                (itemObj.sub ? ('<span class="sm-cleanup-item-sub">' + escHtml(itemObj.sub) + '</span>') : '') +
+              '</span>' +
+              '<span class="sm-cleanup-cnt ' + badgeTone + '">' + escHtml(badgeText) + '</span>';
+            b.addEventListener('click', function (ce) {
+              ce.stopPropagation();
+              Portal.closeExportMenu();
+              itemObj.fn();
+            });
+            pop.appendChild(b);
+          })(sec.items[j]);
+        }
       }
 
       pop.classList.remove('hidden');
@@ -10195,8 +10786,8 @@
       trigger.setAttribute('aria-expanded', 'true');
 
       var tr = trigger.getBoundingClientRect();
-      var pw = pop.offsetWidth || 230;
-      var ph = pop.offsetHeight || 190;
+      var pw = pop.offsetWidth || 310;
+      var ph = pop.offsetHeight || 340;
       var leftPos = tr.left;
       if (leftPos + pw > window.innerWidth - 8) leftPos = tr.right - pw;
       leftPos = Math.max(8, Math.min(window.innerWidth - pw - 8, leftPos));
@@ -10219,7 +10810,7 @@
       Portal.openConfirmModal({
         tone: 'danger',
         icon: '👥',
-        title: 'پاک کردن همه مدیران',
+        title: 'پاک کردن همه مدیران (' + toFa(Portal.getLiveCleanupCounts().sub_admins_count) + ' نفر)',
         descHtml: '⚠️ آیا از حذف کامل <b>همه مدیران</b> و قطع فوری نشست فعال آن‌ها مطمئن هستید؟<br><span style="font-size:0.9em;opacity:0.86">حساب مدیر ارشد، مدیر اصلی، کاربران و سامانه‌ها کاملاً محفوظ می‌مانند.</span>',
         requireCheck: true,
         checkLabel: 'تأیید می‌کنم تمام مدیران حذف شوند.',
@@ -10585,7 +11176,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v28051_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v30228_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -10772,6 +11363,7 @@
   window.addEventListener('pagehide', function () { flushOpenModuleSync(false, true); });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flushOpenModuleSync(false, true);
+    else if (document.visibilityState === 'visible' && state.user) sendPresencePing(false);
   });
   window.addEventListener('online', function () { replayPendingModSyncs(); });
   window.addEventListener('orientationchange', function () { setTimeout(syncAppViewportHeight, 120); setTimeout(syncAppViewportHeight, 360); });

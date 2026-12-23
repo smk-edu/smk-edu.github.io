@@ -27,7 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=28051">
+  <link rel="stylesheet" href="assets/portal.css?v=30228">
   <style id="dashComboCriticalCss">
 /* =====================================================================
  * CENTRAL DASHBOARD GRAPHICAL ZERO-GAP SEGMENTED USER ACTION PILL
@@ -563,7 +563,7 @@
 
           <div class="kpi-grid" data-adm-perm="dash_kpis">
             <div class="kpi kpi-indigo">
-              <div class="kpi-meta"><span class="kpi-lbl">کل کاربران</span><span class="kpi-val" id="kpiStuTotal">۰</span></div>
+              <div class="kpi-meta"><span class="kpi-lbl">کل کاربران</span><span class="kpi-val" id="kpiStuTotal">۰</span><span id="kpiStuOnlineSub" class="kpi-online-sub hidden">● ۰ آنلاین</span></div>
               <div class="kpi-icon theme-indigo">🎓</div>
             </div>
             <div class="kpi kpi-emerald">
@@ -577,6 +577,53 @@
             <div class="kpi kpi-amber">
               <div class="kpi-meta"><span class="kpi-lbl">ورود / خروج کاربران</span><span class="kpi-val kpi-val-io" id="kpiIoTotal"><span class="kpi-io-part">۰ ورود</span><span class="kpi-io-sep">/</span><span class="kpi-io-part">۰ خروج</span></span></div>
               <div class="kpi-icon theme-amber">📊</div>
+            </div>
+          </div>
+
+          <!-- LIVE ONLINE PRESENCE (USERS & MASTER-DEFINED ADMINS) + QUICK DOSSIER ACCESS -->
+          <div id="dashOnlineCard" class="online-presence-card" data-adm-perm="dash_kpis">
+            <div class="onl-card-hdr">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <h3 class="card-title" style="margin:0;display:inline-flex;align-items:center;gap:7px">
+                  <span class="onl-pulse-dot" aria-hidden="true"></span>
+                  <span>پایش افراد آنلاین و خلاصه پرونده فعالیت</span>
+                </h3>
+                <span id="onlLiveWindowBadge" class="pill pill-green">زنده • ۳ دقیقه اخیر</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.refreshOnlinePresenceNow()" title="بروزرسانی لحظه‌ای افراد آنلاین">🔄 بروزرسانی</button>
+              </div>
+            </div>
+
+            <div class="onl-split-grid">
+              <!-- Online Users Box -->
+              <div class="onl-pane">
+                <div class="onl-pane-hdr">
+                  <div class="onl-pane-title">
+                    <span>🎓 کاربران آنلاین</span>
+                    <span id="onlStudentsCountPill" class="pill pill-green">۰ نفر</span>
+                  </div>
+                  <button type="button" data-adm-perm="tab_students" class="btn btn-soft btn-sm onl-mini-btn" onclick="Portal.showAdminTab('students')">فهرست و پرونده‌ها ←</button>
+                </div>
+                <div id="onlStudentsChips" class="onl-chips-wrap">
+                  <span class="onl-empty-txt">در حال بررسی کاربران آنلاین...</span>
+                </div>
+              </div>
+
+              <!-- Online Defined Admins Box -->
+              <div id="onlAdminsPane" class="onl-pane">
+                <div class="onl-pane-hdr">
+                  <div class="onl-pane-title">
+                    <span>🛡️ مدیران آنلاین (تعریف‌شده توسط مدیر ارشد)</span>
+                    <span id="onlSubAdminsCountPill" class="pill pill-indigo">۰ از ۰</span>
+                  </div>
+                  <button type="button" id="btnOnlOpenPerms" class="btn btn-soft btn-sm onl-mini-btn hidden" onclick="Portal.showAdminTab('permissions')">مدیریت و پرونده‌ها ←</button>
+                </div>
+                <div id="onlAdminsChips" class="onl-chips-wrap">
+                  <span class="onl-empty-txt">در حال بررسی مدیران آنلاین...</span>
+                </div>
+                <div id="onlOtherAdminsStrip" class="onl-other-strip hidden"></div>
+              </div>
             </div>
           </div>
 
@@ -2703,6 +2750,82 @@
     </div>
   </div>
 
+  <!-- GRAPHICAL PER-USER & PER-ADMIN ACTIVITY SUMMARY DOSSIER MODAL -->
+  <div id="activityDossierModal" class="modal-backdrop hidden" data-ve-ignore="1" onclick="if(event.target===this) Portal.closeActivityDossier()">
+    <div class="modal-box modal-lg ad-modal-box" data-ve-ignore="1">
+      <div class="modal-hdr" style="margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+          <div id="adModalAvatar" class="ad-avatar-box">🎓</div>
+          <div style="min-width:0;flex:1">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <h3 id="adModalTitle" class="card-title" style="margin:0">خلاصه پرونده فعالیت</h3>
+              <span id="adOnlinePill" class="pill">آفلاین</span>
+            </div>
+            <div id="adModalSub" style="font-size:0.8em;color:var(--muted);margin-top:2px">—</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+          <button type="button" class="btn btn-soft btn-sm" onclick="Portal.refreshActivityDossier()" title="بروزرسانی اطلاعات پرونده">🔄</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="Portal.printActivityDossier()" title="چاپ یا ذخیره PDF خلاصه پرونده">🖨️ چاپ / PDF</button>
+          <button type="button" class="modal-close" onclick="Portal.closeActivityDossier()" title="بستن">✕</button>
+        </div>
+      </div>
+
+      <div id="adModalAlert" class="alert hidden"></div>
+
+      <div id="adModalLoading" class="ad-loading-box hidden">
+        ⏳ در حال بارگذاری خلاصه پرونده فعالیت...
+      </div>
+
+      <div id="adModalBody" class="hidden">
+        <!-- 4 Summary KPIs -->
+        <div class="ad-stat-grid">
+          <div class="ad-stat-box is-indigo">
+            <span class="ad-stat-lbl">ورود / خروج</span>
+            <b id="adStatLoginOut" class="ad-stat-val">۰ / ۰</b>
+          </div>
+          <div class="ad-stat-box is-emerald">
+            <span class="ad-stat-lbl">کل بازدید بخش‌ها</span>
+            <b id="adStatVisits" class="ad-stat-val">۰</b>
+          </div>
+          <div class="ad-stat-box is-purple">
+            <span class="ad-stat-lbl">بخش‌های استفاده‌شده</span>
+            <b id="adStatUniqueSec" class="ad-stat-val">۰</b>
+          </div>
+          <div class="ad-stat-box is-amber">
+            <span class="ad-stat-lbl">روزهای فعال</span>
+            <b id="adStatActiveDays" class="ad-stat-val">۰ روز</b>
+          </div>
+        </div>
+
+        <!-- Timing & Current Location Strip -->
+        <div id="adTimingStrip" class="ad-timing-strip"></div>
+
+        <!-- Identity & Meta Badges -->
+        <div id="adMetaChips" class="ad-meta-chips"></div>
+
+        <!-- Two-Column Sections Usage + Chronological Timeline -->
+        <div class="ad-content-grid">
+          <div class="ad-panel">
+            <div class="ad-panel-hdr">
+              <span>🧩 بخش‌ها و سامانه‌های استفاده‌شده</span>
+              <span id="adSecCountPill" class="pill pill-indigo">۰ بخش</span>
+            </div>
+            <div id="adSectionsList" class="ad-sections-list"></div>
+          </div>
+
+          <div class="ad-panel">
+            <div class="ad-panel-hdr">
+              <span>🕒 ریز زمان‌بندی فعالیت‌ها</span>
+              <span id="adTimelineCountPill" class="pill pill-amber">۰ رویداد</span>
+            </div>
+            <div id="adTimelineList" class="ad-timeline-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- GRAPHICAL IN-APP CONFIRMATION MODAL (REPLACES ALL PLAIN BROWSER CONFIRM DIALOGS!) -->
   <div id="smConfirmModal" class="modal-backdrop hidden" data-ve-ignore="1" onclick="if(event.target===this) Portal.closeConfirmModal()">
     <div class="modal-box sm-confirm-modal" data-ve-ignore="1">
@@ -2769,11 +2892,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=28051"></script>
-  <script src="assets/security-shield.js?v=28051"></script>
-  <script src="assets/student-importer.js?v=28051"></script>
-  <script src="assets/msg-center.js?v=28051"></script>
-  <script src="assets/portal.js?v=28051"></script>
+  <script src="config.js?v=30228"></script>
+  <script src="assets/security-shield.js?v=30228"></script>
+  <script src="assets/student-importer.js?v=30228"></script>
+  <script src="assets/msg-center.js?v=30228"></script>
+  <script src="assets/portal.js?v=30228"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 
