@@ -247,6 +247,49 @@
     });
   } catch (e) {}
 
+  // Isolate IndexedDB per module + role + user so mirror DBs NEVER leak across users/admins on shared devices
+  try {
+    if (window.indexedDB && typeof window.indexedDB.open === 'function' && !window.__smIdbIsolated) {
+      var origIdbOpen = window.indexedDB.open.bind(window.indexedDB);
+      var origIdbDel = typeof window.indexedDB.deleteDatabase === 'function'
+        ? window.indexedDB.deleteDatabase.bind(window.indexedDB) : null;
+      var idbRolePart = ctx.as_admin
+        ? 'adm_'
+        : (isReadOnly ? ('ro_u' + String(ctx.preview_student_id || ctx.user_id || 0) + '_') : ('u' + String(ctx.user_id || 0) + '_'));
+      var idbPrefix = 'sm_' + String(ctx.module_key || 'mod') + '_' + idbRolePart;
+      var scopeDbName = function (name) {
+        var s = String(name || 'default');
+        return s.indexOf(idbPrefix) === 0 ? s : (idbPrefix + s);
+      };
+      try {
+        window.indexedDB.open = function (name, version) {
+          return arguments.length >= 2 ? origIdbOpen(scopeDbName(name), version) : origIdbOpen(scopeDbName(name));
+        };
+        if (origIdbDel) {
+          window.indexedDB.deleteDatabase = function (name) { return origIdbDel(scopeDbName(name)); };
+        }
+      } catch (eAssign) {
+        var virtualIdb = {
+          open: function (name, version) {
+            return arguments.length >= 2 ? origIdbOpen(scopeDbName(name), version) : origIdbOpen(scopeDbName(name));
+          },
+          deleteDatabase: function (name) {
+            return origIdbDel ? origIdbDel(scopeDbName(name)) : undefined;
+          },
+          cmp: function (a, b) {
+            return window.indexedDB.cmp ? window.indexedDB.cmp(a, b) : 0;
+          }
+        };
+        Object.defineProperty(window, 'indexedDB', {
+          configurable: true,
+          enumerable: true,
+          get: function () { return virtualIdb; }
+        });
+      }
+      window.__smIdbIsolated = true;
+    }
+  } catch (e) {}
+
   window.addEventListener('pagehide', function () {
     if (!isReadOnly && isDirty) pushToParent(false);
   });
@@ -265,7 +308,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '28046',
+    hubVersion: ctx.hub_version || '28047',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -340,7 +383,7 @@
   }
 
   function findModuleAdminPanelEl() {
-    var sels = ['#adminPanelView', '#coachPanelView', '#adminView', '#adminPanel', '#panelAdmin', '#viewAdmin', '#adminDashboard', '#adminSection', '#managerPanel', '[data-view="admin"]', '[data-panel="admin"]'];
+    var sels = ['#adminPanelView', '#coachPanelView', '#adminView', '#adminPanel', '#panelAdmin', '#viewAdmin', '#adminDashboard', '#adminSection', '#managerPanel', '#btnAdminPanel', '[data-view="admin"]', '[data-panel="admin"]'];
     for (var i = 0; i < sels.length; i++) {
       try {
         var el = document.querySelector(sels[i]);
@@ -638,12 +681,27 @@
 
   function applyStudentIsolation() {
     if (ctx.as_admin) return;
-    var hideList = Array.isArray(ctx.hide_for_student) && ctx.hide_for_student.length
-      ? ctx.hide_for_student
-      : ['btnSwitchAdmin', 'headerModeSwitcher', 'adminPanelView', 'portableControlBar', 'adminLoginModal', 'adminPasswordModal'];
+    var universalHide = [
+      'btnSwitchAdmin', 'headerModeSwitcher', 'adminPanelView', 'portableControlBar',
+      'btnPanelToggle', 'adminView',
+      'btnRoleToggleSingle', 'headerRoleSwitchWrap', 'coachPanelView',
+      'btnAdminPanel', 'adminModal'
+    ];
+    var seenHide = {};
+    var hideList = [];
+    var addHide = function (item) {
+      var s = String(item || '').trim();
+      if (!s || seenHide[s]) return;
+      seenHide[s] = 1;
+      hideList.push(s);
+    };
+    if (Array.isArray(ctx.hide_for_student)) {
+      for (var c = 0; c < ctx.hide_for_student.length; c++) addHide(ctx.hide_for_student[c]);
+    }
+    for (var u = 0; u < universalHide.length; u++) addHide(universalHide[u]);
 
     for (var h = 0; h < hideList.length; h++) {
-      var sel = String(hideList[h] || '').trim();
+      var sel = hideList[h];
       if (!sel || sel === 'stuTabBtn_account' || sel === 'studentAuthGateView' || sel === 'adminLoginModal' || sel === 'adminPasswordModal') continue;
       var node = (sel.charAt(0) === '#' || sel.charAt(0) === '.' || sel.charAt(0) === '[')
         ? document.querySelector(sel)
@@ -661,6 +719,22 @@
         return origSwitch.apply(this, arguments);
       };
       window.__smWrappedSwitchMode = true;
+    }
+    if (typeof window.switchRole === 'function' && !window.__smWrappedSwitchRole) {
+      var origSwitchRole = window.switchRole;
+      window.switchRole = function (role) {
+        if (role === 'admin') return;
+        return origSwitchRole.apply(this, arguments);
+      };
+      window.__smWrappedSwitchRole = true;
+    }
+    var blockedFns = ['requestAdminPanel', 'openAdminPanel', 'toggleRoleSwitchV38', 'togglePanelMode'];
+    for (var bf = 0; bf < blockedFns.length; bf++) {
+      var fnName = blockedFns[bf];
+      if (typeof window[fnName] === 'function' && !window['__smWrap_' + fnName]) {
+        window[fnName] = function () {};
+        window['__smWrap_' + fnName] = true;
+      }
     }
   }
 
@@ -818,14 +892,43 @@
 
   function applyTheme(mode) {
     var m = (mode === 'dark' || mode === 'eyecare') ? mode : 'light';
+    var hasNativeEyeCare = false;
     try {
       var nativeMode = (m === 'dark') ? 'dark' : 'light';
-      if (typeof window.setDisplayThemeMode === 'function') window.setDisplayThemeMode(nativeMode);
+      if (typeof window.setDisplayThemeMode === 'function') {
+        try { window.setDisplayThemeMode(nativeMode); } catch (e1) {}
+      }
+      if (typeof window.setMode === 'function' && window.appState && window.appState.appearance) {
+        hasNativeEyeCare = true;
+        try { window.setMode(m === 'eyecare' ? 'comfort' : m); } catch (e2) {}
+      }
+      if (typeof window.setDisplayMode === 'function' && typeof window.applyThemeAndAppearance === 'function') {
+        hasNativeEyeCare = true;
+        try { window.setDisplayMode(m === 'eyecare' ? 'eye' : m); } catch (e3) {}
+      }
+      if (typeof window.applyDisplayModePreset === 'function') {
+        hasNativeEyeCare = true;
+        var origToast = window.showToast;
+        try {
+          if (typeof origToast === 'function') window.showToast = function () {};
+          window.applyDisplayModePreset(m);
+        } catch (e4) {
+        } finally {
+          if (typeof origToast === 'function') window.showToast = origToast;
+        }
+      }
+      if (typeof window.setJalasehUiTheme === 'function') {
+        hasNativeEyeCare = true;
+        try { window.setJalasehUiTheme(m); } catch (e5) {}
+      } else if (document.documentElement && document.documentElement.hasAttribute('data-ui-theme')) {
+        hasNativeEyeCare = true;
+        try { document.documentElement.setAttribute('data-ui-theme', m === 'eyecare' ? 'comfort' : m); } catch (e6) {}
+      }
       if (document.body) {
         document.body.classList.remove('mode-light', 'mode-dark', 'mode-eyecare');
         document.body.classList.add('mode-' + m);
       }
-      syncEyeCareOverlay(m === 'eyecare');
+      syncEyeCareOverlay(m === 'eyecare' && !hasNativeEyeCare);
     } catch (e) {}
     for (var i = 0; i < themeListeners.length; i++) {
       try { themeListeners[i](m); } catch (e) {}
