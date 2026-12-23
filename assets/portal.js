@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '28049';
+  var HUB_FRONTEND_VERSION = '28051';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
@@ -10138,7 +10138,7 @@
         items.push({ ico: '🎓', lbl: 'پاک کردن همه کاربران', cls: 'is-pdf', fn: function () { Portal.deleteAllStudents(); } });
       }
       if (isMasterUser()) {
-        items.push({ ico: '👥', lbl: 'پاک کردن همه مدیران زیرمجموعه', cls: 'is-pdf', fn: function () { Portal.deleteAllSubAdmins(); } });
+        items.push({ ico: '👥', lbl: 'پاک کردن همه مدیران', cls: 'is-pdf', fn: function () { Portal.deleteAllSubAdmins(); } });
       }
       if (hasAdmPerm('dash_student_preview')) {
         items.push({ sep: true });
@@ -10212,23 +10212,23 @@
 
     deleteAllSubAdmins: function () {
       if (!isMasterUser()) {
-        showToast('حذف مدیران زیرمجموعه منحصراً در اختیار مدیر ارشد است.', 'warn', 3000);
+        showToast('حذف مدیران منحصراً در اختیار مدیر ارشد است.', 'warn', 3000);
         return;
       }
       var alertId = (state.activeSection === 'adm_permissions') ? 'permAlert' : ((state.activeSection === 'adm_students') ? 'admStuAlert' : 'admDashAlert');
       Portal.openConfirmModal({
         tone: 'danger',
         icon: '👥',
-        title: 'پاک کردن همه مدیران زیرمجموعه',
-        descHtml: '⚠️ آیا از حذف کامل <b>همه مدیران زیرمجموعه</b> و قطع فوری نشست فعال آن‌ها مطمئن هستید؟<br><span style="font-size:0.9em;opacity:0.86">حساب مدیر ارشد، مدیر اصلی، کاربران و سامانه‌ها کاملاً محفوظ می‌مانند.</span>',
+        title: 'پاک کردن همه مدیران',
+        descHtml: '⚠️ آیا از حذف کامل <b>همه مدیران</b> و قطع فوری نشست فعال آن‌ها مطمئن هستید؟<br><span style="font-size:0.9em;opacity:0.86">حساب مدیر ارشد، مدیر اصلی، کاربران و سامانه‌ها کاملاً محفوظ می‌مانند.</span>',
         requireCheck: true,
-        checkLabel: 'تأیید می‌کنم تمام مدیران زیرمجموعه حذف شوند.',
-        confirmText: '🗑️ حذف همه مدیران زیرمجموعه',
+        checkLabel: 'تأیید می‌کنم تمام مدیران حذف شوند.',
+        confirmText: '🗑️ حذف همه مدیران',
         btnClass: 'btn-rose',
         onConfirm: function (done) {
           vaultCall('admin_subadmin_action', { sub_action: 'delete_all' }).then(function (res) {
             if (!res || !res.ok) {
-              done(false, (res && res.error) || 'خطا در حذف مدیران زیرمجموعه');
+              done(false, (res && res.error) || 'خطا در حذف مدیران');
               return;
             }
             if (Array.isArray(res.admins)) state.adminAccounts = res.admins;
@@ -10240,8 +10240,8 @@
               Portal.renderAdminPermissionsUi();
             }
             done(true);
-            showAlert(alertId, '✓ ' + (res.message || 'مدیران زیرمجموعه حذف شدند.'), 'ok');
-            showToast(res.message || 'مدیران زیرمجموعه حذف شدند.', 'ok', 3400);
+            showAlert(alertId, '✓ ' + (res.message || 'مدیران حذف شدند.'), 'ok');
+            showToast(res.message || 'مدیران حذف شدند.', 'ok', 3400);
           }).catch(function () {
             done(false, 'خطا در ارتباط با سرور.');
           });
@@ -10585,7 +10585,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v28049_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v28051_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
