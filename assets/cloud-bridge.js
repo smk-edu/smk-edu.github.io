@@ -306,7 +306,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '30579',
+    hubVersion: ctx.hub_version || '30740',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -391,20 +391,43 @@
     return null;
   }
 
+  function isStudentAuthContainer(idLow, clsLow) {
+    var hasAdminKw = (
+      idLow.indexOf('admin') !== -1 || clsLow.indexOf('admin') !== -1 ||
+      idLow.indexOf('coach') !== -1 || clsLow.indexOf('coach') !== -1 ||
+      idLow.indexOf('manager') !== -1 || clsLow.indexOf('manager') !== -1
+    );
+    if (hasAdminKw) return false;
+    return (
+      idLow.indexOf('student') !== -1 || clsLow.indexOf('student') !== -1 ||
+      idLow.indexOf('stu_') === 0 || idLow.indexOf('stulogin') !== -1 || idLow.indexOf('stuauth') !== -1 ||
+      idLow.indexOf('stureg') !== -1 || idLow.indexOf('signup') !== -1 || clsLow.indexOf('signup') !== -1 ||
+      idLow.indexOf('register') !== -1 || clsLow.indexOf('register') !== -1 ||
+      idLow.indexOf('userpanel') !== -1 || idLow.indexOf('account') !== -1
+    );
+  }
+
   function findVisibleLoginBox() {
     var pwInputs = document.querySelectorAll('input[type="password"], input[id*="pass" i], input[id*="code" i][id*="admin" i], input[id*="adminLogin" i]');
     for (var i = 0; i < pwInputs.length; i++) {
       var inp = pwInputs[i];
       if (!isVisEl(inp) || inp.disabled || inp.readOnly) continue;
+      var inpIdLow = String(inp.id || '').toLowerCase();
+      var inpNameLow = String(inp.name || '').toLowerCase();
+      if (isStudentAuthContainer(inpIdLow, inpNameLow)) continue;
       var cur = inp.parentElement;
       var box = null;
-      var inSettings = false;
+      var inExcluded = false;
       var depth = 0;
       while (cur && cur !== document.body && depth < 9) {
         var cid = String(cur.id || '').toLowerCase();
         var ccls = String(cur.className || '').toLowerCase();
-        if (cid.indexOf('settings') !== -1 || cid.indexOf('changepass') !== -1 || cid.indexOf('profile') !== -1 || cid.indexOf('backup') !== -1) {
-          inSettings = true;
+        if (
+          cid.indexOf('settings') !== -1 || cid.indexOf('changepass') !== -1 ||
+          cid.indexOf('profile') !== -1 || cid.indexOf('backup') !== -1 ||
+          isStudentAuthContainer(cid, ccls)
+        ) {
+          inExcluded = true;
           break;
         }
         if (
@@ -418,7 +441,7 @@
         cur = cur.parentElement;
         depth++;
       }
-      if (!inSettings && box && isVisEl(box)) {
+      if (!inExcluded && box && isVisEl(box)) {
         return { box: box, input: inp };
       }
     }
@@ -494,11 +517,48 @@
     return unlocked;
   }
 
+  var fallbackTouchedEls = [];
+  var masterManuallyExitedAdmin = false;
+
+  function markFallbackStyle(el, nextDisplay) {
+    if (!el || !el.style) return;
+    var found = false;
+    for (var i = 0; i < fallbackTouchedEls.length; i++) {
+      if (fallbackTouchedEls[i].el === el) { found = true; break; }
+    }
+    if (!found) {
+      fallbackTouchedEls.push({ el: el, origDisplay: el.style.display || '' });
+    }
+    el.style.display = nextDisplay;
+  }
+
+  function restoreFallbackForcedStyles() {
+    for (var i = 0; i < fallbackTouchedEls.length; i++) {
+      try {
+        var rec = fallbackTouchedEls[i];
+        if (rec && rec.el && rec.el.style) {
+          rec.el.style.display = rec.origDisplay;
+        }
+      } catch (e) {}
+    }
+    fallbackTouchedEls = [];
+    // Also clean any forced inline display left on standard panel views so module CSS classes govern cleanly
+    var cleanIds = ['adminPanelView', 'adminView', 'studentPanelView', 'studentView', 'userPanelView', 'studentAuthGateView'];
+    for (var j = 0; j < cleanIds.length; j++) {
+      try {
+        var node = document.getElementById(cleanIds[j]);
+        if (node && node.style && (node.style.display === 'none' || node.style.display === 'block')) {
+          node.style.display = '';
+        }
+      } catch (e2) {}
+    }
+  }
+
   function softRevealModuleAdminFallback(loginInfo) {
     var admEl = findModuleAdminPanelEl();
     if (loginInfo && loginInfo.box) {
       if (loginInfo.box.classList) loginInfo.box.classList.add('hidden');
-      loginInfo.box.style.display = 'none';
+      markFallbackStyle(loginInfo.box, 'none');
     }
     if (admEl) {
       var stuSels = ['#studentPanelView', '#studentView', '#userPanelView', '#studentAuthGateView', '#loginView', '#authView', '#loginScreen', '#authScreen'];
@@ -507,14 +567,16 @@
           var sv = document.querySelector(stuSels[i]);
           if (sv && sv !== admEl && !sv.contains(admEl)) {
             if (sv.classList) sv.classList.add('hidden');
-            sv.style.display = 'none';
+            try {
+              if (window.getComputedStyle(sv).display !== 'none') markFallbackStyle(sv, 'none');
+            } catch (e1) {}
           }
         } catch (e) {}
       }
       if (admEl.classList) admEl.classList.remove('hidden', 'd-none');
-      if (admEl.style && admEl.style.display === 'none') admEl.style.display = '';
+      if (admEl.style && admEl.style.display === 'none') markFallbackStyle(admEl, '');
       try {
-        if (window.getComputedStyle(admEl).display === 'none') admEl.style.display = 'block';
+        if (window.getComputedStyle(admEl).display === 'none') markFallbackStyle(admEl, 'block');
       } catch (e) {}
       var bAdm = document.getElementById('btnSwitchAdmin');
       var bStu = document.getElementById('btnSwitchStudent');
@@ -529,7 +591,7 @@
           var sh = document.querySelector(shellSels[s]);
           if (sh && sh !== loginInfo.box && !sh.contains(loginInfo.box) && !isVisEl(sh)) {
             if (sh.classList) sh.classList.remove('hidden', 'd-none');
-            if (sh.style && sh.style.display === 'none') sh.style.display = '';
+            if (sh.style && sh.style.display === 'none') markFallbackStyle(sh, '');
             return true;
           }
         } catch (e) {}
@@ -551,7 +613,7 @@
   }
 
   function runSafeMasterAdminEntry(isRetry) {
-    if (!isMasterAdminCtx || !document.body) return;
+    if (!isMasterAdminCtx || !document.body || masterManuallyExitedAdmin) return;
     if (masterEntrySucceeded && isRetry) {
       var lateGate = document.getElementById('unifiedEntryGate');
       var lateCoach = document.getElementById('coachPanelView');
@@ -662,13 +724,6 @@
         } catch (eChess) {}
       }
 
-      var initLogin = findVisibleLoginBox();
-      if (initLogin) {
-        if (!tryNativeLoginBoxUnlock(initLogin)) {
-          softRevealModuleAdminFallback(initLogin);
-        }
-      }
-
       var admEl = findModuleAdminPanelEl();
       if (admEl && isVisEl(admEl) && !findVisibleLoginBox()) {
         finalizeMasterEntered();
@@ -676,9 +731,15 @@
         return;
       }
 
+      // ALWAYS prefer the module's OWN native mode switcher FIRST so sidebars, tabs & views stay 100% in sync!
       var invoked = false;
       var isChessModule = !!(document.getElementById('loginScreen') && document.getElementById('appShell'));
-      if (!isChessModule) {
+      if (!isChessModule && admEl) {
+        if (typeof window.switchMode === 'function') {
+          try { window.switchMode('admin'); invoked = true; } catch (e) {}
+        }
+      }
+      if (!invoked && !isChessModule) {
         var nativeHooks = ['setAdminAuthenticated', 'unlockAdmin', 'enterAdminMode', 'openAdminPanel', 'showAdminPanel'];
         for (var h = 0; h < nativeHooks.length; h++) {
           try {
@@ -693,22 +754,19 @@
         }
       }
       if (!invoked && admEl) {
-        if (typeof window.switchMode === 'function') {
-          try { window.switchMode('admin'); invoked = true; } catch (e) {}
-        } else {
-          var swBtn = document.getElementById('btnSwitchAdmin') ||
-            document.getElementById('btnPanelModeToggle') ||
-            document.getElementById('btnPanelToggle') ||
-            document.getElementById('btnRoleToggleSingle') ||
-            document.querySelector('[data-mode="admin"], [onclick*="switchMode(\'admin\')"], [onclick*="openAdmin"]');
-          if (swBtn && isVisEl(swBtn)) {
-            try { swBtn.click(); invoked = true; } catch (e) {}
-          }
+        var swBtn = document.getElementById('btnSwitchAdmin') ||
+          document.getElementById('btnPanelModeToggle') ||
+          document.getElementById('btnPanelToggle') ||
+          document.getElementById('btnRoleToggleSingle') ||
+          document.querySelector('[data-mode="admin"], [onclick*="switchMode(\'admin\')"], [onclick*="openAdmin"]');
+        if (swBtn && isVisEl(swBtn)) {
+          try { swBtn.click(); invoked = true; } catch (e) {}
         }
       }
 
       setTimeout(function () {
         try {
+          if (masterManuallyExitedAdmin) return;
           var modalLogin = findVisibleLoginBox();
           var unlockedNow = false;
           if (modalLogin) {
@@ -726,6 +784,36 @@
       }, 90);
     } catch (err) {
       masterEntryRunning = false;
+    }
+  }
+
+  function installMasterModeSwitchGuards() {
+    if (!isMasterAdminCtx) return;
+    if (typeof window.switchMode === 'function' && !window.__smMasterSwitchModeWrapped) {
+      var origSwMode = window.switchMode;
+      window.__smMasterSwitchModeWrapped = true;
+      window.switchMode = function (mode) {
+        if (mode !== 'admin') {
+          masterManuallyExitedAdmin = true;
+          restoreFallbackForcedStyles();
+        } else {
+          masterManuallyExitedAdmin = false;
+        }
+        return origSwMode.apply(this, arguments);
+      };
+    }
+    if (typeof window.switchRole === 'function' && !window.__smMasterSwitchRoleWrapped) {
+      var origSwRole = window.switchRole;
+      window.__smMasterSwitchRoleWrapped = true;
+      window.switchRole = function (role) {
+        if (role !== 'admin') {
+          masterManuallyExitedAdmin = true;
+          restoreFallbackForcedStyles();
+        } else {
+          masterManuallyExitedAdmin = false;
+        }
+        return origSwRole.apply(this, arguments);
+      };
     }
   }
 
@@ -931,7 +1019,7 @@
           el = document.createElement('div');
           el.id = id;
           el.setAttribute('aria-hidden', 'true');
-          el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483640;background:rgba(255,196,110,0.16);mix-blend-mode:multiply;';
+          el.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;inset:0;pointer-events:none;z-index:2147483640;background:rgba(255,196,110,0.16);mix-blend-mode:multiply;';
           document.body.appendChild(el);
         }
       } else if (el && el.parentNode) {
@@ -1022,116 +1110,6 @@
   });
 
 
-  // =================================================================
-  // UNIVERSAL ANDROID 6 (NOTE 4) & MOBILE RIGHT SIDEBAR SCROLL FIX
-  // Ensures bottom menu items inside EVERY sub-module scroll cleanly!
-  // =================================================================
-  function isBackdropOrOverlayEl(el) {
-    if (!el) return true;
-    var cls = String(el.className || '').toLowerCase();
-    var id  = String(el.id || '').toLowerCase();
-    if (
-      cls.indexOf('backdrop') !== -1 || id.indexOf('backdrop') !== -1 ||
-      cls.indexOf('overlay') !== -1 || id.indexOf('overlay') !== -1 ||
-      cls.indexOf('modal') !== -1 || id.indexOf('modal') !== -1 ||
-      cls.indexOf('toast') !== -1 || id.indexOf('toast') !== -1 ||
-      cls.indexOf('veil') !== -1 || id.indexOf('veil') !== -1
-    ) {
-      return true;
-    }
-    return false;
-  }
-
-  function injectSubmoduleSidebarScrollCssOnce() {
-    try {
-      if (document.getElementById('sm-android6-submod-sidebar-fix')) return;
-      var st = document.createElement('style');
-      st.id = 'sm-android6-submod-sidebar-fix';
-      st.type = 'text/css';
-      st.appendChild(document.createTextNode(
-        '@media (max-width: 1024px) {' +
-        '  aside, [class*="sidebar"], [id*="sidebar"], [id*="Sidebar"], [class*="side-nav"], [class*="sidenav"], [class*="drawer"]:not([class*="backdrop"]):not([class*="overlay"]), [id*="drawer"]:not([id*="backdrop"]):not([id*="Backdrop"]):not([id*="overlay"]) {' +
-        '    max-height: 100% !important;' +
-        '    box-sizing: border-box !important;' +
-        '  }' +
-        '  aside .sb-nav, aside nav, [class*="sidebar"] nav, [class*="sidebar"] [class*="nav-list"], [class*="sidebar"] [class*="menu"], [class*="drawer"]:not([class*="backdrop"]) nav, [class*="drawer"]:not([class*="backdrop"]) [class*="body"] {' +
-        '    min-height: 0 !important;' +
-        '    overflow-y: auto !important;' +
-        '    overflow-x: hidden !important;' +
-        '    -webkit-overflow-scrolling: touch !important;' +
-        '    touch-action: pan-y !important;' +
-        '    padding-bottom: 110px !important;' +
-        '  }' +
-        '}'
-      ));
-      (document.head || document.documentElement).appendChild(st);
-    } catch (e) {}
-  }
-
-  function fixSubmoduleSidebarsPx() {
-    try {
-      var winW = window.innerWidth || document.documentElement.clientWidth || 360;
-      var winH = window.innerHeight || document.documentElement.clientHeight || 560;
-      if (winW > 1024 || winH < 180) return;
-
-      injectSubmoduleSidebarScrollCssOnce();
-      var q = 'aside, [class*="sidebar"], [id*="sidebar"], [id*="Sidebar"], [class*="side-nav"], [class*="sidenav"], [class*="drawer"], [id*="drawer"], [id*="Drawer"]';
-      var nodes = document.querySelectorAll(q);
-      for (var i = 0; i < nodes.length; i++) {
-        var el = nodes[i];
-        if (!el || el.nodeType !== 1 || isBackdropOrOverlayEl(el)) continue;
-        var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
-        if (!cs || cs.display === 'none') continue;
-        var pos = cs.position;
-        if (pos !== 'fixed' && pos !== 'absolute') continue;
-        var rectW = el.offsetWidth || 0;
-        if (rectW < 120 || rectW > winW) continue;
-
-        el.style.top = '0px';
-        el.style.bottom = '0px';
-        el.style.height = winH + 'px';
-        el.style.maxHeight = winH + 'px';
-        el.style.boxSizing = 'border-box';
-
-        // Check if there is a dedicated inner scrollable nav/menu child inside a flex column sidebar
-        var innerNav = null;
-        var innerCands = el.querySelectorAll('nav, .sb-nav, .sidebar-nav, .nav-list, .menu-list, .drawer-body, .sidebar-body, [class*="nav-items"], [class*="menu-body"]');
-        for (var j = 0; j < innerCands.length; j++) {
-          var cand = innerCands[j];
-          if (cand && cand.parentElement === el) {
-            innerNav = cand;
-            break;
-          }
-        }
-
-        if (innerNav) {
-          var usedH = 0;
-          var kids = el.children;
-          for (var k = 0; k < kids.length; k++) {
-            if (kids[k] !== innerNav && kids[k].offsetHeight) {
-              usedH += kids[k].offsetHeight;
-            }
-          }
-          var navH = Math.max(180, winH - usedH - 6);
-          innerNav.style.height = navH + 'px';
-          innerNav.style.maxHeight = navH + 'px';
-          innerNav.style.minHeight = '0px';
-          innerNav.style.overflowY = 'auto';
-          innerNav.style.overflowX = 'hidden';
-          innerNav.style.webkitOverflowScrolling = 'touch';
-          innerNav.style.touchAction = 'pan-y';
-          innerNav.style.paddingBottom = '115px';
-          innerNav.style.boxSizing = 'border-box';
-        } else {
-          el.style.overflowY = 'auto';
-          el.style.overflowX = 'hidden';
-          el.style.webkitOverflowScrolling = 'touch';
-          el.style.touchAction = 'pan-y';
-          el.style.paddingBottom = '115px';
-        }
-      }
-    } catch (e) {}
-  }
 
   document.addEventListener('DOMContentLoaded', function () {
     // Only apply lightweight CSS theme classes at DOMContentLoaded so we NEVER interfere with module initState/initPortableApp/hydratePortableStorageOnBoot!
@@ -1161,22 +1139,17 @@
       });
       observer.observe(document.body, { childList: true, subtree: true });
     }
-    fixSubmoduleSidebarsPx();
     postToParent('module_ready', { version: ctx.module_version, module_key: ctx.module_key, auto_save: autoSaveEnabled, is_master: isMasterAdminCtx });
   });
 
   window.addEventListener('load', function () {
     moduleFullyLoaded = true;
     setTimeout(function () { applyTheme(currentPortalTheme, false); }, 320);
-    setTimeout(fixSubmoduleSidebarsPx, 200);
-    setTimeout(fixSubmoduleSidebarsPx, 900);
-    window.addEventListener('resize', fixSubmoduleSidebarsPx);
-    window.addEventListener('orientationchange', function () { setTimeout(fixSubmoduleSidebarsPx, 240); });
-    document.addEventListener('click', function () { setTimeout(fixSubmoduleSidebarsPx, 90); setTimeout(fixSubmoduleSidebarsPx, 320); }, true);
     if (isMasterAdminCtx) {
-      setTimeout(function () { runSafeMasterAdminEntry(false); }, 180);
-      setTimeout(function () { runSafeMasterAdminEntry(true); }, 750);
-      setTimeout(function () { runSafeMasterAdminEntry(true); }, 1650);
+      installMasterModeSwitchGuards();
+      setTimeout(function () { installMasterModeSwitchGuards(); runSafeMasterAdminEntry(false); }, 180);
+      setTimeout(function () { installMasterModeSwitchGuards(); runSafeMasterAdminEntry(true); }, 750);
+      setTimeout(function () { installMasterModeSwitchGuards(); runSafeMasterAdminEntry(true); }, 1650);
 
       document.addEventListener('click', function (ev) {
         var t = ev && ev.target;
@@ -1184,6 +1157,28 @@
         if (!btn) return;
         var bid = String(btn.id || '').toLowerCase();
         var bon = String((btn.getAttribute && btn.getAttribute('onclick')) || '').toLowerCase();
+        var btxt = String(btn.textContent || '').trim();
+
+        // Detecting explicit exit from Admin / switch to Student mode -> NEVER re-force admin & clean any fallback styles!
+        if (
+          bid.indexOf('switchstudent') !== -1 ||
+          bid.indexOf('exitadmin') !== -1 ||
+          bid.indexOf('logoutadmin') !== -1 ||
+          bon.indexOf("switchmode('student'") !== -1 ||
+          bon.indexOf('switchmode("student"') !== -1 ||
+          bon.indexOf("switchrole('student'") !== -1 ||
+          bon.indexOf('switchrole("student"') !== -1 ||
+          bon.indexOf('logoutadmin') !== -1 ||
+          bon.indexOf('exitadmin') !== -1 ||
+          btxt.indexOf('خروج از مدیریت') !== -1 ||
+          btxt.indexOf('پنل دانش‌آموز') !== -1
+        ) {
+          masterManuallyExitedAdmin = true;
+          restoreFallbackForcedStyles();
+          setTimeout(restoreFallbackForcedStyles, 50);
+          return;
+        }
+
         if (
           bid.indexOf('switchadmin') !== -1 ||
           bid === 'btnpaneltoggle' ||
@@ -1198,8 +1193,10 @@
           bon.indexOf('requestadminpanel') !== -1 ||
           bon.indexOf('openadmin') !== -1
         ) {
+          masterManuallyExitedAdmin = false;
           masterPromptBypassUntil = Date.now() + 3000;
           setTimeout(function () {
+            if (masterManuallyExitedAdmin) return;
             var ml = findVisibleLoginBox();
             if (ml) {
               if (!tryNativeLoginBoxUnlock(ml)) softRevealModuleAdminFallback(ml);

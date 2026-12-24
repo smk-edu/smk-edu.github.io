@@ -1,4 +1,4 @@
-var CACHE_NAME = 'samane-hub-rel-30579-shell';
+var CACHE_NAME = 'samane-hub-rel-30740-shell';
 var SHELL_ASSETS = [
   './',
   './index.html',
@@ -54,4 +54,17 @@ self.addEventListener('fetch', function (event) {
       return caches.match(req);
     })
   );
+});
+
+self.addEventListener('message', function (event) {
+  var data = event && event.data;
+  if (data && data.type === 'SM_FORCE_PURGE_CACHE') {
+    event.waitUntil(
+      caches.keys().then(function (keys) {
+        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      }).then(function () {
+        if (self.skipWaiting) return self.skipWaiting();
+      })
+    );
+  }
 });

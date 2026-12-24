@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '30579';
+  var HUB_FRONTEND_VERSION = '30740';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
@@ -220,6 +220,7 @@
     droppedFiles: {},
     pendingPostBootAdminModule: '',
     pendingEscalationBusy: false,
+    cacheRefreshBusy: false,
     draftEditModLogo: '',
     draftUpModLogo: '',
     draftUpModIcon: '',
@@ -2531,7 +2532,7 @@
       var cand = resolveEditableTarget(rawList[i], false);
       if (!cand || seenEls.indexOf(cand) !== -1) continue;
       if (isStyleOnlyDynamicEl(cand)) continue;
-      if (cand.id === 'btnThemeToggle' || cand.id === 'btnAuthTheme') continue;
+      if (cand.id === 'btnThemeToggle' || cand.id === 'btnAuthTheme' || cand.id === 'btnForceCacheRefresh') continue;
       if (isIconOrLogoElement(cand)) continue;
       var key = ensureElementCmsKey(cand);
       if (!key) continue;
@@ -3486,7 +3487,7 @@
       pushSb('stu_home', '🏠', 'پیشخوان', 'پیشخوان اصلی', "Portal.showStudentHome()");
       var allowStuMsgNav = canCurrentUserUseMessages();
       if (allowStuMsgNav) pushSb('stu_messages', '💬', 'ارتباط با مدیر', 'ارسال پیام متنی، صوتی یا تصویری به مدیر', "Portal.showStudentMessages()", '', state.unreadMessagesCount);
-      if ($('stuHeroMsgActions')) $('stuHeroMsgActions').classList.toggle('hidden', !allowStuMsgNav);
+      if ($('btnStuHeroMsg')) $('btnStuHeroMsg').classList.toggle('hidden', !allowStuMsgNav);
       mobItems.push({ id: 'stu_home', icon: '🏠', label: 'پیشخوان', fn: "Portal.showStudentHome()" });
 
       var stuBadge = $('stuHeroMsgBadge');
@@ -3709,6 +3710,11 @@
 
   function bootstrap(retryCount) {
     syncAppViewportHeight();
+    try {
+      if (window.location && window.location.search && window.location.search.indexOf('_cb=') !== -1 && window.history && window.history.replaceState) {
+        window.history.replaceState(null, document.title, window.location.pathname + (window.location.hash || ''));
+      }
+    } catch (e) {}
     var attempt = typeof retryCount === 'number' ? retryCount : 0;
     if ($('bootRetryBox')) $('bootRetryBox').classList.add('hidden');
     if ($('bootSpinner')) $('bootSpinner').classList.remove('hidden');
@@ -3753,6 +3759,16 @@
       state.unreadMessagesCount = Number(res.unread_messages_count || 0);
       state.canUseMessages = (res.can_use_messages !== false);
       state.hubApiVersion = res.hub_api_version || '—';
+      try {
+        var fNum = parseInt(String(HUB_FRONTEND_VERSION).replace(/[^0-9]/g, ''), 10) || 0;
+        var aNum = parseInt(String(state.hubApiVersion).replace(/[^0-9]/g, ''), 10) || 0;
+        var cBtn = $('btnForceCacheRefresh');
+        if (cBtn) {
+          var hasNewer = (aNum > fNum && fNum > 0);
+          cBtn.classList.toggle('has-update-dot', hasNewer);
+          cBtn.setAttribute('title', hasNewer ? ('نسخه جدیدتر (v' + aNum + ') در دسترس است — کلیک برای بروزرسانی کش') : 'بروزرسانی کش و دریافت آخرین نسخه');
+        }
+      } catch (e) {}
       state.hubSchemaVersion = res.hub_schema_version || '—';
       state.todayIran = res.today_iran || '';
       state.modules = Array.isArray(res.modules) ? res.modules : [];
@@ -4303,6 +4319,94 @@
       if (!inp) return;
       if (inp.type === 'password') { inp.type = 'text'; if (btnEl) btnEl.textContent = '🙈'; }
       else { inp.type = 'password'; if (btnEl) btnEl.textContent = '👁️'; }
+    },
+
+    forceRefreshAppCache: function (skipConfirm) {
+      if (state.cacheRefreshBusy) return;
+      var isAdm = Boolean(state.user && state.user.role === 'admin');
+      if (!skipConfirm && isAdm && $('smConfirmModal')) {
+        Portal.openConfirmModal({
+          tone: 'info',
+          icon: '🔄',
+          title: 'بروزرسانی کش و دریافت آخرین نسخه',
+          descHtml: 'حافظه کش مرورگر و سرویس‌ورکر (Service Worker) پاک شده و آخرین نسخه فایل‌های سامانه از سرور دریافت می‌شود.<br><span style="font-size:0.9em;opacity:0.86">هیچ‌یک از اطلاعات کاربران، زیرسامانه‌ها یا تنظیمات سرور پاک نمی‌شود. به دلیل امنیت نشست مدیریت، پس از بارگذاری مجدد باید دوباره کد مدیریت را وارد کنید.</span>',
+          confirmText: '🔄 پاک‌سازی کش و بارگذاری مجدد',
+          btnClass: 'btn-primary',
+          onConfirm: function (done) {
+            done(true);
+            Portal.executeForceCacheRefresh();
+          }
+        });
+        return;
+      }
+      Portal.executeForceCacheRefresh();
+    },
+
+    executeForceCacheRefresh: function () {
+      if (state.cacheRefreshBusy) return;
+      state.cacheRefreshBusy = true;
+
+      flushOpenModuleSync(false, true);
+      var hdrBtn = $('btnForceCacheRefresh');
+      if (hdrBtn) hdrBtn.classList.add('is-spinning');
+      showToast('🔄 در حال پاک‌سازی کش و دریافت آخرین نسخه...', 'info', 4000);
+
+      // Clear ONLY UI appearance cache (NEVER delete student session or theme!)
+      try { localStorage.removeItem(APPEARANCE_CACHE_KEY); } catch (e) {}
+
+      var reloaded = false;
+      function doHardReload() {
+        if (reloaded) return;
+        reloaded = true;
+        try {
+          var baseUrl = window.location.href.split('#')[0].split('?')[0];
+          window.location.replace(baseUrl + '?_cb=' + String(Date.now()));
+        } catch (e) {
+          try { window.location.reload(true); } catch (e2) { window.location.reload(); }
+        }
+      }
+
+      // Failsafe timer for slow or older Android 6 browsers so reload NEVER stalls
+      setTimeout(doHardReload, 1500);
+
+      var tasks = [];
+      try {
+        if (window.caches && typeof window.caches.keys === 'function') {
+          tasks.push(
+            window.caches.keys().then(function (keys) {
+              return Promise.all((keys || []).map(function (k) {
+                return window.caches.delete(k).catch(function () {});
+              }));
+            }).catch(function () {})
+          );
+        }
+      } catch (e) {}
+
+      try {
+        if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
+          tasks.push(
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              return Promise.all((regs || []).map(function (reg) {
+                try {
+                  if (reg.active && reg.active.postMessage) reg.active.postMessage({ type: 'SM_FORCE_PURGE_CACHE' });
+                  if (reg.waiting && reg.waiting.postMessage) reg.waiting.postMessage({ type: 'SM_FORCE_PURGE_CACHE' });
+                } catch (e1) {}
+                return reg.unregister().catch(function () {});
+              }));
+            }).catch(function () {})
+          );
+        }
+      } catch (e) {}
+
+      if (tasks.length && typeof Promise !== 'undefined' && Promise.all) {
+        Promise.all(tasks).then(function () {
+          setTimeout(doHardReload, 180);
+        }).catch(function () {
+          setTimeout(doHardReload, 180);
+        });
+      } else {
+        setTimeout(doHardReload, 180);
+      }
     },
 
     installPwa: function () {
@@ -11286,7 +11390,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v30579_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v30740_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

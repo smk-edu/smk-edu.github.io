@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 30579 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 30740 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -7449,4 +7449,44 @@ body.mob-drawer-is-open iframe {
   .sidebar .sb-nav .nav-item:last-child {
     margin-bottom: 36px !important;
   }
+}
+
+
+/* =====================================================================
+ * FORCE CACHE REFRESH & UPDATE BUTTON STYLES (HEADER, USER & LOGIN)
+ * ===================================================================== */
+.hdr-btn-cache {
+  position: relative;
+}
+.hdr-btn-cache.has-update-dot::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+}
+.hdr-btn-cache.is-spinning {
+  pointer-events: none;
+  opacity: 0.78;
+  -webkit-animation: smCacheSpin 0.85s linear infinite;
+  animation: smCacheSpin 0.85s linear infinite;
+}
+@-webkit-keyframes smCacheSpin {
+  from { -webkit-transform: rotate(0deg); }
+  to   { -webkit-transform: rotate(360deg); }
+}
+@keyframes smCacheSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.auth-cache-btn {
+  min-height: 36px;
+  padding: 5px 12px;
+  font-size: 0.84em;
+  border-radius: 999px;
 }
