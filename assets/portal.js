@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '30876';
+  var HUB_FRONTEND_VERSION = '30942';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
@@ -1518,6 +1518,16 @@
     return 'light';
   }
 
+  function setIconBtnGlyph(btn, glyph) {
+    if (!btn) return;
+    var sp = btn.querySelector ? btn.querySelector('.hdr-ico-glyph') : null;
+    if (sp) {
+      sp.textContent = glyph;
+    } else {
+      btn.innerHTML = '<span class="hdr-ico-glyph">' + escHtml(glyph) + '</span>';
+    }
+  }
+
   function applyTheme(mode, skipSave) {
     state.theme = (mode === 'dark' || mode === 'eyecare') ? mode : 'light';
     document.body.classList.remove('mode-light', 'mode-dark', 'mode-eyecare');
@@ -1531,7 +1541,7 @@
       : (state.theme === 'eyecare' ? 'حالت راحتی چشم — کلیک برای حالت تاریک' : 'حالت روشن — کلیک برای راحتی چشم');
     var hdrBtn = $('btnThemeToggle');
     if (hdrBtn) {
-      hdrBtn.textContent = themeIcon;
+      setIconBtnGlyph(hdrBtn, themeIcon);
       hdrBtn.classList.toggle('is-eyecare', state.theme === 'eyecare');
       hdrBtn.classList.toggle('is-dark', state.theme === 'dark');
       hdrBtn.setAttribute('title', themeTip);
@@ -1539,7 +1549,7 @@
     }
     var abtn = $('btnAuthTheme');
     if (abtn) {
-      abtn.textContent = themeIcon;
+      setIconBtnGlyph(abtn, themeIcon);
       abtn.classList.toggle('is-eyecare', state.theme === 'eyecare');
       abtn.classList.toggle('is-dark', state.theme === 'dark');
       abtn.setAttribute('title', themeTip);
@@ -3596,11 +3606,11 @@
       swBtn.classList.toggle('hidden', !canPreview);
       swBtn.classList.toggle('is-student-preview', inStuPreview);
       if (inStuPreview) {
-        swBtn.textContent = '🎓';
+        setIconBtnGlyph(swBtn, '🎓');
         swBtn.setAttribute('title', 'نمای کاربر — کلیک برای بازگشت به مدیریت');
         swBtn.setAttribute('aria-label', 'نمای کاربر — بازگشت به مدیریت');
       } else {
-        swBtn.textContent = isMasterUser() ? '👑' : '🛡️';
+        setIconBtnGlyph(swBtn, isMasterUser() ? '👑' : '🛡️');
         swBtn.setAttribute('title', 'حالت مدیریت — کلیک برای رفتن به نمای کاربر');
         swBtn.setAttribute('aria-label', 'حالت مدیریت — تغییر به نمای کاربر');
       }
@@ -11390,7 +11400,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v30876_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v30942_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

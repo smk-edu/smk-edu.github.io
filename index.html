@@ -27,7 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=30876">
+  <link rel="stylesheet" href="assets/portal.css?v=30942">
   <style id="dashComboCriticalCss">
 /* =====================================================================
  * CENTRAL DASHBOARD GRAPHICAL ZERO-GAP SEGMENTED USER ACTION PILL
@@ -287,7 +287,7 @@
         <div id="authFooterNote" class="auth-footer-note hidden"></div>
 
         <div style="margin-top:12px;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap">
-          <button type="button" id="btnAuthTheme" class="btn btn-soft auth-theme-icon-btn" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای تغییر (روشن / راحتی چشم / تاریک)" aria-label="تغییر حالت نمایش">☀️</button>
+          <button type="button" id="btnAuthTheme" class="btn btn-soft auth-theme-icon-btn" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای تغییر (روشن / راحتی چشم / تاریک)" aria-label="تغییر حالت نمایش"><span class="hdr-ico-glyph">☀️</span></button>
           <button type="button" id="btnAuthCacheRefresh" class="btn btn-soft btn-sm auth-cache-btn" onclick="Portal.forceRefreshAppCache(true)" title="پاک‌سازی کش مرورگر و سرویس‌ورکر برای دریافت آخرین نسخه سامانه">🔄 بروزرسانی کش</button>
         </div>
       </div>
@@ -305,10 +305,10 @@
       </div>
       <div class="hdr-actions">
         <button type="button" id="btnHeaderMessages" class="hdr-btn hdr-btn-msg hidden" onclick="Portal.showAdminTab('messages')" title="صندوق پیام‌ها و گزارش‌های کاربران">🔔 <span class="btn-lbl-hide-xs">پیام‌ها</span> <span id="hdrMsgUnreadBadge" class="hdr-msg-badge hidden">۰</span></button>
-        <button type="button" id="btnRoleViewSwitch" class="hdr-btn hdr-btn-icon-only hdr-btn-role hidden" onclick="Portal.toggleAdminStudentView()" title="حالت مدیریت — کلیک برای رفتن به نمای کاربر" aria-label="تغییر حالت مدیریت و کاربر">🛡️</button>
+        <button type="button" id="btnRoleViewSwitch" class="hdr-btn hdr-btn-icon-only hdr-btn-role hidden" onclick="Portal.toggleAdminStudentView()" title="حالت مدیریت — کلیک برای رفتن به نمای کاربر" aria-label="تغییر حالت مدیریت و کاربر"><span class="hdr-ico-glyph">🛡️</span></button>
         <button type="button" id="btnInstallPwa" class="hdr-btn hdr-btn-install" onclick="Portal.installPwa()" title="نصب وب‌اپ">📲 <span class="btn-lbl-hide-xs">نصب</span></button>
-        <button type="button" id="btnForceCacheRefresh" class="hdr-btn hdr-btn-icon-only hdr-btn-cache" onclick="Portal.forceRefreshAppCache(false)" title="بروزرسانی کش و دریافت آخرین نسخه" aria-label="بروزرسانی کش و نسخه">🔄</button>
-        <button type="button" id="btnThemeToggle" class="hdr-btn hdr-btn-icon-only hdr-btn-theme" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای راحتی چشم" aria-label="تغییر حالت نمایش (روشن / راحتی چشم / تاریک)">☀️</button>
+        <button type="button" id="btnForceCacheRefresh" class="hdr-btn hdr-btn-icon-only hdr-btn-cache" onclick="Portal.forceRefreshAppCache(false)" title="بروزرسانی کش و دریافت آخرین نسخه" aria-label="بروزرسانی کش و نسخه"><span class="hdr-ico-glyph">🔄</span></button>
+        <button type="button" id="btnThemeToggle" class="hdr-btn hdr-btn-icon-only hdr-btn-theme" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای راحتی چشم" aria-label="تغییر حالت نمایش (روشن / راحتی چشم / تاریک)"><span class="hdr-ico-glyph">☀️</span></button>
         <button type="button" class="hdr-btn hdr-btn-danger" onclick="Portal.logout()" title="خروج">🚪 <span class="btn-lbl-hide-xs">خروج</span></button>
       </div>
     </header>
@@ -2907,11 +2907,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=30876"></script>
-  <script src="assets/security-shield.js?v=30876"></script>
-  <script src="assets/student-importer.js?v=30876"></script>
-  <script src="assets/msg-center.js?v=30876"></script>
-  <script src="assets/portal.js?v=30876"></script>
+  <script src="config.js?v=30942"></script>
+  <script src="assets/security-shield.js?v=30942"></script>
+  <script src="assets/student-importer.js?v=30942"></script>
+  <script src="assets/msg-center.js?v=30942"></script>
+  <script src="assets/portal.js?v=30942"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 

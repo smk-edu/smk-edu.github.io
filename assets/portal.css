@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 30876 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 30942 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -7489,4 +7489,60 @@ body.mob-drawer-is-open iframe {
   padding: 5px 12px;
   font-size: 0.84em;
   border-radius: 999px;
+}
+
+
+/* =====================================================================
+ * PIXEL-PERFECT VERTICAL & HORIZONTAL ICON CENTERING IN HEADER BUTTONS
+ * Removes Vazirmatn's deep Persian descender offset from icon-only buttons
+ * ===================================================================== */
+.hdr-btn-icon-only,
+.auth-theme-icon-btn {
+  display: -webkit-inline-flex !important;
+  display: inline-flex !important;
+  -webkit-align-items: center !important;
+  align-items: center !important;
+  -webkit-justify-content: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  line-height: 1 !important;
+  text-align: center !important;
+  vertical-align: middle !important;
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif !important;
+  font-weight: 400 !important;
+  box-sizing: border-box !important;
+}
+.hdr-ico-glyph {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  width: 1.15em;
+  height: 1.15em;
+  line-height: 1 !important;
+  font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Segoe UI Symbol", sans-serif !important;
+  font-weight: 400 !important;
+  margin-top: 1px;
+  pointer-events: none;
+}
+/* Spin only the inner icon smoothly while keeping the square button frame fixed */
+.hdr-btn-cache.is-spinning {
+  -webkit-animation: none !important;
+  animation: none !important;
+}
+.hdr-btn-cache.is-spinning .hdr-ico-glyph {
+  -webkit-animation: smCacheSpin 0.85s linear infinite;
+  animation: smCacheSpin 0.85s linear infinite;
+}
+@media screen and (max-width: 640px) {
+  .hdr-btn {
+    line-height: 1 !important;
+    -webkit-align-items: center;
+    align-items: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+  }
 }
