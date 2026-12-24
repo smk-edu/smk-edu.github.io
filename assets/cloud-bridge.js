@@ -306,7 +306,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '30740',
+    hubVersion: ctx.hub_version || '30876',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -1074,6 +1074,7 @@
         document.body.classList.add('mode-' + m);
       }
       syncEyeCareOverlay(m === 'eyecare' && !hasNativeEyeCare);
+      setTimeout(ensureSolidSlideOutDrawers, 60);
     } catch (e) {}
     for (var i = 0; i < themeListeners.length; i++) {
       try { themeListeners[i](m); } catch (e) {}
@@ -1111,6 +1112,134 @@
 
 
 
+
+  // =================================================================
+  // SURGICAL SOLID-DRAWER GUARD (FIXES TRANSPARENT/GLASSY MOBILE SIDEBARS)
+  // Zero layout/size mutations — ONLY replaces transparent/blurry glass bg
+  // on fixed slide-out sidebar drawers with crisp opaque theme-matched bg!
+  // =================================================================
+  function parseCssBgAlpha(bgStr) {
+    var s = String(bgStr || '').trim().toLowerCase();
+    if (!s || s === 'transparent' || s === 'none') return 0;
+    var mRgba = s.match(/rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*([\d.]+)\s*\)/);
+    if (mRgba) return parseFloat(mRgba[1]);
+    if (s.indexOf('rgb(') === 0) return 1;
+    var mSlash = s.match(/\/\s*([\d.]+)(%?)\s*\)/);
+    if (mSlash) {
+      var val = parseFloat(mSlash[1]);
+      return mSlash[2] === '%' ? (val / 100) : val;
+    }
+    return 1;
+  }
+
+  function detectModuleSolidDrawerBg() {
+    var b = document.body;
+    var htmlEl = document.documentElement;
+    var bCls = b ? (' ' + String(b.className || '').toLowerCase() + ' ') : ' ';
+    var hCls = htmlEl ? (' ' + String(htmlEl.className || '').toLowerCase() + ' ') : ' ';
+    var dt = htmlEl ? String(htmlEl.getAttribute('data-theme') || htmlEl.getAttribute('data-ui-theme') || '').toLowerCase() : '';
+    var bDt = b ? String(b.getAttribute('data-theme') || '').toLowerCase() : '';
+
+    var isDark = (
+      currentPortalTheme === 'dark' ||
+      dt === 'dark' || bDt === 'dark' ||
+      bCls.indexOf(' mode-dark ') !== -1 || bCls.indexOf(' dark ') !== -1 || bCls.indexOf(' theme-dark ') !== -1 ||
+      hCls.indexOf(' dark ') !== -1
+    );
+    if (isDark) return '#0f172a';
+
+    var isEye = (
+      currentPortalTheme === 'eyecare' ||
+      dt === 'comfort' || dt === 'eye' || dt === 'eyecare' ||
+      bDt === 'comfort' || bDt === 'eye' || bDt === 'eyecare' ||
+      bCls.indexOf(' mode-eyecare ') !== -1 || bCls.indexOf(' theme-eye ') !== -1 || bCls.indexOf(' eye-care ') !== -1
+    );
+    if (isEye) return '#fbf6ea';
+
+    return '#ffffff';
+  }
+
+  function isExcludedDrawerOverlay(el) {
+    if (!el || el.nodeType !== 1) return true;
+    var cls = String(el.className || '').toLowerCase();
+    var id  = String(el.id || '').toLowerCase();
+    return (
+      cls.indexOf('backdrop') !== -1 || id.indexOf('backdrop') !== -1 ||
+      cls.indexOf('overlay') !== -1 || id.indexOf('overlay') !== -1 ||
+      cls.indexOf('modal') !== -1 || id.indexOf('modal') !== -1 ||
+      cls.indexOf('toast') !== -1 || id.indexOf('toast') !== -1 ||
+      cls.indexOf('mask') !== -1 || id.indexOf('mask') !== -1
+    );
+  }
+
+  function clearSolidDrawerOverride(el) {
+    if (!el || !el.style) return;
+    try {
+      el.style.removeProperty('background-color');
+      el.style.removeProperty('background-image');
+      el.style.removeProperty('backdrop-filter');
+      el.style.removeProperty('-webkit-backdrop-filter');
+      el.removeAttribute('data-sm-solid-drawer');
+    } catch (e) {}
+  }
+
+  function ensureSolidSlideOutDrawers() {
+    if (!document.body) return;
+    try {
+      var winW = window.innerWidth || document.documentElement.clientWidth || 360;
+      var winH = window.innerHeight || document.documentElement.clientHeight || 600;
+      var solidBg = detectModuleSolidDrawerBg();
+
+      // 1. Update or release previously patched drawers (e.g., after theme change or resize to desktop)
+      var prevFixed = document.querySelectorAll('[data-sm-solid-drawer="1"]');
+      for (var p = 0; p < prevFixed.length; p++) {
+        var pel = prevFixed[p];
+        var pcs = window.getComputedStyle ? window.getComputedStyle(pel) : null;
+        if (!pcs || pcs.position !== 'fixed') {
+          clearSolidDrawerOverride(pel);
+        } else {
+          pel.style.setProperty('background-color', solidBg, 'important');
+        }
+      }
+
+      // 2. Scan candidate fixed slide-out sidebar/drawer panels
+      var q = 'aside, [id*="sidebar" i], [class*="sidebar" i], [id*="drawer" i], [class*="drawer" i], [class*="side-nav" i], [class*="sidenav" i]';
+      var nodes = document.querySelectorAll(q);
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (!el || isExcludedDrawerOverlay(el)) continue;
+        var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+        if (!cs || cs.display === 'none' || cs.visibility === 'hidden') continue;
+        if (cs.position !== 'fixed') continue;
+
+        var rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+        if (!rect) continue;
+        // True slide-out sidebar drawer geometry: 180..440px wide, >=55% viewport tall, not full-screen backdrop
+        if (rect.width < 180 || rect.width > Math.min(440, winW * 0.92)) continue;
+        if (rect.height < winH * 0.55) continue;
+        // Must be visibly on-screen or anchored to right/left edge
+        var touchesEdge = (rect.right >= winW - 24 && rect.left < winW) || (rect.left <= 24 && rect.right > 0);
+        if (!touchesEdge) continue;
+
+        var alpha = parseCssBgAlpha(cs.backgroundColor);
+        var bf = String(cs.backdropFilter || cs.webkitBackdropFilter || '').toLowerCase();
+        var hasGlassBlur = bf.indexOf('blur(') !== -1;
+        var hasBgImg = (cs.backgroundImage && cs.backgroundImage !== 'none');
+
+        if (alpha < 0.94 || (hasGlassBlur && alpha < 0.99)) {
+          // If it has a solid opaque gradient (no blur and opaque), skip; otherwise enforce solid bg!
+          if (!hasBgImg || alpha < 0.94 || hasGlassBlur) {
+            el.setAttribute('data-sm-solid-drawer', '1');
+            el.style.setProperty('background-color', solidBg, 'important');
+            el.style.setProperty('background-image', 'none', 'important');
+            el.style.setProperty('backdrop-filter', 'none', 'important');
+            el.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     // Only apply lightweight CSS theme classes at DOMContentLoaded so we NEVER interfere with module initState/initPortableApp/hydratePortableStorageOnBoot!
     applyTheme(currentPortalTheme, true);
@@ -1145,6 +1274,13 @@
   window.addEventListener('load', function () {
     moduleFullyLoaded = true;
     setTimeout(function () { applyTheme(currentPortalTheme, false); }, 320);
+    setTimeout(ensureSolidSlideOutDrawers, 260);
+    window.addEventListener('resize', ensureSolidSlideOutDrawers);
+    window.addEventListener('orientationchange', function () { setTimeout(ensureSolidSlideOutDrawers, 220); });
+    document.addEventListener('click', function () {
+      setTimeout(ensureSolidSlideOutDrawers, 40);
+      setTimeout(ensureSolidSlideOutDrawers, 240);
+    }, true);
     if (isMasterAdminCtx) {
       installMasterModeSwitchGuards();
       setTimeout(function () { installMasterModeSwitchGuards(); runSafeMasterAdminEntry(false); }, 180);
