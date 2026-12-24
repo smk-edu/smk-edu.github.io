@@ -1,8 +1,9 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '30240';
+  var HUB_FRONTEND_VERSION = '30579';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
+  var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
 
   var FONT_CDN_MAP = {
@@ -540,11 +541,32 @@
     return out;
   }
 
-  function loadStoredSession() {
+  function purgeAllStoredSessionKeys() {
     try {
+      sessionStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(SESSION_ROLE_KEY);
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(SESSION_ROLE_KEY);
+    } catch (e) {}
+  }
+
+  function loadStoredSession() {
+    // Keep active RAM token (e.g., immediately after Admin/Master login or escalation)
+    if (state.sessionToken) return;
+    try {
+      var savedRole = sessionStorage.getItem(SESSION_ROLE_KEY) || localStorage.getItem(SESSION_ROLE_KEY) || '';
+      // STRICT SECURITY: NEVER restore an Admin/Master session from storage; purge any legacy admin tokens!
+      if (savedRole !== 'student') {
+        purgeAllStoredSessionKeys();
+        state.sessionToken = '';
+        return;
+      }
       state.sessionToken = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY) || '';
       if (state.sessionToken && !sessionStorage.getItem(SESSION_KEY)) {
-        try { sessionStorage.setItem(SESSION_KEY, state.sessionToken); } catch (e2) {}
+        try {
+          sessionStorage.setItem(SESSION_KEY, state.sessionToken);
+          sessionStorage.setItem(SESSION_ROLE_KEY, 'student');
+        } catch (e2) {}
       }
     } catch (e) { state.sessionToken = ''; }
   }
@@ -554,16 +576,46 @@
     return mode !== 'session_only';
   }
 
-  function saveStoredSession(tok) {
+  function saveStoredSession(tok, roleHint) {
     state.sessionToken = tok || '';
+    var effRole = roleHint || (state.user && state.user.role) || '';
     try {
-      if (tok) {
-        sessionStorage.setItem(SESSION_KEY, tok);
-        if (shouldRememberSession()) localStorage.setItem(SESSION_KEY, tok);
-        else localStorage.removeItem(SESSION_KEY);
+      if (!tok) {
+        purgeAllStoredSessionKeys();
+        return;
+      }
+      // STRICT SECURITY: Admin / Master / Sub-Admin tokens live ONLY in RAM (never localStorage/sessionStorage!)
+      if (effRole !== 'student') {
+        purgeAllStoredSessionKeys();
+        return;
+      }
+      sessionStorage.setItem(SESSION_KEY, tok);
+      sessionStorage.setItem(SESSION_ROLE_KEY, 'student');
+      if (shouldRememberSession()) {
+        localStorage.setItem(SESSION_KEY, tok);
+        localStorage.setItem(SESSION_ROLE_KEY, 'student');
       } else {
-        sessionStorage.removeItem(SESSION_KEY);
         localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem(SESSION_ROLE_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function revokeAdminOnPageUnload() {
+    if (!state.sessionToken) return;
+    if (!state.user || state.user.role !== 'admin') return;
+    var tok = state.sessionToken;
+    try {
+      var ep = getEndpointConfig();
+      if (!ep.configured || !ep.url) return;
+      var payload = JSON.stringify({ action: 'logout', reason: 'page_exit', _session_token: tok });
+      if (typeof fetch === 'function') {
+        var hdrs = { 'Content-Type': 'application/json', 'X-Session-Token': tok };
+        if (ep.anonKey) {
+          hdrs['apikey'] = ep.anonKey;
+          hdrs['Authorization'] = 'Bearer ' + ep.anonKey;
+        }
+        fetch(ep.url, { method: 'POST', headers: hdrs, body: payload, keepalive: true }).catch(function () {});
       }
     } catch (e) {}
   }
@@ -1522,7 +1574,41 @@
     try {
       var vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || document.documentElement.clientHeight || 0;
       if (vh > 150) {
-        document.documentElement.style.setProperty('--app-vh', Math.round(vh) + 'px');
+        var px = Math.round(vh);
+        document.documentElement.style.setProperty('--app-vh', px + 'px');
+        var sb = $('rightSidebar');
+        var nav = $('sidebarNav');
+        var isMob = (window.innerWidth || document.documentElement.clientWidth || 1024) <= 900;
+        if (sb && nav) {
+          if (isMob) {
+            sb.style.height = px + 'px';
+            sb.style.maxHeight = px + 'px';
+            var profH = 0;
+            var kids = sb.children;
+            for (var i = 0; i < kids.length; i++) {
+              if (kids[i] !== nav && kids[i].offsetHeight) profH += kids[i].offsetHeight;
+            }
+            var navPx = Math.max(180, px - profH - 16);
+            nav.style.height = navPx + 'px';
+            nav.style.maxHeight = navPx + 'px';
+            nav.style.overflowY = 'scroll';
+            nav.style.webkitOverflowScrolling = 'touch';
+          } else {
+            sb.style.height = '';
+            sb.style.maxHeight = '';
+            nav.style.height = '';
+            nav.style.maxHeight = '';
+            nav.style.overflowY = '';
+          }
+        }
+        var modHost = $('secModuleHost');
+        if (modHost && document.body.classList.contains('module-fullscreen-active')) {
+          modHost.style.height = px + 'px';
+          modHost.style.maxHeight = px + 'px';
+        } else if (modHost) {
+          modHost.style.height = '';
+          modHost.style.maxHeight = '';
+        }
       }
     } catch (e) {}
   }
@@ -1957,9 +2043,12 @@
   function startIdleMonitor() {
     stopIdleMonitor();
     if (!state.user) return;
-    if (isMasterUser()) return;
     var mins = Number((state.securityPolicy && state.securityPolicy.idle_timeout_min) || 0);
-    if (!mins || mins <= 0) return;
+    if (state.user.role === 'admin') {
+      if (!mins || mins <= 0 || mins > 30) mins = 20;
+    } else if (!mins || mins <= 0) {
+      return;
+    }
 
     state.idleLastActivity = Date.now();
     if (!idleListenersBound) {
@@ -3669,7 +3758,7 @@
       state.modules = Array.isArray(res.modules) ? res.modules : [];
       state.user = res.authenticated ? res.user : null;
       if (!res.authenticated && state.sessionToken) saveStoredSession('');
-      else if (res.authenticated && state.sessionToken) saveStoredSession(state.sessionToken);
+      else if (res.authenticated && state.sessionToken) saveStoredSession(state.sessionToken, state.user ? state.user.role : '');
       if (res.kicked_reason) showAlert('authAlert', res.kicked_reason, 'warn');
 
       var serverAp = (res.hub_appearance && typeof res.hub_appearance === 'object') ? extendObj({}, res.hub_appearance) : {};
@@ -3786,7 +3875,7 @@
         }
         if (res.role === 'admin' && res.session_token) {
           flushOpenModuleSync(false, true);
-          saveStoredSession(res.session_token);
+          saveStoredSession(res.session_token, 'admin');
           state.adminStudentPreview = false;
           state.previewStudentId = 0;
           state.previewStudentObj = null;
@@ -4188,12 +4277,17 @@
       var open = !sb.classList.contains('drawer-open');
       sb.classList.toggle('drawer-open', open);
       bd.classList.toggle('open', open);
-      if (open) setTimeout(fitMobileDrawerNoScroll, 20);
+      document.body.classList.toggle('mob-drawer-is-open', open);
+      if (open) {
+        fitMobileDrawerNoScroll();
+        setTimeout(fitMobileDrawerNoScroll, 60);
+      }
     },
 
     closeMobileDrawer: function () {
       if ($('rightSidebar')) $('rightSidebar').classList.remove('drawer-open');
       if ($('mobileDrawerBackdrop')) $('mobileDrawerBackdrop').classList.remove('open');
+      document.body.classList.remove('mob-drawer-is-open');
     },
 
     toggleCodeVisibility: function () {
@@ -4403,13 +4497,15 @@
         if (res.requires_2fa && res.challenge_token) {
           state.pending2faChallenge = res.challenge_token;
           showAlert('authAlert', '');
+          if ($('accessCodeInput')) $('accessCodeInput').value = '';
           $('formCodeLogin').classList.add('hidden');
           $('formAdmin2fa').classList.remove('hidden');
           $('admin2faInput').value = '';
           setTimeout(function () { $('admin2faInput').focus(); }, 60);
           return;
         }
-        saveStoredSession(res.session_token || '');
+        if ($('accessCodeInput')) $('accessCodeInput').value = '';
+        saveStoredSession(res.session_token || '', res.role || '');
         showAlert('authAlert', '');
         bootstrap(0);
       }).catch(function () {
@@ -4429,7 +4525,8 @@
         if (btn) btn.disabled = false;
         if (!res || !res.ok) { showAlert('authAlert', (res && res.error) || 'رمز دوم نادرست است.', 'err'); return; }
         state.pending2faChallenge = '';
-        saveStoredSession(res.session_token || '');
+        if ($('admin2faInput')) $('admin2faInput').value = '';
+        saveStoredSession(res.session_token || '', 'admin');
         showAlert('authAlert', '');
         bootstrap(0);
       }).catch(function () {
@@ -4715,6 +4812,7 @@
       $('mainViewport').classList.add('iframe-mode');
       $('secModuleHost').classList.remove('hidden');
       document.body.classList.add('module-fullscreen-active');
+      syncAppViewportHeight();
       if ($('modFloatMenu')) $('modFloatMenu').classList.add('hidden');
       Portal.bindModuleFloatDragOnce();
       Portal.showModuleLoader(mod, !!asAdmin);
@@ -11188,7 +11286,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v30240_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v30579_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
@@ -11371,8 +11469,8 @@
       Portal.goHome(true);
     }
   });
-  window.addEventListener('beforeunload', function () { flushOpenModuleSync(false, true); });
-  window.addEventListener('pagehide', function () { flushOpenModuleSync(false, true); });
+  window.addEventListener('beforeunload', function () { flushOpenModuleSync(false, true); revokeAdminOnPageUnload(); });
+  window.addEventListener('pagehide', function (e) { flushOpenModuleSync(false, true); if (!e || !e.persisted) revokeAdminOnPageUnload(); });
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flushOpenModuleSync(false, true);
     else if (document.visibilityState === 'visible' && state.user) sendPresencePing(false);

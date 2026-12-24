@@ -306,7 +306,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '30240',
+    hubVersion: ctx.hub_version || '30579',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -1021,6 +1021,118 @@
     }
   });
 
+
+  // =================================================================
+  // UNIVERSAL ANDROID 6 (NOTE 4) & MOBILE RIGHT SIDEBAR SCROLL FIX
+  // Ensures bottom menu items inside EVERY sub-module scroll cleanly!
+  // =================================================================
+  function isBackdropOrOverlayEl(el) {
+    if (!el) return true;
+    var cls = String(el.className || '').toLowerCase();
+    var id  = String(el.id || '').toLowerCase();
+    if (
+      cls.indexOf('backdrop') !== -1 || id.indexOf('backdrop') !== -1 ||
+      cls.indexOf('overlay') !== -1 || id.indexOf('overlay') !== -1 ||
+      cls.indexOf('modal') !== -1 || id.indexOf('modal') !== -1 ||
+      cls.indexOf('toast') !== -1 || id.indexOf('toast') !== -1 ||
+      cls.indexOf('veil') !== -1 || id.indexOf('veil') !== -1
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function injectSubmoduleSidebarScrollCssOnce() {
+    try {
+      if (document.getElementById('sm-android6-submod-sidebar-fix')) return;
+      var st = document.createElement('style');
+      st.id = 'sm-android6-submod-sidebar-fix';
+      st.type = 'text/css';
+      st.appendChild(document.createTextNode(
+        '@media (max-width: 1024px) {' +
+        '  aside, [class*="sidebar"], [id*="sidebar"], [id*="Sidebar"], [class*="side-nav"], [class*="sidenav"], [class*="drawer"]:not([class*="backdrop"]):not([class*="overlay"]), [id*="drawer"]:not([id*="backdrop"]):not([id*="Backdrop"]):not([id*="overlay"]) {' +
+        '    max-height: 100% !important;' +
+        '    box-sizing: border-box !important;' +
+        '  }' +
+        '  aside .sb-nav, aside nav, [class*="sidebar"] nav, [class*="sidebar"] [class*="nav-list"], [class*="sidebar"] [class*="menu"], [class*="drawer"]:not([class*="backdrop"]) nav, [class*="drawer"]:not([class*="backdrop"]) [class*="body"] {' +
+        '    min-height: 0 !important;' +
+        '    overflow-y: auto !important;' +
+        '    overflow-x: hidden !important;' +
+        '    -webkit-overflow-scrolling: touch !important;' +
+        '    touch-action: pan-y !important;' +
+        '    padding-bottom: 110px !important;' +
+        '  }' +
+        '}'
+      ));
+      (document.head || document.documentElement).appendChild(st);
+    } catch (e) {}
+  }
+
+  function fixSubmoduleSidebarsPx() {
+    try {
+      var winW = window.innerWidth || document.documentElement.clientWidth || 360;
+      var winH = window.innerHeight || document.documentElement.clientHeight || 560;
+      if (winW > 1024 || winH < 180) return;
+
+      injectSubmoduleSidebarScrollCssOnce();
+      var q = 'aside, [class*="sidebar"], [id*="sidebar"], [id*="Sidebar"], [class*="side-nav"], [class*="sidenav"], [class*="drawer"], [id*="drawer"], [id*="Drawer"]';
+      var nodes = document.querySelectorAll(q);
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (!el || el.nodeType !== 1 || isBackdropOrOverlayEl(el)) continue;
+        var cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
+        if (!cs || cs.display === 'none') continue;
+        var pos = cs.position;
+        if (pos !== 'fixed' && pos !== 'absolute') continue;
+        var rectW = el.offsetWidth || 0;
+        if (rectW < 120 || rectW > winW) continue;
+
+        el.style.top = '0px';
+        el.style.bottom = '0px';
+        el.style.height = winH + 'px';
+        el.style.maxHeight = winH + 'px';
+        el.style.boxSizing = 'border-box';
+
+        // Check if there is a dedicated inner scrollable nav/menu child inside a flex column sidebar
+        var innerNav = null;
+        var innerCands = el.querySelectorAll('nav, .sb-nav, .sidebar-nav, .nav-list, .menu-list, .drawer-body, .sidebar-body, [class*="nav-items"], [class*="menu-body"]');
+        for (var j = 0; j < innerCands.length; j++) {
+          var cand = innerCands[j];
+          if (cand && cand.parentElement === el) {
+            innerNav = cand;
+            break;
+          }
+        }
+
+        if (innerNav) {
+          var usedH = 0;
+          var kids = el.children;
+          for (var k = 0; k < kids.length; k++) {
+            if (kids[k] !== innerNav && kids[k].offsetHeight) {
+              usedH += kids[k].offsetHeight;
+            }
+          }
+          var navH = Math.max(180, winH - usedH - 6);
+          innerNav.style.height = navH + 'px';
+          innerNav.style.maxHeight = navH + 'px';
+          innerNav.style.minHeight = '0px';
+          innerNav.style.overflowY = 'auto';
+          innerNav.style.overflowX = 'hidden';
+          innerNav.style.webkitOverflowScrolling = 'touch';
+          innerNav.style.touchAction = 'pan-y';
+          innerNav.style.paddingBottom = '115px';
+          innerNav.style.boxSizing = 'border-box';
+        } else {
+          el.style.overflowY = 'auto';
+          el.style.overflowX = 'hidden';
+          el.style.webkitOverflowScrolling = 'touch';
+          el.style.touchAction = 'pan-y';
+          el.style.paddingBottom = '115px';
+        }
+      }
+    } catch (e) {}
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     // Only apply lightweight CSS theme classes at DOMContentLoaded so we NEVER interfere with module initState/initPortableApp/hydratePortableStorageOnBoot!
     applyTheme(currentPortalTheme, true);
@@ -1049,12 +1161,18 @@
       });
       observer.observe(document.body, { childList: true, subtree: true });
     }
+    fixSubmoduleSidebarsPx();
     postToParent('module_ready', { version: ctx.module_version, module_key: ctx.module_key, auto_save: autoSaveEnabled, is_master: isMasterAdminCtx });
   });
 
   window.addEventListener('load', function () {
     moduleFullyLoaded = true;
     setTimeout(function () { applyTheme(currentPortalTheme, false); }, 320);
+    setTimeout(fixSubmoduleSidebarsPx, 200);
+    setTimeout(fixSubmoduleSidebarsPx, 900);
+    window.addEventListener('resize', fixSubmoduleSidebarsPx);
+    window.addEventListener('orientationchange', function () { setTimeout(fixSubmoduleSidebarsPx, 240); });
+    document.addEventListener('click', function () { setTimeout(fixSubmoduleSidebarsPx, 90); setTimeout(fixSubmoduleSidebarsPx, 320); }, true);
     if (isMasterAdminCtx) {
       setTimeout(function () { runSafeMasterAdminEntry(false); }, 180);
       setTimeout(function () { runSafeMasterAdminEntry(true); }, 750);

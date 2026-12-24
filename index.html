@@ -10,7 +10,7 @@
   <style id="bootCriticalCss">
     html,body{margin:0;padding:0;height:100%;width:100%;overflow-x:hidden}
     .hidden{display:none!important}
-    #viewBoot.boot-splash{position:fixed;inset:0;width:100%;height:100%;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;margin:0;box-sizing:border-box;overflow:hidden;direction:rtl;background:radial-gradient(circle at 20% 20%,#312e81,transparent 45%),radial-gradient(circle at 80% 80%,#065f46,transparent 45%),#060b18;color:#f1f5f9;font-family:'Vazirmatn',Tahoma,'Segoe UI',system-ui,sans-serif!important;font-size:14px!important;line-height:1.5!important;opacity:1;transition:opacity 0.2s ease;contain:layout style paint}
+    #viewBoot.boot-splash{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;margin:0;box-sizing:border-box;overflow:hidden;direction:rtl;background:radial-gradient(circle at 20% 20%,#312e81,transparent 45%),radial-gradient(circle at 80% 80%,#065f46,transparent 45%),#060b18;color:#f1f5f9;font-family:'Vazirmatn',Tahoma,'Segoe UI',system-ui,sans-serif!important;font-size:14px!important;line-height:1.5!important;opacity:1;transition:opacity 0.2s ease;contain:layout style paint}
     #viewBoot.boot-font-fallback{font-family:Tahoma,'Segoe UI',system-ui,sans-serif!important}
     #viewBoot.is-fading{opacity:0;pointer-events:none}
     .boot-core{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:340px;opacity:0;transition:opacity 0.16s ease}
@@ -27,7 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=30240">
+  <link rel="stylesheet" href="assets/portal.css?v=30579">
   <style id="dashComboCriticalCss">
 /* =====================================================================
  * CENTRAL DASHBOARD GRAPHICAL ZERO-GAP SEGMENTED USER ACTION PILL
@@ -234,7 +234,9 @@
         <div id="authMaintNotice" class="alert alert-warn hidden">🛠️ سامانه در حال بروزرسانی است؛ فقط کد مدیریت پذیرفته می‌شود.</div>
         <div id="authAlert" class="alert hidden"></div>
 
-        <form id="formCodeLogin" onsubmit="Portal.handleCodeLogin(event)">
+        <form id="formCodeLogin" autocomplete="off" onsubmit="Portal.handleCodeLogin(event)">
+          <input type="text" name="fake_u_decoy" style="display:none" tabindex="-1" aria-hidden="true" autocomplete="username">
+          <input type="password" name="fake_p_decoy" style="display:none" tabindex="-1" aria-hidden="true" autocomplete="current-password">
           <div class="auth-hint" id="authLoginHint">
             🔑 کاربران با کد ملی و مدیریت با کد مدیریتی وارد می‌شوند.
           </div>
@@ -245,9 +247,15 @@
               <input
                 type="password"
                 id="accessCodeInput"
+                name="sm_access_once"
                 class="code-input"
                 required
-                autocomplete="off"
+                autocomplete="new-password"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                readonly
+                onfocus="this.removeAttribute('readonly')"
                 inputmode="text"
                 placeholder="••••••••••"
               >
@@ -261,14 +269,14 @@
         </form>
 
         <!-- Step 2: Optional Admin 2-Step Verification (Vault Password) -->
-        <form id="formAdmin2fa" class="hidden" onsubmit="Portal.handleAdmin2fa(event)">
+        <form id="formAdmin2fa" class="hidden" autocomplete="off" onsubmit="Portal.handleAdmin2fa(event)">
           <div class="sec-2fa-box">
             🛡️ تأیید دو مرحله‌ای مدیریت فعال است.<br>
             لطفاً <b>رمز دوم (رمز گاوصندوق)</b> را وارد کنید:
           </div>
           <div class="field" style="margin-bottom:13px">
             <label for="admin2faInput" style="text-align:center">رمز دوم امنیتی</label>
-            <input type="password" id="admin2faInput" class="code-input" required autocomplete="off" placeholder="••••••••">
+            <input type="password" id="admin2faInput" name="sm_2fa_once" class="code-input" required autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" placeholder="••••••••">
           </div>
           <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px">
             <button type="button" class="btn btn-soft" onclick="Portal.cancelAdmin2fa()">بازگشت</button>
@@ -2892,11 +2900,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=30240"></script>
-  <script src="assets/security-shield.js?v=30240"></script>
-  <script src="assets/student-importer.js?v=30240"></script>
-  <script src="assets/msg-center.js?v=30240"></script>
-  <script src="assets/portal.js?v=30240"></script>
+  <script src="config.js?v=30579"></script>
+  <script src="assets/security-shield.js?v=30579"></script>
+  <script src="assets/student-importer.js?v=30579"></script>
+  <script src="assets/msg-center.js?v=30579"></script>
+  <script src="assets/portal.js?v=30579"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 

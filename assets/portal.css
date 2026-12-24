@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 30240 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 30579 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -176,6 +176,7 @@ code {
 /* Boot Splash (Fixed Zero-Shift Layer — Harmonized with #bootCriticalCss) */
 .boot-splash {
   position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -440,6 +441,7 @@ code {
 .drawer-backdrop {
   display: none;
   position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   background: rgba(2, 6, 23, 0.56);
   backdrop-filter: blur(2px);
@@ -1072,6 +1074,7 @@ table.data-table tr:last-child td { border-bottom: none; }
 /* Modals (including In-App Print/PDF Preview Modal!) */
 .modal-backdrop {
   position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   background: rgba(2, 6, 23, 0.74);
   backdrop-filter: blur(4px);
@@ -4093,6 +4096,7 @@ body.ve-mode-on.ve-nav-free #rightSidebar .nav-item::after {
 /* Fullscreen Image Lightbox */
 .msg-lightbox {
   position: fixed;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   z-index: 180;
   background: rgba(2, 6, 23, 0.88);
@@ -5167,6 +5171,7 @@ body.module-fullscreen-active .viewport {
 }
 body.module-fullscreen-active #secModuleHost {
   position: fixed !important;
+  top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
   inset: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
@@ -5502,6 +5507,7 @@ body.mode-dark .prof-custom-box {
 /* Fullscreen Module Loading Overlay */
 .mod-load-overlay {
   position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   z-index: 70;
   background: var(--bg-mesh);
@@ -5542,6 +5548,7 @@ body.mode-dark .prof-custom-box {
 }
 .mod-load-spinner {
   position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   border-radius: 50%;
   border: 3.5px solid var(--border);
@@ -7368,5 +7375,78 @@ body.mode-dark .sm-cleanup-cnt.is-zero {
   }
   .ad-timing-strip {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+
+/* =====================================================================
+ * ANDROID 6 (GALAXY NOTE 4) & MOBILE SIDEBAR + FULLSCREEN MODULE SCROLL FIX
+ * ===================================================================== */
+body.module-fullscreen-active #secModuleHost {
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  height: 100vh !important;
+  height: var(--app-vh, 100vh) !important;
+  height: 100dvh !important;
+}
+body.module-fullscreen-active .module-iframe {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+body.mob-drawer-is-open #moduleIframe,
+body.mob-drawer-is-open iframe {
+  pointer-events: none !important;
+}
+@media screen and (max-width: 900px) {
+  .sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: auto !important;
+    height: 100% !important;
+    height: 100vh !important;
+    height: var(--app-vh, 100vh) !important;
+    height: 100dvh !important;
+    max-height: 100% !important;
+    max-height: var(--app-vh, 100vh) !important;
+    display: -webkit-box !important;
+    display: -webkit-flex !important;
+    display: flex !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-flex-direction: column !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  .sidebar .sb-profile {
+    -webkit-flex-shrink: 0 !important;
+    flex-shrink: 0 !important;
+  }
+  .sidebar .sb-nav {
+    -webkit-box-flex: 1 !important;
+    -webkit-flex: 1 1 0% !important;
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    overflow-y: scroll !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+    overscroll-behavior: contain !important;
+    padding-bottom: 120px !important;
+    padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box !important;
+  }
+  .sidebar .sb-nav .nav-item {
+    -webkit-flex-shrink: 0 !important;
+    flex-shrink: 0 !important;
+  }
+  .sidebar .sb-nav .nav-item:last-child {
+    margin-bottom: 36px !important;
   }
 }
