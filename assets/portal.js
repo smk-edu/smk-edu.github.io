@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '33173';
+  var HUB_FRONTEND_VERSION = '33174';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
@@ -1693,7 +1693,7 @@
   function normalizeAppTitle(raw, isCustom) {
     var s = String(raw || '').trim();
     if (!s) return 'سامانه جامع';
-    if (s === 'سامانه جامع هوشمند' || (!isCustom && LEGACY_APP_NAMES[s])) return 'سامانه جامع';
+    if (!isCustom && LEGACY_APP_NAMES[s]) return 'سامانه جامع';
     return s;
   }
 
@@ -1839,7 +1839,7 @@
     }
     if ($('stuHeroSub')) $('stuHeroSub').textContent = ap.student_welcome_sub || '';
     var rawHeroT = String(ap.admin_hero_title || '').trim();
-    var heroT = (!rawHeroT || rawHeroT === 'داشبورد مرکزی سامانه جامع هوشمند' || rawHeroT === 'داشبورد مرکزی سامانه هوشمند' || rawHeroT === 'داشبورد مرکزی سامانه جامع') ? 'داشبورد مرکزی' : rawHeroT;
+    var heroT = (!rawHeroT || (!ap.app_name_custom && (rawHeroT === 'داشبورد مرکزی سامانه جامع هوشمند' || rawHeroT === 'داشبورد مرکزی سامانه هوشمند' || rawHeroT === 'داشبورد مرکزی سامانه جامع'))) ? 'داشبورد مرکزی' : rawHeroT;
     ap.admin_hero_title = heroT;
     if ($('admHeroTitle')) $('admHeroTitle').textContent = heroT;
     if ($('admHeroSub')) $('admHeroSub').textContent = ap.admin_hero_sub || '';
@@ -12268,7 +12268,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v33173_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v33174_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
