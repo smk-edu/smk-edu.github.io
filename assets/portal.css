@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 34564 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 34693 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -8461,4 +8461,22 @@ body.mob-drawer-is-open iframe {
   .sbd-macro-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+
+/* =====================================================================
+ * CLEAR MODULE VERSION DETECTION HINT (LIGHT / EYE-CARE / DARK)
+ * ===================================================================== */
+.mod-ver-hint {
+  font-size: 0.74em;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 4px;
+  font-weight: 700;
+}
+.mod-ver-hint.is-auto {
+  color: var(--emerald);
+}
+.mod-ver-hint.is-manual {
+  color: var(--accent-fg);
 }

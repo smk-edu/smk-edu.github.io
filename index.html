@@ -27,7 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=34564">
+  <link rel="stylesheet" href="assets/portal.css?v=34693">
   <style id="dashComboCriticalCss">
 /* =====================================================================
  * CENTRAL DASHBOARD GRAPHICAL ZERO-GAP SEGMENTED USER ACTION PILL
@@ -1116,7 +1116,7 @@
               </div>
               <div class="grid-2" style="margin-bottom:10px">
                 <div class="field"><label>ترتیب نمایش در منو</label><input type="number" id="newModOrder" value="1" min="1" max="99"></div>
-                <div class="field"><label>نسخه اولیه</label><input type="text" id="newModVer" placeholder="با انتخاب فایل خودکار پر می‌شود (مثلاً v34.5)"></div>
+                <div class="field"><label>شماره نسخه (خودکار)</label><input type="text" id="newModVer" placeholder="با انتخاب فایل خودکار پر می‌شود" oninput="Portal.onModVersionInput('new')"><div id="newModVerHint" class="mod-ver-hint">از نام فایل یا تعداد واقعی خطوط فایل محاسبه می‌شود</div></div>
               </div>
               <div style="margin-bottom:10px;font-size:0.9em;font-weight:700">
                 <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="newModHasAdm" checked> دارای نمای مدیریت مجزا</label>
@@ -1141,7 +1141,7 @@
             <form onsubmit="Portal.uploadModuleToVault(event)" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px">
               <div class="grid-3" style="margin-bottom:10px">
                 <div class="field"><label>سامانه مقصد</label><select id="upModKey" required onchange="Portal.syncUpdateModShortTitle()"></select></div>
-                <div class="field"><label>شماره نسخه</label><input type="text" id="upModVer" placeholder="v41.6 یا v34.2"></div>
+                <div class="field"><label>شماره نسخه جدید (خودکار)</label><input type="text" id="upModVer" placeholder="با انتخاب فایل خودکار پر می‌شود" oninput="Portal.onModVersionInput('up')"><div id="upModVerHint" class="mod-ver-hint">نسخه فعلی: — • پس از انتخاب فایل، نسخه دقیق خودکار محاسبه می‌شود</div></div>
                 <div class="field">
                   <label>رمز اختصاصی گاوصندوق <span class="req">*</span></label>
                   <div class="pw-wrap">
@@ -1390,7 +1390,7 @@
                         <option value="info">آبی</option><option value="ok">سبز</option><option value="warn">نارنجی</option><option value="err">قرمز</option>
                       </select>
                     </div>
-                    <div class="field"><label>شماره پچ</label><input type="text" id="hpVer" placeholder="7.0.1"></div>
+                    <div class="field"><label>برچسب پچ (اختیاری)</label><input type="text" id="hpVer" placeholder="اختیاری — در صورت خالی بودن تاریخ ثبت می‌شود"></div>
                   </div>
                   <div class="field" style="margin-bottom:9px"><label>CSS سفارشی (اختیاری)</label><textarea id="hpCss" rows="2" dir="ltr" placeholder="/* custom css */"></textarea></div>
                   <label style="display:flex;align-items:center;gap:7px;font-size:0.88em;font-weight:800;margin-bottom:9px;color:var(--amber);cursor:pointer">
@@ -2627,7 +2627,7 @@
         </div>
         <div class="grid-2" style="margin-bottom:10px">
           <div class="field"><label>ترتیب نمایش در منو</label><input type="number" id="em_order" value="1" min="1" max="99"></div>
-          <div class="field"><label>شماره نسخه</label><input type="text" id="em_version" placeholder="مثلاً v34"></div>
+          <div class="field"><label>شماره نسخه</label><input type="text" id="em_version" placeholder="نسخه فعلی یا خودکار از فایل جدید" oninput="Portal.onModVersionInput('edit')"><div id="emVerHint" class="mod-ver-hint">نسخه ثبت‌شده فعلی در سرور</div></div>
         </div>
 
         <div class="grid-2" style="margin-bottom:10px">
@@ -3338,11 +3338,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=34564"></script>
-  <script src="assets/security-shield.js?v=34564"></script>
-  <script src="assets/student-importer.js?v=34564"></script>
-  <script src="assets/msg-center.js?v=34564"></script>
-  <script src="assets/portal.js?v=34564"></script>
+  <script src="config.js?v=34693"></script>
+  <script src="assets/security-shield.js?v=34693"></script>
+  <script src="assets/student-importer.js?v=34693"></script>
+  <script src="assets/msg-center.js?v=34693"></script>
+  <script src="assets/portal.js?v=34693"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 
