@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '33174';
+  var HUB_FRONTEND_VERSION = '34564';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
@@ -245,6 +245,8 @@
     portalConfig: { auto_save_enabled: true },
     autoSaveEnabled: true,
     cloudSpace: null,
+    storageBreakdown: null,
+    sbdActiveTab: 'modules',
     cleanupCounts: null,
     onlinePresence: null,
     presenceTimer: null,
@@ -1540,18 +1542,138 @@
     }
   }
 
+  function formatStorageKbFa(kb) {
+    var k = Math.max(0, Number(kb || 0));
+    if (k === 0) return '۰ KB';
+    if (k >= 1024 * 1024) {
+      var gb = k / (1024 * 1024);
+      var gbStr = (gb >= 100) ? String(Math.round(gb)) : String(Math.round(gb * 100) / 100);
+      return toFa(gbStr) + ' GB';
+    }
+    if (k >= 1024) {
+      var mb = k / 1024;
+      var mbStr = (mb >= 100) ? String(Math.round(mb)) : String(Math.round(mb * 10) / 10);
+      return toFa(mbStr) + ' MB';
+    }
+    var kbStr = (k >= 100) ? String(Math.round(k)) : String(Math.round(k * 10) / 10);
+    return toFa(kbStr) + ' KB';
+  }
+
   function renderCloudSpaceMetrics(cs) {
     if (!cs) return;
     state.cloudSpace = cs;
+    var modKb = Number(cs.modules_kb || 0);
+    var recKb = Number(cs.records_kb || 0);
+    var bakKb = Number(cs.backups_kb || 0);
     var msgKb = Number(cs.messages_kb || 0);
-    var totalKb = Math.round(((cs.modules_kb || 0) + (cs.records_kb || 0) + (cs.backups_kb || 0) + msgKb) * 10) / 10;
-    if ($('cmModKb')) $('cmModKb').textContent = Portal.formatSizeKbFa(cs.modules_kb || 0);
-    if ($('cmRecInfo')) $('cmRecInfo').textContent = toFa(cs.records_count || 0) + ' (' + Portal.formatSizeKbFa(cs.records_kb || 0) + ')';
+    var othKb = Number(cs.other_kb || 0);
+    var othPlusBakKb = Math.round((bakKb + othKb) * 10) / 10;
+
+    var usedKb = (cs.used_kb !== undefined && Number(cs.used_kb) > 0)
+      ? Number(cs.used_kb)
+      : Math.round((modKb + recKb + bakKb + msgKb + othKb) * 10) / 10;
+    var quotaKb = (cs.quota_kb !== undefined && Number(cs.quota_kb) > 0)
+      ? Number(cs.quota_kb)
+      : (500 * 1024);
+    var freeKb = (cs.free_kb !== undefined)
+      ? Math.max(0, Number(cs.free_kb))
+      : Math.max(0, quotaKb - usedKb);
+    var usedPct = (cs.used_pct !== undefined)
+      ? Math.min(100, Math.max(0, Number(cs.used_pct)))
+      : (quotaKb > 0 ? Math.min(100, Math.round((usedKb / quotaKb) * 1000) / 10) : 0);
+
+    var usedStr = formatStorageKbFa(usedKb);
+    var quotaStr = formatStorageKbFa(quotaKb);
+    var freeStr = formatStorageKbFa(freeKb);
+    var pctStr = toFa(usedPct) + '٪';
+    var pctTone = (usedPct >= 88) ? 'pill-rose' : ((usedPct >= 68) ? 'pill-amber' : 'pill-green');
+    var pctStatusLbl = (usedPct >= 88) ? 'هشدار تکمیل فضا!' : ((usedPct >= 68) ? 'مصرف متوسط به بالا' : 'وضعیت عالی و آزاد ✓');
+    var quotaLbl = String(cs.quota_label || 'فضای سرور');
+
+    // Existing 6 metric boxes + KPI
+    if ($('cmModKb')) $('cmModKb').textContent = formatStorageKbFa(modKb);
+    if ($('cmRecInfo')) $('cmRecInfo').textContent = toFa(cs.records_count || 0) + ' (' + formatStorageKbFa(recKb) + ')';
     if ($('cmRpCnt')) $('cmRpCnt').textContent = toFa(cs.restore_points_count || 0) + ' نسخه';
-    if ($('cmMsgKb')) $('cmMsgKb').textContent = msgKb > 0 ? Portal.formatSizeKbFa(msgKb) : '۰ KB';
+    if ($('cmMsgKb')) $('cmMsgKb').textContent = msgKb > 0 ? formatStorageKbFa(msgKb) : '۰ KB';
     if ($('cmPingMs')) $('cmPingMs').textContent = toFa(state.lastLatencyMs || 0) + ' ms';
     if ($('cmLastSync')) $('cmLastSync').textContent = cs.last_sync_at || 'هم‌اکنون';
-    if ($('hubCloudTotalKb')) $('hubCloudTotalKb').textContent = toFa(totalKb) + ' KB';
+    if ($('hubCloudTotalKb')) $('hubCloudTotalKb').textContent = usedStr + ' / ' + quotaStr;
+
+    // Stacked bar segment widths (% of total server quota, with tiny visible sliver if > 0)
+    var toSegW = function (kVal) {
+      if (kVal <= 0 || quotaKb <= 0) return 0;
+      var p = (kVal / quotaKb) * 100;
+      return Math.max(0.4, Math.min(100, Math.round(p * 100) / 100));
+    };
+    var wMod = toSegW(modKb);
+    var wRec = toSegW(recKb);
+    var wMsg = toSegW(msgKb);
+    var wOth = toSegW(othPlusBakKb);
+    var wSum = wMod + wRec + wMsg + wOth;
+    if (wSum > 100) {
+      var ratio = 100 / wSum;
+      wMod *= ratio; wRec *= ratio; wMsg *= ratio; wOth *= ratio;
+    }
+
+    // 1. Dashboard Cloud Quota Box
+    if ($('dashQuotaUsedTxt')) $('dashQuotaUsedTxt').textContent = usedStr;
+    if ($('dashQuotaTotalTxt')) $('dashQuotaTotalTxt').textContent = quotaStr;
+    if ($('dashQuotaSrcPill')) $('dashQuotaSrcPill').textContent = quotaLbl;
+    if ($('dashQuotaFreeTxt')) $('dashQuotaFreeTxt').textContent = 'آزاد: ' + freeStr;
+    if ($('dashQuotaPctPill')) {
+      $('dashQuotaPctPill').textContent = pctStr + ' مصرف‌شده';
+      $('dashQuotaPctPill').className = 'pill ' + pctTone;
+    }
+    if ($('dashQSegMod')) $('dashQSegMod').style.width = wMod + '%';
+    if ($('dashQSegRec')) $('dashQSegRec').style.width = wRec + '%';
+    if ($('dashQSegMsg')) $('dashQSegMsg').style.width = wMsg + '%';
+    if ($('dashQSegOth')) $('dashQSegOth').style.width = wOth + '%';
+    if ($('dashQLegMod')) $('dashQLegMod').textContent = formatStorageKbFa(modKb);
+    if ($('dashQLegRec')) $('dashQLegRec').textContent = formatStorageKbFa(recKb);
+    if ($('dashQLegMsg')) $('dashQLegMsg').textContent = formatStorageKbFa(msgKb);
+    if ($('dashQLegOth')) $('dashQLegOth').textContent = formatStorageKbFa(othPlusBakKb);
+
+    // 2. Hub Update Detailed Quota Panel
+    if ($('hubQuotaProviderSub')) {
+      var pSub = (cs.provider || 'سرور ابری') + ' • ' + quotaLbl;
+      if (cs.physical_db_kb && Number(cs.physical_db_kb) > 0) {
+        pSub += ' • حجم فایل دیتابیس: ' + formatStorageKbFa(cs.physical_db_kb);
+      }
+      $('hubQuotaProviderSub').textContent = pSub;
+    }
+    if ($('hubQuotaPctPill')) {
+      $('hubQuotaPctPill').textContent = pctStr + ' مصرف‌شده';
+      $('hubQuotaPctPill').className = 'pill ' + pctTone;
+    }
+    if ($('hubStorUsedVal')) $('hubStorUsedVal').textContent = usedStr;
+    if ($('hubStorUsedSub')) $('hubStorUsedSub').textContent = toFa(cs.modules_count || 0) + ' سامانه • ' + toFa(cs.records_count || 0) + ' پرونده';
+    if ($('hubStorQuotaVal')) $('hubStorQuotaVal').textContent = quotaStr;
+    if ($('hubStorQuotaSub')) $('hubStorQuotaSub').textContent = quotaLbl;
+    if ($('hubStorFreeVal')) $('hubStorFreeVal').textContent = freeStr;
+    if ($('hubStorFreeSub')) $('hubStorFreeSub').textContent = toFa(Math.max(0, Math.round((100 - usedPct) * 10) / 10)) + '٪ فضای خالی';
+    if ($('hubStorPctVal')) $('hubStorPctVal').textContent = pctStr;
+    if ($('hubStorPctSub')) $('hubStorPctSub').textContent = pctStatusLbl;
+
+    if ($('hubQSegMod')) $('hubQSegMod').style.width = wMod + '%';
+    if ($('hubQSegRec')) $('hubQSegRec').style.width = wRec + '%';
+    if ($('hubQSegMsg')) $('hubQSegMsg').style.width = wMsg + '%';
+    if ($('hubQSegOth')) $('hubQSegOth').style.width = wOth + '%';
+    if ($('hubQLegMod')) $('hubQLegMod').textContent = formatStorageKbFa(modKb);
+    if ($('hubQLegRec')) $('hubQLegRec').textContent = formatStorageKbFa(recKb);
+    if ($('hubQLegMsg')) $('hubQLegMsg').textContent = formatStorageKbFa(msgKb);
+    if ($('hubQLegOth')) $('hubQLegOth').textContent = formatStorageKbFa(othPlusBakKb);
+
+    // Sync custom quota input & active preset pill
+    var curCustMb = Number(cs.custom_quota_mb || 0);
+    var inpMb = $('hubQuotaInputMb');
+    if (inpMb && document.activeElement !== inpMb) {
+      inpMb.value = curCustMb > 0 ? String(curCustMb) : '';
+    }
+    var pBtns = document.querySelectorAll('#hubQuotaPresets .cq-preset-btn');
+    for (var i = 0; i < pBtns.length; i++) {
+      var bMb = Number(pBtns[i].getAttribute('data-mb') || 0);
+      pBtns[i].classList.toggle('active', bMb === curCustMb);
+    }
   }
 
   // =================================================================
@@ -2273,6 +2395,9 @@
     cmModalIcon: 1, cmModalTitle: 1, cmModalDesc: 1, cmConfirmCheckText: 1, btnCmModalConfirm: 1,
     kpiStuOnlineSub: 1, onlLiveWindowBadge: 1, onlStudentsCountPill: 1, onlSubAdminsCountPill: 1, adModalAvatar: 1, adModalTitle: 1, adModalSub: 1, adOnlinePill: 1, adStatLoginOut: 1, adStatVisits: 1, adStatUniqueSec: 1, adStatActiveDays: 1, adSecCountPill: 1, adTimelineCountPill: 1,
     aiHealthGeneratedAt: 1, aiHealthGradePill: 1, aiHealthScoreVal: 1, aiHealthSummaryTxt: 1, aiPilSecVal: 1, aiPilSecSub: 1, aiPilEngVal: 1, aiPilEngSub: 1, aiPilMsgVal: 1, aiPilMsgSub: 1, aiPilSysVal: 1, aiPilSysSub: 1, aiInsightsCountPill: 1, aiAtRiskCountPill: 1, aiTopUsersCountPill: 1, aiSecStatusPill: 1, aiPeakHourSub: 1, aiGlobalCfgBadge: 1, aiHeroEyebrow: 1,
+    dashQuotaUsedTxt: 1, dashQuotaTotalTxt: 1, dashQuotaSrcPill: 1, dashQuotaFreeTxt: 1, dashQuotaPctPill: 1, dashQLegMod: 1, dashQLegRec: 1, dashQLegMsg: 1, dashQLegOth: 1,
+    hubQuotaProviderSub: 1, hubQuotaPctPill: 1, hubStorUsedVal: 1, hubStorUsedSub: 1, hubStorQuotaVal: 1, hubStorQuotaSub: 1, hubStorFreeVal: 1, hubStorFreeSub: 1, hubStorPctVal: 1, hubStorPctSub: 1, hubQLegMod: 1, hubQLegRec: 1, hubQLegMsg: 1, hubQLegOth: 1,
+    sbdUpdatedSub: 1, sbdMacCoreVal: 1, sbdMacCoreSub: 1, sbdMacDataVal: 1, sbdMacDataSub: 1, sbdMacMsgVal: 1, sbdMacMsgSub: 1, sbdMacBakVal: 1, sbdMacBakSub: 1, sbdMacSysVal: 1, sbdMacSysSub: 1,
     newModDropIcon: 1, newModDropTitle: 1, newModDropSub: 1, newModDropBadge: 1, newModKeyHint: 1,
     upModDropIcon: 1, upModDropTitle: 1, upModDropSub: 1, upModDropBadge: 1,
     emFileDropIcon: 1, emFileDropTitle: 1, emFileDropSub: 1, emFileDropBadge: 1,
@@ -3976,6 +4101,7 @@
           state.adminStudentsLoaded = false;
           state.adminOverviewLoaded = false;
       state.aiIntelligenceData = null;
+      state.storageBreakdown = null;
           state.pendingPostBootAdminModule = escModKey;
           if ($('moduleIframe')) {
             $('moduleIframe').onload = null;
@@ -5291,6 +5417,7 @@
         $('secAdmHubUpdate').classList.remove('hidden');
         syncAutoSaveUi();
         if (!state.adminOverviewLoaded) Portal.loadAdminOverview();
+        Portal.loadStorageBreakdown(false);
       } else if (tab === 'security') {
         $('secAdmSecurity').classList.remove('hidden');
         Portal.populateSecurityForm();
@@ -5326,6 +5453,309 @@
       }).catch(function () {
         state.autoSaveEnabled = prev;
         syncAutoSaveUi();
+      });
+    },
+
+    openStorageBreakdownView: function () {
+      Portal.showAdminTab('hubupdate');
+      setTimeout(function () {
+        var el = $('hubStorageBreakdownCard');
+        if (el && el.scrollIntoView) {
+          try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+        }
+      }, 120);
+    },
+
+    setStorageBreakdownTab: function (tabKey) {
+      state.sbdActiveTab = tabKey || 'modules';
+      var btns = document.querySelectorAll('#sbdTabsRow .sbd-tab-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', btns[i].getAttribute('data-sbdt') === state.sbdActiveTab);
+      }
+      var panes = ['modules', 'sections', 'users', 'backups'];
+      for (var p = 0; p < panes.length; p++) {
+        var el = $('sbdPane_' + panes[p]);
+        if (el) el.classList.toggle('hidden', panes[p] !== state.sbdActiveTab);
+      }
+    },
+
+    loadStorageBreakdown: function (showDoneToast) {
+      if (!hasAdmPerm('tab_hubupdate') && !hasAdmPerm('dash_cloud_card')) return;
+      hideAlert('sbdAlert');
+      if ($('sbdLoadingBox') && !state.storageBreakdown) $('sbdLoadingBox').classList.remove('hidden');
+      if ($('sbdBody') && !state.storageBreakdown) $('sbdBody').classList.add('hidden');
+      vaultCall('admin_storage_breakdown', {}).then(function (res) {
+        if ($('sbdLoadingBox')) $('sbdLoadingBox').classList.add('hidden');
+        if (!res || !res.ok || !res.breakdown) {
+          showAlert('sbdAlert', (res && res.error) || 'خطا در محاسبه تفکیک فضای سرور.', 'err');
+          return;
+        }
+        state.storageBreakdown = res.breakdown;
+        if ($('sbdBody')) $('sbdBody').classList.remove('hidden');
+        Portal.renderStorageBreakdown(res.breakdown);
+        if (showDoneToast) showToast('تفکیک دقیق فضای سرور بروزرسانی شد.', 'ok', 2200);
+      }).catch(function () {
+        if ($('sbdLoadingBox')) $('sbdLoadingBox').classList.add('hidden');
+        showAlert('sbdAlert', 'خطا در ارتباط با سرور.', 'err');
+      });
+    },
+
+    renderStorageBreakdown: function (bd) {
+      if (!bd) return;
+      var t = bd.totals || {};
+      var fmtB = function (b) {
+        var n = Math.max(0, Number(b || 0));
+        if (n === 0) return '۰ B';
+        if (n < 1024) return toFa(Math.round(n)) + ' B';
+        return formatStorageKbFa(n / 1024);
+      };
+      var totAll = Math.max(1, Number(t.total_stored_bytes || 0));
+      var pctS = function (b) { return toFa(Math.round((Number(b || 0) / totAll) * 1000) / 10) + '٪'; };
+
+      if ($('sbdUpdatedSub')) {
+        $('sbdUpdatedSub').textContent =
+          'جمع دقیق فضای ذخیره‌شده در سرور: ' + fmtB(t.total_stored_bytes || 0) +
+          ' از ' + fmtB(t.quota_bytes || 0) +
+          ' (' + toFa(t.used_pct || 0) + '٪) • بروزرسانی: ' + (bd.generated_at || '—');
+      }
+
+      // 5 Macro Cards
+      if ($('sbdMacCoreVal')) $('sbdMacCoreVal').textContent = fmtB(t.core_stored_bytes || 0);
+      if ($('sbdMacCoreSub')) $('sbdMacCoreSub').textContent = pctS(t.core_stored_bytes) + ' • خام HTML: ' + fmtB(t.core_orig_bytes || 0);
+      if ($('sbdMacDataVal')) $('sbdMacDataVal').textContent = fmtB(t.uploaded_data_bytes || 0);
+      if ($('sbdMacDataSub')) $('sbdMacDataSub').textContent = pctS(t.uploaded_data_bytes) + ' • کاربر: ' + fmtB(t.user_records_bytes || 0) + ' | مدیر: ' + fmtB(t.admin_data_bytes || 0);
+      if ($('sbdMacMsgVal'))  $('sbdMacMsgVal').textContent  = fmtB(t.messages_bytes || 0);
+      var md = bd.messages_detail || {};
+      if ($('sbdMacMsgSub'))  $('sbdMacMsgSub').textContent  = pctS(t.messages_bytes) + ' • ' + toFa(md.total_messages || 0) + ' پیام';
+      if ($('sbdMacBakVal'))  $('sbdMacBakVal').textContent  = fmtB(t.backups_bytes || 0);
+      if ($('sbdMacBakSub'))  $('sbdMacBakSub').textContent  = pctS(t.backups_bytes) + ' • ' + toFa((bd.restore_points || []).length) + ' نسخه';
+      if ($('sbdMacSysVal'))  $('sbdMacSysVal').textContent  = fmtB(t.system_bytes || 0);
+      if ($('sbdMacSysSub'))  $('sbdMacSysSub').textContent  = pctS(t.system_bytes) + (Number(t.db_overhead_bytes || 0) > 0 ? (' (شامل سربار DB)') : '');
+
+      // Pane 1: Per-Sub-Module Breakdown
+      var mods = Array.isArray(bd.by_module) ? bd.by_module : [];
+      var mBox = $('sbdModulesList');
+      if (mBox) {
+        if (!mods.length) {
+          mBox.innerHTML = '<div class="onl-empty-txt" style="padding:14px;text-align:center">هنوز زیرسامانه‌ای متصل نشده است.</div>';
+        } else {
+          var mHtml = '';
+          for (var i = 0; i < mods.length; i++) {
+            var m = mods[i];
+            var mtot = Math.max(1, Number(m.total_stored_bytes || 0));
+            var wCore = Math.round((Number(m.core_stored_bytes || 0) / mtot) * 1000) / 10;
+            var wUp   = Math.round((Number(m.uploaded_data_bytes || 0) / mtot) * 1000) / 10;
+            var wBak  = Math.max(0, Math.round((100 - wCore - wUp) * 10) / 10);
+            mHtml +=
+              '<div class="sbd-mod-item">' +
+                '<div class="sbd-mod-hdr">' +
+                  '<div class="sbd-mod-title">' +
+                    '<span>' + escHtml((m.icon || '🧩') + ' ' + (m.title || m.module_key)) + '</span>' +
+                    '<span class="pill" style="font-size:0.74em;background:var(--surface-2)">' + escHtml(m.version || '—') + '</span>' +
+                    (m.enabled ? '<span class="pill pill-green" style="font-size:0.72em">فعال</span>' : '<span class="pill pill-rose" style="font-size:0.72em">مخفی</span>') +
+                  '</div>' +
+                  '<div class="sbd-mod-total">' +
+                    '<span dir="ltr">' + escHtml(fmtB(m.total_stored_bytes)) + '</span>' +
+                    '<span class="pill pill-indigo" style="font-size:0.76em">' + toFa(m.share_pct || 0) + '٪ کل فضا</span>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="cloud-quota-track" style="height:8px;margin-bottom:2px">' +
+                  '<div class="cq-seg is-mod" style="width:' + wCore + '%" title="خود سامانه: ' + escHtml(fmtB(m.core_stored_bytes)) + '"></div>' +
+                  '<div class="cq-seg is-rec" style="width:' + wUp + '%" title="اطلاعات بارگذاری‌شده: ' + escHtml(fmtB(m.uploaded_data_bytes)) + '"></div>' +
+                  '<div class="cq-seg is-oth" style="width:' + wBak + '%" title="بکاپ قبلی: ' + escHtml(fmtB(m.backup_bytes)) + '"></div>' +
+                '</div>' +
+                '<div class="sbd-chips-row">' +
+                  '<span class="sbd-chip is-core">🧩 خود سامانه: <b dir="ltr">' + escHtml(fmtB(m.core_stored_bytes)) + '</b> <span style="opacity:0.75">(خام: ' + escHtml(fmtB(m.core_orig_bytes)) + ')</span></span>' +
+                  '<span class="sbd-chip is-data">👤 داده کاربران: <b dir="ltr">' + escHtml(fmtB(m.user_data_bytes)) + '</b> (' + toFa(m.user_records_count || 0) + ' پرونده)</span>' +
+                  '<span class="sbd-chip is-data">🛡️ اطلاعات مدیریت: <b dir="ltr">' + escHtml(fmtB(m.admin_data_bytes)) + '</b></span>' +
+                  (Number(m.preview_bytes || 0) > 0 ? ('<span class="sbd-chip is-data">🧪 تست پیش‌نمایش: <b dir="ltr">' + escHtml(fmtB(m.preview_bytes)) + '</b></span>') : '') +
+                  (Number(m.backup_bytes || 0) > 0 ? ('<span class="sbd-chip is-bak">⏪ بکاپ قبلی: <b dir="ltr">' + escHtml(fmtB(m.backup_bytes)) + '</b> (' + toFa(m.restore_points_count || 0) + ' نسخه)</span>') : '') +
+                '</div>' +
+              '</div>';
+          }
+          mBox.innerHTML = mHtml;
+        }
+      }
+
+      // Pane 2: Messages Detail + Other Server Sections
+      var msgBox = $('sbdMessagesDetailBox');
+      if (msgBox) {
+        var mTot = Math.max(1, Number(md.total_stored_bytes || 0));
+        var mAudW = Math.round((Number(md.audio_bytes || 0) / mTot) * 1000) / 10;
+        var mImgW = Math.round((Number(md.image_bytes || 0) / mTot) * 1000) / 10;
+        var mTxtW = Math.max(0, Math.round((100 - mAudW - mImgW) * 10) / 10);
+        msgBox.innerHTML =
+          '<div class="sbd-sec-top" style="margin-bottom:6px">' +
+            '<div><span class="sbd-sec-name">💬 صندوق پیام‌های کاربران (تفکیک کامل)</span><div class="sbd-sec-sub">' + toFa(md.total_messages || 0) + ' پیام ثبت‌شده در سرور • سهم از کل فضای سرور: <b>' + toFa(md.share_pct || 0) + '٪</b></div></div>' +
+            '<div style="display:flex;align-items:center;gap:6px"><b dir="ltr">' + escHtml(fmtB(md.total_stored_bytes || 0)) + '</b>' +
+              (hasAdmPerm('tab_messages') ? '<button type="button" class="btn btn-soft btn-sm" style="padding:3px 8px;min-height:0;font-size:0.76em" onclick="Portal.showAdminTab(\'messages\')">مدیریت پیام‌ها ←</button>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="cloud-quota-track" style="height:8px;margin-bottom:7px">' +
+            '<div class="cq-seg is-msg" style="width:' + mAudW + '%"></div>' +
+            '<div class="cq-seg is-rec" style="width:' + mImgW + '%"></div>' +
+            '<div class="cq-seg is-mod" style="width:' + mTxtW + '%"></div>' +
+          '</div>' +
+          '<div class="sbd-chips-row">' +
+            '<span class="sbd-chip">🎙️ ویس و صوت: <b dir="ltr">' + escHtml(fmtB(md.audio_bytes || 0)) + '</b> (' + toFa(md.audio_count || 0) + ' پیام)</span>' +
+            '<span class="sbd-chip">🖼️ تصاویر پیوست: <b dir="ltr">' + escHtml(fmtB(md.image_bytes || 0)) + '</b> (' + toFa(md.image_count || 0) + ' پیام)</span>' +
+            '<span class="sbd-chip">📝 متن گفتگوها و فهرست: <b dir="ltr">' + escHtml(fmtB(md.text_bytes || 0)) + '</b></span>' +
+          '</div>';
+      }
+
+      var oList = Array.isArray(bd.other_sections) ? bd.other_sections : [];
+      var oBox = $('sbdOtherSectionsList');
+      if (oBox) {
+        var oHtml = '';
+        for (var oi = 0; oi < oList.length; oi++) {
+          var os = oList[oi];
+          oHtml +=
+            '<div class="sbd-sec-row">' +
+              '<div class="sbd-sec-top">' +
+                '<div><div class="sbd-sec-name">' + escHtml((os.icon || '📦') + ' ' + (os.title || '')) + '</div><div class="sbd-sec-sub">' + escHtml(os.sub || '') + '</div></div>' +
+                '<div style="display:flex;align-items:center;gap:6px"><b dir="ltr">' + escHtml(fmtB(os.bytes || 0)) + '</b><span class="pill pill-indigo" style="font-size:0.74em">' + toFa(os.share_pct || 0) + '٪</span></div>' +
+              '</div>' +
+              '<div class="ai-bar-track"><div class="ai-bar-fill is-indigo" style="width:' + Math.min(100, Number(os.share_pct || 0)) + '%"></div></div>' +
+            '</div>';
+        }
+        oBox.innerHTML = oHtml;
+      }
+
+      // Pane 3: Top Heavy Users
+      var uList = Array.isArray(bd.top_users) ? bd.top_users : [];
+      var uBox = $('sbdTopUsersList');
+      if (uBox) {
+        if (!uList.length) {
+          uBox.innerHTML = '<div class="onl-empty-txt" style="padding:14px;text-align:center">هنوز داده‌ای توسط کاربران ذخیره نشده است.</div>';
+        } else {
+          var uHtml = '';
+          for (var ui = 0; ui < uList.length; ui++) {
+            var u = uList[ui];
+            uHtml +=
+              '<div class="ai-row-card" style="background:var(--surface)">' +
+                '<div class="ai-row-main">' +
+                  '<div class="ai-row-title">' +
+                    '<span>' + toFa(ui + 1) + '. ' + escHtml(u.name) + '</span>' +
+                    '<span class="pill pill-indigo" style="font-size:0.76em" dir="ltr">' + escHtml(fmtB(u.total_bytes)) + '</span>' +
+                    '<span class="pill" style="font-size:0.72em;background:var(--surface-2)">' + toFa(u.share_pct || 0) + '٪</span>' +
+                  '</div>' +
+                  '<div class="ai-row-sub">بیشترین مصرف: <b>' + escHtml(u.top_module_label || '—') + '</b> (' + escHtml(fmtB(u.top_module_bytes || 0)) + ') • ' + toFa(u.records_count || 0) + ' پرونده سامانه • پروفایل: ' + escHtml(fmtB(u.profile_bytes || 0)) + (u.school ? (' • 🏫 ' + escHtml(u.school)) : '') + '</div>' +
+                '</div>' +
+                '<div class="ai-row-actions">' +
+                  '<button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openActivityDossier(\'student\', ' + Number(u.id) + ')">📊 پرونده</button>' +
+                '</div>' +
+              '</div>';
+          }
+          uBox.innerHTML = uHtml;
+        }
+      }
+
+      // Pane 4: Stored Restore Points
+      var bList = Array.isArray(bd.restore_points) ? bd.restore_points : [];
+      var bBox = $('sbdBackupsList');
+      if (bBox) {
+        if (!bList.length) {
+          bBox.innerHTML = '<div class="onl-empty-txt" style="padding:14px;text-align:center">هیچ نقطه بازیابی قدیمی در سرور اشغال فضا نکرده است ✓</div>';
+        } else {
+          var bHtml = '';
+          if (isMasterUser() || hasAdmPerm('mod_rollback') || hasAdmPerm('mod_update_core')) {
+            bHtml += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">' +
+              '<span style="font-size:0.78em;color:var(--muted)">با حذف نقاط بازیابی قدیمی می‌توانید بدون آسیب به سامانه‌های فعلی، فضا آزاد کنید.</span>' +
+              '<button type="button" class="btn btn-amber btn-sm" onclick="Portal.runTargetedCleanup(\'restore_points\')">🧹 پاکسازی همه نقاط بازیابی</button>' +
+            '</div>';
+          }
+          for (var bi = 0; bi < bList.length; bi++) {
+            var rp = bList[bi];
+            bHtml +=
+              '<div class="ai-row-card" style="background:var(--surface)">' +
+                '<div class="ai-row-main">' +
+                  '<div class="ai-row-title"><span>' + escHtml((rp.module_icon || '⏪') + ' ' + (rp.module_title || rp.module_key)) + '</span><span class="pill pill-amber" style="font-size:0.74em">' + escHtml(rp.version || '') + '</span></div>' +
+                  '<div class="ai-row-sub">تاریخ: ' + escHtml(rp.created_at || '—') + ' • فایل خام: ' + escHtml(fmtB(rp.orig_bytes || 0)) + '</div>' +
+                '</div>' +
+                '<div class="ai-row-actions"><b dir="ltr" style="font-size:0.86em">' + escHtml(fmtB(rp.stored_bytes || 0)) + '</b></div>' +
+              '</div>';
+          }
+          bBox.innerHTML = bHtml;
+        }
+      }
+
+      Portal.setStorageBreakdownTab(state.sbdActiveTab || 'modules');
+    },
+
+    printStorageBreakdownReport: function () {
+      var bd = state.storageBreakdown;
+      if (!bd) { showToast('ابتدا تفکیک فضا را بارگذاری کنید.', 'warn', 2400); return; }
+      var t = bd.totals || {};
+      var fmtB = function (b) {
+        var n = Math.max(0, Number(b || 0));
+        if (n === 0) return '۰ B';
+        if (n < 1024) return toFa(Math.round(n)) + ' B';
+        return formatStorageKbFa(n / 1024);
+      };
+      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
+      var modRows = (bd.by_module || []).map(function (m, idx) {
+        return '<tr><td>' + toFa(idx + 1) + '</td><td><b>' + escHtml(m.title) + '</b> (' + escHtml(m.version) + ')</td><td dir="ltr">' + escHtml(fmtB(m.core_stored_bytes)) + '</td><td dir="ltr">' + escHtml(fmtB(m.user_data_bytes)) + ' (' + toFa(m.user_records_count) + ')</td><td dir="ltr">' + escHtml(fmtB(m.admin_data_bytes)) + '</td><td dir="ltr">' + escHtml(fmtB(m.backup_bytes)) + '</td><td dir="ltr"><b>' + escHtml(fmtB(m.total_stored_bytes)) + '</b> (' + toFa(m.share_pct) + '٪)</td></tr>';
+      }).join('') || '<tr><td colspan="7" style="text-align:center">—</td></tr>';
+      var secRows = (bd.other_sections || []).map(function (s, idx) {
+        return '<tr><td>' + toFa(idx + 1) + '</td><td><b>' + escHtml(s.title) + '</b></td><td>' + escHtml(s.sub) + '</td><td dir="ltr"><b>' + escHtml(fmtB(s.bytes)) + '</b> (' + toFa(s.share_pct) + '٪)</td></tr>';
+      }).join('');
+      var md = bd.messages_detail || {};
+      var docHtml = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><title>گزارش تفکیک فضای سرور — ' + escHtml(appName) + '</title>' +
+        '<style>@page{size:A4;margin:12mm}body{font-family:Vazirmatn,Tahoma,sans-serif;font-size:12px;color:#0f172a;background:#fff;margin:0;padding:12px;direction:rtl}h2{margin:0 0 6px;color:#1e1b4b}h3{margin:14px 0 6px;font-size:13px;color:#312e81;border-bottom:1px solid #cbd5e1;padding-bottom:4px}.sum{display:flex;flex-wrap:wrap;gap:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px;font-size:11.5px}table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-size:11px}th{background:#eef2ff;color:#1e1b4b}</style></head><body>' +
+        '<h2>📊 گزارش تفکیک دقیق فضای اشغال‌شده سرور — ' + escHtml(appName) + '</h2>' +
+        '<div class="sum">' +
+          '<div>تاریخ: <b>' + escHtml(bd.generated_at || '') + '</b></div>' +
+          '<div>اشغال‌شده: <b dir="ltr">' + escHtml(fmtB(t.total_stored_bytes || 0)) + '</b></div>' +
+          '<div>کل ظرفیت: <b dir="ltr">' + escHtml(fmtB(t.quota_bytes || 0)) + '</b> (' + toFa(t.used_pct || 0) + '٪)</div>' +
+          '<div>کد خود سامانه‌ها: <b dir="ltr">' + escHtml(fmtB(t.core_stored_bytes || 0)) + '</b></div>' +
+          '<div>اطلاعات بارگذاری‌شده: <b dir="ltr">' + escHtml(fmtB(t.uploaded_data_bytes || 0)) + '</b></div>' +
+          '<div>پیام‌ها: <b dir="ltr">' + escHtml(fmtB(t.messages_bytes || 0)) + '</b></div>' +
+        '</div>' +
+        '<h3>تفکیک به ازای هر زیرسامانه</h3>' +
+        '<table><thead><tr><th>ردیف</th><th>نام سامانه</th><th>خود سامانه (کد)</th><th>داده کاربران</th><th>اطلاعات مدیریت</th><th>بکاپ قبلی</th><th>جمع کل و سهم</th></tr></thead><tbody>' + modRows + '</tbody></table>' +
+        '<h3>صندوق پیام‌ها و سایر بخش‌های سرور</h3>' +
+        '<p style="font-size:11.5px;margin:4px 0 8px">💬 پیام‌ها (' + toFa(md.total_messages || 0) + ' پیام — جمع: <b dir="ltr">' + escHtml(fmtB(md.total_stored_bytes || 0)) + '</b>): 🎙️ ویس <b dir="ltr">' + escHtml(fmtB(md.audio_bytes || 0)) + '</b> | 🖼️ تصویر <b dir="ltr">' + escHtml(fmtB(md.image_bytes || 0)) + '</b> | 📝 متن <b dir="ltr">' + escHtml(fmtB(md.text_bytes || 0)) + '</b></p>' +
+        '<table><thead><tr><th>ردیف</th><th>بخش سرور</th><th>توضیحات</th><th>حجم و سهم</th></tr></thead><tbody>' + secRows + '</tbody></table>' +
+        '</body></html>';
+      openInAppPrintPreview(docHtml, 'گزارش تفکیک فضای سرور — ' + appName, 'Server_Storage_Breakdown.doc');
+    },
+
+    pickStorageQuotaPreset: function (mb) {
+      var n = Math.max(0, Number(mb || 0));
+      if ($('hubQuotaInputMb')) $('hubQuotaInputMb').value = n > 0 ? String(n) : '';
+      var pBtns = document.querySelectorAll('#hubQuotaPresets .cq-preset-btn');
+      for (var i = 0; i < pBtns.length; i++) {
+        pBtns[i].classList.toggle('active', Number(pBtns[i].getAttribute('data-mb') || 0) === n);
+      }
+      Portal.saveStorageQuota(n);
+    },
+
+    saveStorageQuota: function (forcedMb) {
+      if (!hasAdmPerm('tab_hubupdate')) return;
+      var valMb = (forcedMb !== undefined)
+        ? Number(forcedMb)
+        : Number(toEn(($('hubQuotaInputMb') ? $('hubQuotaInputMb').value : '').trim()) || 0);
+      if (isNaN(valMb) || valMb < 0) valMb = 0;
+      if (valMb > 0 && valMb < 50) {
+        setInlineStatus('hubQuotaInlineStatus', 'err', 'حداقل سقف فضای مجاز ۵۰ مگابایت است (یا ۰ برای حالت خودکار).');
+        return;
+      }
+      var btn = $('btnSaveStorageQuota');
+      if (btn) btn.disabled = true;
+      setInlineStatus('hubQuotaInlineStatus', 'loading', 'در حال ذخیره سقف فضا...');
+      vaultCall('admin_storage_quota_save', { storage_quota_mb: Math.round(valMb) }).then(function (res) {
+        if (btn) btn.disabled = false;
+        if (!res || !res.ok) {
+          setInlineStatus('hubQuotaInlineStatus', 'err', (res && res.error) || 'خطا در ذخیره سقف فضا');
+          return;
+        }
+        setInlineStatus('hubQuotaInlineStatus', 'ok', res.message || 'ذخیره شد.');
+        showToast(res.message || 'سقف فضای سرور بروزرسانی شد.', 'ok', 2800);
+        Portal.loadAdminOverview();
+        Portal.loadStorageBreakdown(false);
+      }).catch(function () {
+        if (btn) btn.disabled = false;
+        setInlineStatus('hubQuotaInlineStatus', 'err', 'خطا در ارتباط با سرور.');
       });
     },
 
@@ -12268,7 +12698,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v33174_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v34564_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

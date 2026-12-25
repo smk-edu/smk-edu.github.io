@@ -27,7 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=33174">
+  <link rel="stylesheet" href="assets/portal.css?v=34564">
   <style id="dashComboCriticalCss">
 /* =====================================================================
  * CENTRAL DASHBOARD GRAPHICAL ZERO-GAP SEGMENTED USER ACTION PILL
@@ -653,7 +653,35 @@
                 </label>
                 <button type="button" class="btn btn-soft btn-sm" onclick="Portal.refreshCloudStatus()">🔄 همگام‌سازی</button>
                 <button type="button" class="btn btn-soft btn-sm" onclick="Portal.forceRefreshAppCache(false)" title="پاک‌سازی کامل کش مرورگر و سرویس‌ورکر برای دریافت آخرین نسخه">⚡ بروزرسانی کش</button>
+                <button type="button" data-adm-perm="tab_hubupdate" class="btn btn-soft btn-sm" onclick="Portal.openStorageBreakdownView()" title="مشاهده تفکیک دقیق فضای اشغال‌شده به ازای هر سامانه و بخش">📊 تفکیک دقیق فضا</button>
                 <button type="button" data-adm-perm="tab_hubupdate" class="btn btn-primary btn-sm" onclick="Portal.showAdminTab('hubupdate')">💾 بکاپ ابری</button>
+              </div>
+            </div>
+            <!-- SERVER STORAGE OCCUPIED vs TOTAL AVAILABLE QUOTA BAR -->
+            <div id="dashCloudQuotaBox" class="cloud-quota-box">
+              <div class="cloud-quota-top">
+                <div class="cloud-quota-title-row">
+                  <span>💾 فضای اشغال‌شده در سرور: <b id="dashQuotaUsedTxt">—</b></span>
+                  <span class="cloud-quota-sep">از کل</span>
+                  <span><b id="dashQuotaTotalTxt">—</b></span>
+                  <span id="dashQuotaSrcPill" class="pill pill-indigo" style="font-size:0.74em;padding:1px 7px">—</span>
+                </div>
+                <div class="cloud-quota-right">
+                  <span id="dashQuotaFreeTxt" class="cloud-quota-free">آزاد: —</span>
+                  <span id="dashQuotaPctPill" class="pill pill-green" style="font-size:0.76em;padding:2px 8px">۰٪</span>
+                </div>
+              </div>
+              <div class="cloud-quota-track" role="progressbar" aria-label="میزان مصرف فضای سرور">
+                <div id="dashQSegMod" class="cq-seg is-mod" style="width:0%"></div>
+                <div id="dashQSegRec" class="cq-seg is-rec" style="width:0%"></div>
+                <div id="dashQSegMsg" class="cq-seg is-msg" style="width:0%"></div>
+                <div id="dashQSegOth" class="cq-seg is-oth" style="width:0%"></div>
+              </div>
+              <div class="cloud-quota-legend">
+                <span><i class="cq-dot is-mod"></i>سامانه‌ها: <b id="dashQLegMod">—</b></span>
+                <span><i class="cq-dot is-rec"></i>پرونده‌ها: <b id="dashQLegRec">—</b></span>
+                <span><i class="cq-dot is-msg"></i>پیام‌ها: <b id="dashQLegMsg">—</b></span>
+                <span><i class="cq-dot is-oth"></i>بکاپ و سایر: <b id="dashQLegOth">—</b></span>
               </div>
             </div>
             <div class="cloud-metrics-grid">
@@ -1198,6 +1226,157 @@
               <div class="kpi kpi-purple"><div class="kpi-meta"><span class="kpi-lbl">حجم کل ابر</span><span class="kpi-val" id="hubCloudTotalKb">—</span></div><div class="kpi-icon theme-purple">☁️</div></div>
               <div class="kpi kpi-amber"><div class="kpi-meta"><span class="kpi-lbl">پچ زنده</span><span class="kpi-val" id="hubVerPatch">—</span></div><div class="kpi-icon theme-amber">🔧</div></div>
             </div>
+
+            <!-- DETAILED SERVER STORAGE QUOTA & USAGE PANEL -->
+            <div id="hubCloudQuotaCard" class="cloud-quota-panel">
+              <div class="cloud-quota-top" style="margin-bottom:9px">
+                <div>
+                  <h3 class="card-title" style="margin:0;font-size:0.98em">💾 ظرفیت فضای سرور (مصرف‌شده در برابر کل فضای در اختیار)</h3>
+                  <div id="hubQuotaProviderSub" style="font-size:0.78em;color:var(--muted);margin-top:2px">—</div>
+                </div>
+                <span id="hubQuotaPctPill" class="pill pill-green">۰٪ مصرف‌شده</span>
+              </div>
+
+              <div class="cloud-quota-stats-grid">
+                <div class="cq-stat-box is-used">
+                  <span class="cq-stat-lbl">فضای اشغال‌شده در سرور</span>
+                  <b id="hubStorUsedVal" class="cq-stat-val">—</b>
+                  <span id="hubStorUsedSub" class="cq-stat-sub">—</span>
+                </div>
+                <div class="cq-stat-box is-total">
+                  <span class="cq-stat-lbl">کل فضای در اختیار</span>
+                  <b id="hubStorQuotaVal" class="cq-stat-val">—</b>
+                  <span id="hubStorQuotaSub" class="cq-stat-sub">—</span>
+                </div>
+                <div class="cq-stat-box is-free">
+                  <span class="cq-stat-lbl">فضای آزاد باقیمانده</span>
+                  <b id="hubStorFreeVal" class="cq-stat-val">—</b>
+                  <span id="hubStorFreeSub" class="cq-stat-sub">—</span>
+                </div>
+                <div class="cq-stat-box is-pct">
+                  <span class="cq-stat-lbl">درصد مصرف فعلی</span>
+                  <b id="hubStorPctVal" class="cq-stat-val">۰٪</b>
+                  <span id="hubStorPctSub" class="cq-stat-sub">وضعیت عادی</span>
+                </div>
+              </div>
+
+              <div class="cloud-quota-track is-lg" role="progressbar" aria-label="نمودار تفکیکی مصرف فضای سرور">
+                <div id="hubQSegMod" class="cq-seg is-mod" style="width:0%"></div>
+                <div id="hubQSegRec" class="cq-seg is-rec" style="width:0%"></div>
+                <div id="hubQSegMsg" class="cq-seg is-msg" style="width:0%"></div>
+                <div id="hubQSegOth" class="cq-seg is-oth" style="width:0%"></div>
+              </div>
+              <div class="cloud-quota-legend" style="margin-bottom:10px">
+                <span><i class="cq-dot is-mod"></i>زیرسامانه‌ها: <b id="hubQLegMod">—</b></span>
+                <span><i class="cq-dot is-rec"></i>پرونده‌های کاربران: <b id="hubQLegRec">—</b></span>
+                <span><i class="cq-dot is-msg"></i>پیام‌ها و ویس/عکس: <b id="hubQLegMsg">—</b></span>
+                <span><i class="cq-dot is-oth"></i>نقاط بازیابی، پروفایل‌ها و لاگ: <b id="hubQLegOth">—</b></span>
+              </div>
+
+              <!-- Optional Plan Quota Setter (for exact hosting/Supabase plan calibration) -->
+              <div class="cq-config-bar">
+                <div class="cq-config-lbl">⚙️ تنظیم سقف فضای پلن سرور (در صورت ارتقا یا هاست اختصاصی):</div>
+                <div class="cq-presets-row" id="hubQuotaPresets">
+                  <button type="button" class="cq-preset-btn" data-mb="0" onclick="Portal.pickStorageQuotaPreset(0)">خودکار</button>
+                  <button type="button" class="cq-preset-btn" data-mb="500" onclick="Portal.pickStorageQuotaPreset(500)">۵۰۰ MB</button>
+                  <button type="button" class="cq-preset-btn" data-mb="1024" onclick="Portal.pickStorageQuotaPreset(1024)">۱ GB</button>
+                  <button type="button" class="cq-preset-btn" data-mb="2048" onclick="Portal.pickStorageQuotaPreset(2048)">۲ GB</button>
+                  <button type="button" class="cq-preset-btn" data-mb="5120" onclick="Portal.pickStorageQuotaPreset(5120)">۵ GB</button>
+                  <button type="button" class="cq-preset-btn" data-mb="8192" onclick="Portal.pickStorageQuotaPreset(8192)">۸ GB</button>
+                  <button type="button" class="cq-preset-btn" data-mb="10240" onclick="Portal.pickStorageQuotaPreset(10240)">۱۰ GB</button>
+                </div>
+                <div class="cq-custom-row">
+                  <input type="number" id="hubQuotaInputMb" class="filter-input" min="0" max="1048576" step="50" placeholder="سقف دلخواه (مگابایت — ۰ برای خودکار)" style="max-width:210px">
+                  <button type="button" id="btnSaveStorageQuota" class="btn btn-primary btn-sm" onclick="Portal.saveStorageQuota()">💾 ذخیره سقف فضا</button>
+                  <span id="hubQuotaInlineStatus" class="inline-status hidden"></span>
+                </div>
+              </div>
+            </div>
+
+            <!-- EXACT SERVER STORAGE BREAKDOWN EXPLORER (PER-MODULE CORE vs DATA, MESSAGES, SYSTEM & HEAVY USERS) -->
+            <div id="hubStorageBreakdownCard" class="sbd-card">
+              <div class="cloud-quota-top" style="margin-bottom:10px">
+                <div>
+                  <h3 class="card-title" style="margin:0;font-size:0.98em">📊 تفکیک دقیق فضای اشغال‌شده سرور (به تفکیک هر سامانه، داده‌ها و بخش‌ها)</h3>
+                  <div id="sbdUpdatedSub" style="font-size:0.77em;color:var(--muted);margin-top:2px">تفکیک دقیق حجم کد اصلی هر سامانه در برابر اطلاعات بارگذاری‌شده کاربران/مدیریت، پیام‌ها و سایر بخش‌ها</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-soft btn-sm" onclick="Portal.loadStorageBreakdown(true)">🔄 بروزرسانی تفکیک</button>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="Portal.printStorageBreakdownReport()">🖨️ چاپ / PDF تفکیک</button>
+                </div>
+              </div>
+
+              <div id="sbdLoadingBox" class="sbd-loading hidden">⏳ در حال محاسبه دقیق حجم تک‌تک زیرسامانه‌ها، اطلاعات کاربران، پیام‌ها و جداول سرور...</div>
+              <div id="sbdAlert" class="alert hidden"></div>
+
+              <div id="sbdBody" class="hidden">
+                <!-- 5 High-Level Summary Buckets -->
+                <div class="sbd-macro-grid">
+                  <div class="sbd-macro-box is-core">
+                    <span class="sbd-macro-lbl">🧩 کد اصلی زیرسامانه‌ها</span>
+                    <b id="sbdMacCoreVal" class="sbd-macro-val">—</b>
+                    <span id="sbdMacCoreSub" class="sbd-macro-sub">—</span>
+                  </div>
+                  <div class="sbd-macro-box is-data">
+                    <span class="sbd-macro-lbl">📂 اطلاعات بارگذاری‌شده</span>
+                    <b id="sbdMacDataVal" class="sbd-macro-val">—</b>
+                    <span id="sbdMacDataSub" class="sbd-macro-sub">کاربران + مدیریت</span>
+                  </div>
+                  <div class="sbd-macro-box is-msg">
+                    <span class="sbd-macro-lbl">💬 پیام‌ها (ویس/عکس/متن)</span>
+                    <b id="sbdMacMsgVal" class="sbd-macro-val">—</b>
+                    <span id="sbdMacMsgSub" class="sbd-macro-sub">—</span>
+                  </div>
+                  <div class="sbd-macro-box is-bak">
+                    <span class="sbd-macro-lbl">⏪ بکاپ و نقاط بازیابی</span>
+                    <b id="sbdMacBakVal" class="sbd-macro-val">—</b>
+                    <span id="sbdMacBakSub" class="sbd-macro-sub">—</span>
+                  </div>
+                  <div class="sbd-macro-box is-sys">
+                    <span class="sbd-macro-lbl">⚙️ پروفایل، پوسته و سیستم</span>
+                    <b id="sbdMacSysVal" class="sbd-macro-val">—</b>
+                    <span id="sbdMacSysSub" class="sbd-macro-sub">—</span>
+                  </div>
+                </div>
+
+                <!-- 4 Detail Sub-Tabs -->
+                <div class="sbd-tabs-row" id="sbdTabsRow">
+                  <button type="button" class="sbd-tab-btn active" data-sbdt="modules" onclick="Portal.setStorageBreakdownTab('modules')">🧩 تفکیک هر سامانه (کد در برابر اطلاعات)</button>
+                  <button type="button" class="sbd-tab-btn" data-sbdt="sections" onclick="Portal.setStorageBreakdownTab('sections')">💬 پیام‌ها و سایر بخش‌های سرور</button>
+                  <button type="button" class="sbd-tab-btn" data-sbdt="users" onclick="Portal.setStorageBreakdownTab('users')">👤 پرحجم‌ترین کاربران</button>
+                  <button type="button" class="sbd-tab-btn" data-sbdt="backups" onclick="Portal.setStorageBreakdownTab('backups')">⏪ نقاط بازیابی ذخیره‌شده</button>
+                </div>
+
+                <!-- Pane 1: Per-Sub-Module Core vs Uploaded Data -->
+                <div id="sbdPane_modules" class="sbd-pane">
+                  <div class="sbd-hint-bar">
+                    <span><i class="cq-dot is-mod"></i> <b>آبی:</b> فایل و کد اصلی خود سامانه</span>
+                    <span><i class="cq-dot is-rec"></i> <b>سبز:</b> اطلاعات بارگذاری‌شده (پرونده کاربران + داده‌های مدیریت + تست)</span>
+                    <span><i class="cq-dot is-oth"></i> <b>بنفش:</b> نقاط بازیابی و نسخه‌های قبلی همان سامانه</span>
+                  </div>
+                  <div id="sbdModulesList" class="sbd-list"></div>
+                </div>
+
+                <!-- Pane 2: Messages & Other Server Sections -->
+                <div id="sbdPane_sections" class="sbd-pane hidden">
+                  <div id="sbdMessagesDetailBox" class="sbd-msg-box"></div>
+                  <div id="sbdOtherSectionsList" class="sbd-list"></div>
+                </div>
+
+                <!-- Pane 3: Top Heavy Users -->
+                <div id="sbdPane_users" class="sbd-pane hidden">
+                  <div id="sbdTopUsersList" class="sbd-list"></div>
+                </div>
+
+                <!-- Pane 4: Restore Points -->
+                <div id="sbdPane_backups" class="sbd-pane hidden">
+                  <div id="sbdBackupsList" class="sbd-list"></div>
+                </div>
+              </div>
+            </div>
+
+
+
 
             <div class="grid-2">
               <div data-adm-perm="hub_live_patch" data-collapsible="1" style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:13px">
@@ -3159,11 +3338,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=33174"></script>
-  <script src="assets/security-shield.js?v=33174"></script>
-  <script src="assets/student-importer.js?v=33174"></script>
-  <script src="assets/msg-center.js?v=33174"></script>
-  <script src="assets/portal.js?v=33174"></script>
+  <script src="config.js?v=34564"></script>
+  <script src="assets/security-shield.js?v=34564"></script>
+  <script src="assets/student-importer.js?v=34564"></script>
+  <script src="assets/msg-center.js?v=34564"></script>
+  <script src="assets/portal.js?v=34564"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 
