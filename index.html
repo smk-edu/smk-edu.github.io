@@ -27,7 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=30943">
+  <link rel="stylesheet" href="assets/portal.css?v=33173">
   <style id="dashComboCriticalCss">
 /* =====================================================================
  * CENTRAL DASHBOARD GRAPHICAL ZERO-GAP SEGMENTED USER ACTION PILL
@@ -1857,6 +1857,26 @@
             </div>
           </div>
 
+          <!-- 0. MASTER-ONLY GLOBAL INTELLIGENCE FEATURE TOGGLES -->
+          <div class="card ai-global-cfg-card" id="aiGlobalConfigCard">
+            <div class="card-header-row" style="margin-bottom:8px">
+              <div>
+                <h3 class="card-title" style="margin:0">🧠 کنترل فعال / غیرفعال‌سازی قابلیت‌های هوشمندسازی (کلیدهای سراسری مدیر ارشد)</h3>
+                <p class="card-sub" style="margin-bottom:0">هر قابلیتی که اینجا خاموش شود در کل سامانه غیرفعال می‌شود؛ قابلیت‌های روشن را می‌توانید پایین‌تر برای هر مدیر جداگانه فعال یا محدود کنید.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span id="aiGlobalCfgBadge" class="pill pill-green">فعال</span>
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.setAllAiGlobalConfig(true)">روشن کردن همه ✓</button>
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.setAllAiGlobalConfig(false)">خاموش کردن همه ✕</button>
+              </div>
+            </div>
+            <div id="aiGlobalCfgGrid" class="ai-cfg-grid"></div>
+            <div class="inline-action-row" style="margin-top:10px;justify-content:space-between">
+              <span id="aiGlobalCfgStatus" class="inline-status hidden"></span>
+              <button type="button" id="btnSaveAiGlobalCfg" class="btn btn-primary btn-sm" style="margin-right:auto" onclick="Portal.saveAiGlobalConfig()">💾 ذخیره وضعیت قابلیت‌های هوشمند</button>
+            </div>
+          </div>
+
           <!-- 1. MULTI-ADMIN ACCOUNTS DIRECTORY -->
           <div class="card">
             <div class="card-header-row">
@@ -1918,6 +1938,234 @@
         </section>
 
         <!-- FALLBACK NOTICE IF MASTER DISABLED ALL TABS FOR REGULAR ADMIN -->
+        <!-- ADMIN TAB 10: MASTER-ONLY INTERNAL INTELLIGENCE ENGINE (100% LOCAL / ZERO EXTERNAL API) -->
+        <section id="secAdmIntelligence" class="container hidden">
+          <div id="aiCenterAlert" class="alert hidden"></div>
+
+          <!-- HERO HEADER -->
+          <div class="hero-banner ai-hero-banner">
+            <div class="hero-content">
+              <div class="hero-eyebrow" id="aiHeroEyebrow">🧠 پردازش ۱۰۰٪ داخلی و رایگان • بدون نیاز به API خارجی</div>
+              <h2 class="hero-title" style="margin-bottom:4px">🧠 مرکز هوشمندسازی و تحلیل پیشرفته</h2>
+              <p class="hero-sub">تحلیل زنده سلامت سامانه، پیش‌بینی ریسک ریزش کاربران، رادار ناهنجاری امنیتی، الگوی ساعتی، مقایسه مدارس و دستیار فرمان فارسی.</p>
+            </div>
+            <div class="hero-actions">
+              <button type="button" id="btnAiQuickCfg" class="btn btn-glass btn-sm hidden" onclick="Portal.toggleAiQuickConfigPanel()">⚙️ تنظیم قابلیت‌ها</button>
+              <button type="button" class="btn btn-glass btn-sm" onclick="Portal.loadAdminIntelligence(true)">🔄 تحلیل مجدد زنده</button>
+              <button type="button" id="btnAiCopyReport" class="btn btn-glass btn-sm" onclick="Portal.copyAiExecutiveReport()">📋 کپی گزارش</button>
+              <button type="button" id="btnAiPrintReport" class="btn btn-emerald btn-sm" onclick="Portal.printAiExecutiveReport()">🖨️ چاپ / PDF گزارش</button>
+            </div>
+          </div>
+
+          <!-- MASTER-ONLY QUICK TOGGLE DRAWER INSIDE INTELLIGENCE CENTER -->
+          <div id="aiQuickConfigPanel" class="card ai-global-cfg-card hidden">
+            <div class="card-header-row" style="margin-bottom:8px">
+              <div>
+                <h3 class="card-title" style="margin:0">⚙️ فعال یا غیرفعال کردن بخش‌های هوشمندسازی</h3>
+                <p class="card-sub" style="margin-bottom:0">هر بخش را می‌توانید همین‌جا روشن یا خاموش کنید (تغییرات سراسری است؛ دسترسی سایر مدیران را از تب «مدیران و دسترسی‌ها» تنظیم کنید).</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.showAdminTab('permissions')">👥 دسترسی سایر مدیران ←</button>
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.toggleAiQuickConfigPanel(false)">✕ بستن</button>
+              </div>
+            </div>
+            <div id="aiQuickCfgGrid" class="ai-cfg-grid"></div>
+            <div class="inline-action-row" style="margin-top:10px;justify-content:space-between">
+              <span id="aiQuickCfgStatus" class="inline-status hidden"></span>
+              <button type="button" id="btnSaveAiQuickCfg" class="btn btn-primary btn-sm" style="margin-right:auto" onclick="Portal.saveAiGlobalConfig()">💾 ذخیره تغییرات</button>
+            </div>
+          </div>
+
+          <div id="aiLoadingBox" class="card hidden" style="text-align:center;padding:28px;color:var(--muted);font-weight:800">
+            🧠 در حال تحلیل هوشمند کاربران، زیرسامانه‌ها، پیام‌ها و لاگ‌های امنیتی...
+          </div>
+
+          <div id="aiMainContent" class="hidden">
+            <!-- 1. LOCAL PERSIAN SMART COMMAND & NLP CONSOLE -->
+            <div id="aiCmdCard" class="card ai-cmd-card">
+              <div class="card-header-row" style="margin-bottom:8px">
+                <div>
+                  <h3 class="card-title" style="margin:0">⚡ دستیار فرمان و پرسش هوشمند فارسی</h3>
+                  <p class="card-sub" style="margin-bottom:0">سؤال یا دستور خود را به فارسی بنویسید تا موتور داخلی بلافاصله از داده‌های زنده پاسخ، فیلتر یا متن اطلاعیه آماده بسازد.</p>
+                </div>
+                <span class="pill pill-purple">۱۰۰٪ آفلاین / محلی</span>
+              </div>
+              <form class="ai-cmd-form" onsubmit="Portal.runAiCommand(event)">
+                <input type="text" id="aiCmdInput" class="filter-input ai-cmd-input" autocomplete="off" placeholder="مثلاً: کاربران دوازدهم که هنوز وارد نشدند، یا: وضعیت امنیت چطوره؟ یا: متن اطلاعیه برای غایبین بنویس...">
+                <button type="submit" class="btn btn-primary btn-sm">تحلیل و اجرا ←</button>
+              </form>
+              <div class="ai-cmd-chips">
+                <button type="button" class="ai-chip-btn" onclick="Portal.runAiQuickPrompt('کاربران ریسک بالا و غایب')">⚠️ کاربران ریسک بالا</button>
+                <button type="button" class="ai-chip-btn" onclick="Portal.runAiQuickPrompt('کاربران بدون ورود')">👻 بدون ورودها</button>
+                <button type="button" class="ai-chip-btn" onclick="Portal.runAiQuickPrompt('کاربران برتر و فعال')">🏆 کاربران برتر</button>
+                <button type="button" class="ai-chip-btn" onclick="Portal.runAiQuickPrompt('وضعیت امنیت و هشدارها')">🛡️ گزارش امنیتی</button>
+                <button type="button" class="ai-chip-btn" onclick="Portal.runAiQuickPrompt('مقایسه مدارس و پایه‌ها')">🏫 مقایسه مدارس</button>
+                <button type="button" class="ai-chip-btn" onclick="Portal.runAiQuickPrompt('پیام‌های فوری و خوانده‌نشده')">💬 پیام‌های فوری</button>
+                <button type="button" class="ai-chip-btn" onclick="Portal.runAiQuickPrompt('متن اطلاعیه پیگیری برای کاربران کم‌فعالیت بنویس')">✍️ تولید متن اطلاعیه</button>
+              </div>
+              <div id="aiCmdAnswerBox" class="ai-cmd-answer hidden"></div>
+            </div>
+
+            <!-- 2. SYSTEM HEALTH INDEX (0-100) + 4 PILLARS -->
+            <div id="aiHealthCard" class="card">
+              <div class="card-header-row" style="margin-bottom:10px">
+                <div>
+                  <h3 class="card-title" style="margin:0">🩺 شاخص سلامت جامع سامانه</h3>
+                  <p class="card-sub" id="aiHealthGeneratedAt" style="margin-bottom:0">ارزیابی خودکار چهار رکن کلیدی سامانه</p>
+                </div>
+                <span id="aiHealthGradePill" class="pill pill-green">—</span>
+              </div>
+              <div class="ai-health-grid">
+                <div class="ai-score-ring-wrap">
+                  <div id="aiHealthScoreRing" class="ai-score-ring">
+                    <div class="ai-score-ring-inner">
+                      <b id="aiHealthScoreVal">۰٪</b>
+                      <span>سلامت کل</span>
+                    </div>
+                  </div>
+                  <div id="aiHealthSummaryTxt" class="ai-health-summary-txt">—</div>
+                </div>
+                <div class="ai-pillars-grid">
+                  <div class="ai-pillar-box">
+                    <div class="ai-pillar-top"><span>🛡️ امنیت و حفاظت</span><b id="aiPilSecVal">۰٪</b></div>
+                    <div class="ai-bar-track"><div id="aiPilSecBar" class="ai-bar-fill is-indigo" style="width:0%"></div></div>
+                    <div id="aiPilSecSub" class="ai-pillar-sub">—</div>
+                  </div>
+                  <div class="ai-pillar-box">
+                    <div class="ai-pillar-top"><span>🎓 مشارکت کاربران</span><b id="aiPilEngVal">۰٪</b></div>
+                    <div class="ai-bar-track"><div id="aiPilEngBar" class="ai-bar-fill is-emerald" style="width:0%"></div></div>
+                    <div id="aiPilEngSub" class="ai-pillar-sub">—</div>
+                  </div>
+                  <div class="ai-pillar-box">
+                    <div class="ai-pillar-top"><span>💬 پاسخ‌گویی پیام‌ها</span><b id="aiPilMsgVal">۰٪</b></div>
+                    <div class="ai-bar-track"><div id="aiPilMsgBar" class="ai-bar-fill is-amber" style="width:0%"></div></div>
+                    <div id="aiPilMsgSub" class="ai-pillar-sub">—</div>
+                  </div>
+                  <div class="ai-pillar-box">
+                    <div class="ai-pillar-top"><span>🧩 سلامت سامانه‌ها و داده</span><b id="aiPilSysVal">۰٪</b></div>
+                    <div class="ai-bar-track"><div id="aiPilSysBar" class="ai-bar-fill is-purple" style="width:0%"></div></div>
+                    <div id="aiPilSysSub" class="ai-pillar-sub">—</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. ACTIONABLE SMART INSIGHTS & WARNINGS -->
+            <div id="aiInsightsCard" class="card">
+              <div class="card-header-row" style="margin-bottom:10px">
+                <div>
+                  <h3 class="card-title" style="margin:0">💡 هشدارها و توصیه‌های هوشمند اجرایی</h3>
+                  <p class="card-sub" style="margin-bottom:0">تشخیص خودکار اولویت‌ها و گلوگاه‌ها همراه با دکمه اقدام فوری</p>
+                </div>
+                <span id="aiInsightsCountPill" class="pill pill-indigo">۰ مورد</span>
+              </div>
+              <div id="aiInsightsList" class="ai-insights-grid"></div>
+            </div>
+
+            <!-- 4. AT-RISK WATCHLIST + TOP ACTIVE CHAMPIONS -->
+            <div id="aiUsersRiskTopGrid" class="grid-2" style="margin-bottom:13px">
+              <div class="card" style="margin-bottom:0">
+                <div class="card-header-row" style="margin-bottom:8px">
+                  <div>
+                    <h3 class="card-title" style="margin:0">⚠️ کاربران نیازمند پیگیری</h3>
+                    <p class="card-sub" style="margin-bottom:0">رتبه‌بندی هوشمند ریسک ریزش، غیبت طولانی و عدم ورود</p>
+                  </div>
+                  <span id="aiAtRiskCountPill" class="pill pill-rose">۰ نفر</span>
+                </div>
+                <div class="ai-watch-tabs">
+                  <button type="button" class="ai-tab-btn active" data-wf="all" onclick="Portal.setAiWatchFilter('all')">همه</button>
+                  <button type="button" class="ai-tab-btn" data-wf="high" onclick="Portal.setAiWatchFilter('high')">ریسک بالا</button>
+                  <button type="button" class="ai-tab-btn" data-wf="zero" onclick="Portal.setAiWatchFilter('zero')">بدون ورود</button>
+                  <button type="button" class="ai-tab-btn" data-wf="dormant" onclick="Portal.setAiWatchFilter('dormant')">غیبت طولانی</button>
+                </div>
+                <div id="aiAtRiskList" class="ai-scroll-list"></div>
+              </div>
+
+              <div class="card" style="margin-bottom:0">
+                <div class="card-header-row" style="margin-bottom:8px">
+                  <div>
+                    <h3 class="card-title" style="margin:0">🏆 کاربران برتر و فعال‌ترین‌ها</h3>
+                    <p class="card-sub" style="margin-bottom:0">بالاترین امتیاز مشارکت بر اساس استمرار ورود و استفاده از سامانه‌ها</p>
+                  </div>
+                  <span id="aiTopUsersCountPill" class="pill pill-green">۰ نفر</span>
+                </div>
+                <div id="aiTopUsersList" class="ai-scroll-list"></div>
+              </div>
+            </div>
+
+            <!-- 5. MODULE ADOPTION + SCHOOL/GRADE PERFORMANCE MATRIX -->
+            <div id="aiModulesSchoolsGrid" class="grid-2" style="margin-bottom:13px">
+              <div class="card" style="margin-bottom:0">
+                <div class="card-header-row" style="margin-bottom:8px">
+                  <div>
+                    <h3 class="card-title" style="margin:0">🧩 تحلیل استقبال از زیرسامانه‌ها</h3>
+                    <p class="card-sub" style="margin-bottom:0">نرخ استفاده واقعی کاربران مجاز و تعداد بازدید هر سامانه</p>
+                  </div>
+                </div>
+                <div id="aiModulesHealthList" class="ai-scroll-list"></div>
+              </div>
+
+              <div class="card" style="margin-bottom:0">
+                <div class="card-header-row" style="margin-bottom:8px">
+                  <div>
+                    <h3 class="card-title" style="margin:0">🏫 ماتریس مقایسه مدارس و پایه‌ها</h3>
+                    <p class="card-sub" style="margin-bottom:0">مقایسه درصد فعالیت، میانگین ورود و تعداد غایبین هر گروه</p>
+                  </div>
+                </div>
+                <div id="aiSchoolMatrixList" class="ai-scroll-list"></div>
+              </div>
+            </div>
+
+            <!-- 6. SECURITY ANOMALY RADAR + 24H PEAK ACTIVITY HEATMAP -->
+            <div id="aiSecHeatmapGrid" class="grid-2" style="margin-bottom:13px">
+              <div id="aiSecRadarCard" class="card" style="margin-bottom:0">
+                <div class="card-header-row" style="margin-bottom:8px">
+                  <div>
+                    <h3 class="card-title" style="margin:0">🛡️ رادار ناهنجاری‌های امنیتی</h3>
+                    <p class="card-sub" style="margin-bottom:0">شناسایی تلاش‌های ناموفق، IPهای مشکوک و هشدارهای سپر</p>
+                  </div>
+                  <span id="aiSecStatusPill" class="pill pill-green">امن</span>
+                </div>
+                <div id="aiSecRadarBox"></div>
+              </div>
+
+              <div id="aiHeatmapCard" class="card" style="margin-bottom:0">
+                <div class="card-header-row" style="margin-bottom:8px">
+                  <div>
+                    <h3 class="card-title" style="margin:0">⏱️ الگوی ۲۴ ساعته اوج فعالیت</h3>
+                    <p class="card-sub" id="aiPeakHourSub" style="margin-bottom:0">توزیع ساعتی فعالیت‌ها و ورود کاربران (به وقت ایران)</p>
+                  </div>
+                </div>
+                <div id="aiHourlyHeatmap" class="ai-heatmap-wrap"></div>
+              </div>
+            </div>
+
+            <!-- 7. SUB-ADMINS GOVERNANCE EVAL + AUTO EXECUTIVE NARRATIVE REPORT -->
+            <div id="aiAdminsReportGrid" class="grid-2" style="margin-bottom:13px">
+              <div id="aiAdminsEvalCard" class="card" style="margin-bottom:0">
+                <div class="card-header-row" style="margin-bottom:8px">
+                  <div>
+                    <h3 class="card-title" style="margin:0">👥 پایش عملکرد مدیران تعریف‌شده</h3>
+                    <p class="card-sub" style="margin-bottom:0">وضعیت فعالیت، دامنه مدارس و میزان استفاده هر مدیر</p>
+                  </div>
+                </div>
+                <div id="aiSubAdminsEvalList" class="ai-scroll-list"></div>
+              </div>
+
+              <div id="aiNarrativeCard" class="card" style="margin-bottom:0">
+                <div class="card-header-row" style="margin-bottom:8px">
+                  <div>
+                    <h3 class="card-title" style="margin:0">📄 گزارش تحلیلی جامع (تولید خودکار)</h3>
+                    <p class="card-sub" style="margin-bottom:0">خلاصه مدیریتی آماده کپی یا چاپ رسمی A4</p>
+                  </div>
+                  <button type="button" class="btn btn-soft btn-sm" onclick="Portal.copyAiExecutiveReport()">📋 کپی متن</button>
+                </div>
+                <div id="aiExecutiveNarrative" class="ai-narrative-box"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section id="secAdmNoPerm" class="container hidden">
           <div class="card perm-noperm-card" data-no-collapse="1">
             <div style="font-size:38px;margin-bottom:8px">🔒</div>
@@ -2301,6 +2549,7 @@
       <div id="msgThreadBody" class="msg-thread-scroll"></div>
 
       <form id="msgReplyBox" class="msg-reply-box" onsubmit="Portal.sendMsgReply(event)">
+        <div id="msgSmartReplyBox" class="msg-smart-reply-box hidden"></div>
         <div class="field" style="margin-bottom:8px">
           <label id="msgReplyLabel">پاسخ شما</label>
           <textarea id="msgReplyText" rows="2" maxlength="1800" placeholder="پاسخ خود را بنویسید یا ویس/تصویر پیوست کنید..."></textarea>
@@ -2819,6 +3068,9 @@
         <!-- Identity & Meta Badges -->
         <div id="adMetaChips" class="ad-meta-chips"></div>
 
+        <!-- Master-Only Smart Behavioral Analysis -->
+        <div id="adSmartAnalysisBox" class="ad-smart-box hidden"></div>
+
         <!-- Two-Column Sections Usage + Chronological Timeline -->
         <div class="ad-content-grid">
           <div class="ad-panel">
@@ -2907,11 +3159,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=30943"></script>
-  <script src="assets/security-shield.js?v=30943"></script>
-  <script src="assets/student-importer.js?v=30943"></script>
-  <script src="assets/msg-center.js?v=30943"></script>
-  <script src="assets/portal.js?v=30943"></script>
+  <script src="config.js?v=33173"></script>
+  <script src="assets/security-shield.js?v=33173"></script>
+  <script src="assets/student-importer.js?v=33173"></script>
+  <script src="assets/msg-center.js?v=33173"></script>
+  <script src="assets/portal.js?v=33173"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 

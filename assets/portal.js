@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '30943';
+  var HUB_FRONTEND_VERSION = '33173';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
@@ -100,6 +100,8 @@
     tab_security: true, sec_edit_policy: true, sec_revoke_all: true, sec_view_alerts: true,
     tab_settings: true, set_change_admin_code: true, set_change_vault_pass: true, set_view_audit: true,
     tab_messages: true, msg_reply: true, msg_delete: false,
+    tab_intelligence: false, ai_cmd_console: false, ai_health_insights: false, ai_users_risk_top: false,
+    ai_modules_schools: false, ai_sec_radar_heatmap: false, ai_admins_report: false, ai_dossier_analysis: false, ai_msg_smart_reply: false,
     allowed_admin_modules: {},
     allowed_schools: []
   };
@@ -185,7 +187,48 @@
         { key: 'msg_reply',  label: 'پاسخ‌دهی به پیام‌ها (متن، صدا، عکس) و بستن گفتگو', sub: 'اگر غیرفعال باشد، این مدیر در صورت دیدن پیام‌ها فقط می‌تواند آن‌ها را بخواند' },
         { key: 'msg_delete', label: 'حذف پیام‌های کاربران',                               sub: 'امکان حذف دائم پیام‌های کاربران از صندوق', danger: true }
       ]
+    },
+    {
+      id: 'intelligence', icon: '🧠', title: 'مرکز هوشمندسازی و ابزارهای هوشمند (اختیاری)', tabKey: 'tab_intelligence',
+      items: [
+        { key: 'ai_cmd_console',       label: 'دستیار فرمان و پرسش هوشمند فارسی',      sub: 'جستجوی هوشمند فارسی، تحلیل زنده و تولید پیش‌نویس اطلاعیه' },
+        { key: 'ai_health_insights',   label: 'شاخص سلامت ۴رکنی و هشدارهای اجرایی',   sub: 'مشاهده نمره سلامت سامانه و توصیه‌های اولویت‌بندی‌شده' },
+        { key: 'ai_users_risk_top',    label: 'پایش کاربران نیازمند پیگیری و برتر',    sub: 'شناسایی ریسک ریزش، غایبین و کاربران برتر مدارس مجاز' },
+        { key: 'ai_modules_schools',   label: 'تحلیل زیرسامانه‌ها و ماتریس مدارس',     sub: 'نرخ استقبال از هر سامانه و مقایسه عملکرد مدارس و پایه‌ها' },
+        { key: 'ai_sec_radar_heatmap', label: 'رادار ناهنجاری امنیتی و نقشه ۲۴ ساعته', sub: 'نمایش تلاش‌های ناموفق، IPهای مشکوک و ساعات اوج فعالیت', danger: true },
+        { key: 'ai_admins_report',     label: 'گزارش تحلیلی جامع و چاپ PDF A4',       sub: 'مشاهده، کپی و چاپ گزارش مدیریتی تولیدشده به‌صورت خودکار' },
+        { key: 'ai_dossier_analysis',  label: 'تحلیل هوشمند درون خلاصه پرونده کاربر', sub: 'مستقل از تب هوشمندسازی — نمایش کادر تحلیل رفتاری در خلاصه پرونده' },
+        { key: 'ai_msg_smart_reply',   label: 'پاسخ‌یار هوشمند در صندوق پیام‌ها',     sub: 'مستقل از تب هوشمندسازی — پیشنهاد ۳ پیش‌نویس پاسخ آماده فارسی' }
+      ]
     }
+  ];
+
+  var DEFAULT_AI_CONFIG = {
+    enabled: true,
+    cmd_console: true,
+    health_score: true,
+    insights: true,
+    users_risk_top: true,
+    modules_schools: true,
+    security_radar: true,
+    hourly_heatmap: true,
+    admins_report: true,
+    dossier_analysis: true,
+    msg_smart_reply: true
+  };
+
+  var AI_GLOBAL_TOGGLE_DEFS = [
+    { key: 'enabled',          icon: '🧠', title: 'فعال‌سازی کلی موتور هوشمندسازی داخلی', sub: 'کلید اصلی سراسری — اگر خاموش شود تمام بخش‌های هوشمند برای همه مدیران مخفی می‌شوند', masterSwitch: true },
+    { key: 'cmd_console',      icon: '⚡', title: 'دستیار فرمان و پرسش هوشمند فارسی',    sub: 'جستجوی هوشمند فارسی، تحلیل زنده و تولید پیش‌نویس اطلاعیه' },
+    { key: 'health_score',     icon: '🩺', title: 'شاخص سلامت جامع ۴رکنی سامانه',       sub: 'امتیاز کل ۰ تا ۱۰۰ و نمودار ۴ رکن امنیت، مشارکت، پیام‌ها و سامانه‌ها' },
+    { key: 'insights',         icon: '💡', title: 'هشدارها و توصیه‌های هوشمند اجرایی',   sub: 'تشخیص خودکار اولویت‌ها، غیبت‌ها و پیام‌های فوری همراه با دکمه اقدام' },
+    { key: 'users_risk_top',   icon: '⚠️', title: 'پایش ریسک ریزش و کاربران برتر',       sub: 'فهرست کاربران نیازمند پیگیری (بدون ورود/غایب) و رتبه‌بندی فعال‌ترین‌ها' },
+    { key: 'modules_schools',  icon: '🏫', title: 'استقبال زیرسامانه‌ها و ماتریس مدارس',  sub: 'نرخ استفاده از هر سامانه و مقایسه عملکرد مدارس و پایه‌ها' },
+    { key: 'security_radar',   icon: '🛡️', title: 'رادار ناهنجاری‌های امنیتی',           sub: 'نمایش تلاش‌های ناموفق ورود، قفل IP و IPهای مشکوک' },
+    { key: 'hourly_heatmap',   icon: '⏱️', title: 'نقشه ۲۴ ساعته اوج فعالیت',            sub: 'توزیع ساعتی فعالیت‌ها به وقت ایران' },
+    { key: 'admins_report',    icon: '📄', title: 'پایش مدیران و گزارش تحلیلی A4',       sub: 'ارزیابی عملکرد مدیران تعریف‌شده، گزارش متنی خودکار و چاپ PDF' },
+    { key: 'dossier_analysis', icon: '📊', title: 'تحلیل هوشمند درون خلاصه پرونده',      sub: 'نمایش کادر تحلیل رفتاری خودکار در پنجره خلاصه پرونده هر کاربر و مدیر' },
+    { key: 'msg_smart_reply',  icon: '✨', title: 'پاسخ‌یار هوشمند صندوق پیام‌ها',       sub: 'پیشنهاد ۳ پیش‌نویس پاسخ آماده فارسی هنگام پاسخ به پیام‌های کاربران' }
   ];
 
   var state = {
@@ -221,6 +264,11 @@
     pendingPostBootAdminModule: '',
     pendingEscalationBusy: false,
     cacheRefreshBusy: false,
+    aiConfig: extendObj({}, DEFAULT_AI_CONFIG),
+    editingAiConfig: null,
+    aiIntelligenceData: null,
+    aiWatchFilter: 'all',
+    aiSmartReplyDrafts: [],
     draftEditModLogo: '',
     draftUpModLogo: '',
     draftUpModIcon: '',
@@ -1976,6 +2024,7 @@
     adm_students: '🎓 مدیریت کاربران',
     adm_modules: '🧩 مدیریت سامانه‌ها',
     adm_permissions: '👥 مدیران و دسترسی‌ها',
+    adm_intelligence: '🧠 مرکز هوشمندسازی',
     adm_messages: '💬 صندوق پیام‌ها',
     adm_appearance: '🎨 پوسته و ظاهر',
     adm_security: '🛡️ سپر امنیتی',
@@ -2223,6 +2272,7 @@
     vpModalIcon: 1, vpModalTitle: 1, vpModalDesc: 1, btnVpModalConfirm: 1,
     cmModalIcon: 1, cmModalTitle: 1, cmModalDesc: 1, cmConfirmCheckText: 1, btnCmModalConfirm: 1,
     kpiStuOnlineSub: 1, onlLiveWindowBadge: 1, onlStudentsCountPill: 1, onlSubAdminsCountPill: 1, adModalAvatar: 1, adModalTitle: 1, adModalSub: 1, adOnlinePill: 1, adStatLoginOut: 1, adStatVisits: 1, adStatUniqueSec: 1, adStatActiveDays: 1, adSecCountPill: 1, adTimelineCountPill: 1,
+    aiHealthGeneratedAt: 1, aiHealthGradePill: 1, aiHealthScoreVal: 1, aiHealthSummaryTxt: 1, aiPilSecVal: 1, aiPilSecSub: 1, aiPilEngVal: 1, aiPilEngSub: 1, aiPilMsgVal: 1, aiPilMsgSub: 1, aiPilSysVal: 1, aiPilSysSub: 1, aiInsightsCountPill: 1, aiAtRiskCountPill: 1, aiTopUsersCountPill: 1, aiSecStatusPill: 1, aiPeakHourSub: 1, aiGlobalCfgBadge: 1, aiHeroEyebrow: 1,
     newModDropIcon: 1, newModDropTitle: 1, newModDropSub: 1, newModDropBadge: 1, newModKeyHint: 1,
     upModDropIcon: 1, upModDropTitle: 1, upModDropSub: 1, upModDropBadge: 1,
     emFileDropIcon: 1, emFileDropTitle: 1, emFileDropSub: 1, emFileDropBadge: 1,
@@ -3085,7 +3135,7 @@
   }
 
   function hideAllSections() {
-    var ids = ['secStuHome', 'secStuMessages', 'secModuleHost', 'secAdmDashboard', 'secAdmStudents', 'secAdmAppearance', 'secAdmModules', 'secAdmHubUpdate', 'secAdmSecurity', 'secAdmSettings', 'secAdmMessages', 'secAdmPermissions', 'secAdmNoPerm'];
+    var ids = ['secStuHome', 'secStuMessages', 'secModuleHost', 'secAdmDashboard', 'secAdmStudents', 'secAdmAppearance', 'secAdmModules', 'secAdmHubUpdate', 'secAdmSecurity', 'secAdmSettings', 'secAdmMessages', 'secAdmPermissions', 'secAdmIntelligence', 'secAdmNoPerm'];
     for (var i = 0; i < ids.length; i++) {
       var el = $(ids[i]);
       if (el) el.classList.add('hidden');
@@ -3212,7 +3262,20 @@
     if (permKey.indexOf('sec_') === 0 && p.tab_security === false) return false;
     if (permKey.indexOf('set_') === 0 && p.tab_settings === false) return false;
     if (permKey.indexOf('msg_') === 0 && p.tab_messages === false) return false;
+    if (permKey === 'ai_dossier_analysis') return p.ai_dossier_analysis === true;
+    if (permKey === 'ai_msg_smart_reply') return p.ai_msg_smart_reply === true;
+    if (permKey.indexOf('ai_') === 0 && p.tab_intelligence !== true) return false;
     return true;
+  }
+
+  function isAiFeatureActive(cfgKey, permKey) {
+    if (!state.user || state.user.role !== 'admin') return false;
+    var cfg = extendObj(DEFAULT_AI_CONFIG, state.aiConfig || {});
+    if (!cfg.enabled) return false;
+    if (cfgKey && cfg[cfgKey] === false) return false;
+    if (isMasterUser()) return true;
+    if (permKey) return hasAdmPerm(permKey);
+    return hasAdmPerm('tab_intelligence');
   }
 
   function isAdminModuleAllowed(moduleKey) {
@@ -3468,6 +3531,9 @@
         }
         if (isMasterUser()) {
           pushSb('adm_permissions', '👑', 'مدیران و دسترسی‌ها', 'تعریف چند مدیر مجزا و کنترل دسترسی‌ها (ویژه مدیر ارشد)', "Portal.showAdminTab('permissions')");
+        }
+        if (isAiFeatureActive(null, 'tab_intelligence')) {
+          pushSb('adm_intelligence', '🧠', 'مرکز هوشمندسازی', 'تحلیل پیشرفته، ریسک کاربران و دستیار فرمان فارسی', "Portal.showAdminTab('intelligence')");
         }
       }
 
@@ -3765,6 +3831,7 @@
       state.hubPatch = res.hub_patch || {};
       state.securityPolicy = extendObj(DEFAULT_SECURITY_POLICY, res.hub_security || {});
       state.adminPermissions = extendObj(DEFAULT_ADMIN_PERMISSIONS, res.admin_permissions || {});
+      if (res.ai_config && typeof res.ai_config === 'object') { state.aiConfig = extendObj(DEFAULT_AI_CONFIG, res.ai_config); state.editingAiConfig = extendObj(DEFAULT_AI_CONFIG, state.aiConfig); }
       if (res.msg_config && typeof res.msg_config === 'object') state.msgConfig = extendObj(state.msgConfig, res.msg_config);
       state.unreadMessagesCount = Number(res.unread_messages_count || 0);
       state.canUseMessages = (res.can_use_messages !== false);
@@ -3908,6 +3975,7 @@
           state.adminStudents = [];
           state.adminStudentsLoaded = false;
           state.adminOverviewLoaded = false;
+      state.aiIntelligenceData = null;
           state.pendingPostBootAdminModule = escModKey;
           if ($('moduleIframe')) {
             $('moduleIframe').onload = null;
@@ -5172,6 +5240,8 @@
 
       if (tab === 'permissions' && !isMasterUser()) {
         tab = getFirstAllowedAdminTab();
+      } else if (tab === 'intelligence' && !isAiFeatureActive(null, 'tab_intelligence')) {
+        tab = getFirstAllowedAdminTab();
       } else if (permMap[tab] && !hasAdmPerm(permMap[tab])) {
         tab = getFirstAllowedAdminTab();
       }
@@ -5199,6 +5269,9 @@
       } else if (tab === 'permissions') {
         if ($('secAdmPermissions')) $('secAdmPermissions').classList.remove('hidden');
         Portal.loadAdminPermissions();
+      } else if (tab === 'intelligence') {
+        if ($('secAdmIntelligence')) $('secAdmIntelligence').classList.remove('hidden');
+        Portal.loadAdminIntelligence(false);
       } else if (tab === 'dashboard') {
         $('secAdmDashboard').classList.remove('hidden');
         Portal.loadAdminOverview();
@@ -8112,6 +8185,7 @@
       if ($('btnRepRecVoice'))  $('btnRepRecVoice').classList.toggle('hidden', !allowRecR);
       if ($('btnRepPickAudio')) $('btnRepPickAudio').classList.toggle('hidden', !allowUplR);
       if ($('btnRepPickImg'))   $('btnRepPickImg').classList.toggle('hidden', !allowImgR);
+      Portal.renderSmartMsgReplySuggestions(t);
     },
 
     sendMsgReply: function (ev) {
@@ -8317,6 +8391,11 @@
           state.selectedPermAdminId = target.id;
           state.editingAdminPerms = cloneDeepSafe(extendObj(DEFAULT_ADMIN_PERMISSIONS, target.permissions || {}));
         }
+        if (res.ai_config && typeof res.ai_config === 'object') {
+          state.aiConfig = extendObj(DEFAULT_AI_CONFIG, res.ai_config);
+          state.editingAiConfig = extendObj(DEFAULT_AI_CONFIG, state.aiConfig);
+        }
+        Portal.renderAiGlobalConfigUi();
         Portal.renderAdminsDirectory();
         Portal.renderAdminPermissionsUi();
       });
@@ -8754,6 +8833,10 @@
         if (res.today_iran) state.todayIran = res.today_iran;
         if (res.admin_permissions && typeof res.admin_permissions === 'object') {
           state.adminPermissions = extendObj(DEFAULT_ADMIN_PERMISSIONS, res.admin_permissions);
+        }
+        if (res.ai_config && typeof res.ai_config === 'object') {
+          state.aiConfig = extendObj(DEFAULT_AI_CONFIG, res.ai_config);
+          if (!state.editingAiConfig) state.editingAiConfig = extendObj(DEFAULT_AI_CONFIG, state.aiConfig);
         }
         if (!state.apAutoSaveTimer && !state.apSaving && !state.veActive && state.activeSection !== 'adm_appearance') {
           if (res.hub_appearance && typeof res.hub_appearance === 'object' && Object.keys(res.hub_appearance).length) {
@@ -10346,6 +10429,790 @@
       reader.readAsText(file, 'UTF-8');
     },
 
+    // =================================================================
+    // MASTER-ONLY INTERNAL INTELLIGENCE ENGINE (100% LOCAL / ZERO API!)
+    // =================================================================
+    renderAiGlobalConfigUi: function () {
+      if (!isMasterUser()) return;
+      var cfg = extendObj(DEFAULT_AI_CONFIG, state.editingAiConfig || state.aiConfig || {});
+      state.editingAiConfig = cfg;
+
+      var onCnt = 0;
+      var subTot = AI_GLOBAL_TOGGLE_DEFS.length - 1;
+      for (var k = 1; k < AI_GLOBAL_TOGGLE_DEFS.length; k++) {
+        if (cfg[AI_GLOBAL_TOGGLE_DEFS[k].key] !== false) onCnt++;
+      }
+      var bdg = $('aiGlobalCfgBadge');
+      if (bdg) {
+        if (!cfg.enabled) {
+          bdg.className = 'pill pill-rose';
+          bdg.textContent = 'خاموش (سراسری)';
+        } else {
+          bdg.className = 'pill pill-green';
+          bdg.textContent = toFa(onCnt) + ' از ' + toFa(subTot) + ' قابلیت فعال';
+        }
+      }
+
+      var html = '';
+      for (var i = 0; i < AI_GLOBAL_TOGGLE_DEFS.length; i++) {
+        var d = AI_GLOBAL_TOGGLE_DEFS[i];
+        var isOn = cfg[d.key] !== false;
+        var isDim = (!d.masterSwitch && !cfg.enabled) || !isOn;
+        html +=
+          '<label class="ai-cfg-item' + (d.masterSwitch ? ' is-master-switch' : '') + (isDim ? ' is-off' : '') + '">' +
+            '<div class="ai-cfg-info">' +
+              '<div class="ai-cfg-title">' + d.icon + ' ' + escHtml(d.title) + '</div>' +
+              '<div class="ai-cfg-sub">' + escHtml(d.sub) + '</div>' +
+            '</div>' +
+            '<input type="checkbox"' + (isOn ? ' checked' : '') + ' onchange="Portal.toggleAiGlobalFeature(\'' + escHtml(d.key) + '\', this.checked)">' +
+            '<span class="perm-switch"></span>' +
+          '</label>';
+      }
+      if ($('aiGlobalCfgGrid')) $('aiGlobalCfgGrid').innerHTML = html;
+      if ($('aiQuickCfgGrid')) $('aiQuickCfgGrid').innerHTML = html;
+    },
+
+    toggleAiGlobalFeature: function (key, checked) {
+      if (!isMasterUser()) return;
+      if (!state.editingAiConfig) state.editingAiConfig = extendObj(DEFAULT_AI_CONFIG, state.aiConfig || {});
+      state.editingAiConfig[key] = !!checked;
+      if (key !== 'enabled' && checked) state.editingAiConfig.enabled = true;
+      state.aiConfig = extendObj(DEFAULT_AI_CONFIG, state.editingAiConfig);
+      Portal.renderAiGlobalConfigUi();
+      Portal.applyAiVisibilityToUi();
+      renderNav();
+    },
+
+    setAllAiGlobalConfig: function (enableAll) {
+      if (!isMasterUser()) return;
+      var next = {};
+      for (var i = 0; i < AI_GLOBAL_TOGGLE_DEFS.length; i++) {
+        next[AI_GLOBAL_TOGGLE_DEFS[i].key] = !!enableAll;
+      }
+      state.editingAiConfig = next;
+      state.aiConfig = extendObj(DEFAULT_AI_CONFIG, next);
+      Portal.renderAiGlobalConfigUi();
+      Portal.applyAiVisibilityToUi();
+      renderNav();
+      showToast(enableAll ? 'تمام قابلیت‌های هوشمند روشن شد — برای ثبت نهایی ذخیره کنید.' : 'تمام قابلیت‌های هوشمند خاموش شد — برای ثبت نهایی ذخیره کنید.', 'ok', 2800);
+    },
+
+    toggleAiQuickConfigPanel: function (forceState) {
+      if (!isMasterUser()) return;
+      var p = $('aiQuickConfigPanel');
+      if (!p) return;
+      var show = (forceState !== undefined) ? !!forceState : p.classList.contains('hidden');
+      p.classList.toggle('hidden', !show);
+      if (show) Portal.renderAiGlobalConfigUi();
+    },
+
+    saveAiGlobalConfig: function () {
+      if (!isMasterUser()) return;
+      var payload = extendObj(DEFAULT_AI_CONFIG, state.editingAiConfig || state.aiConfig || {});
+      if ($('btnSaveAiGlobalCfg')) $('btnSaveAiGlobalCfg').disabled = true;
+      if ($('btnSaveAiQuickCfg')) $('btnSaveAiQuickCfg').disabled = true;
+      setInlineStatus('aiGlobalCfgStatus', 'loading', 'در حال ذخیره تنظیمات هوشمندسازی...');
+      setInlineStatus('aiQuickCfgStatus', 'loading', 'در حال ذخیره...');
+
+      vaultCall('admin_ai_config_save', { ai_config: payload }).then(function (res) {
+        if ($('btnSaveAiGlobalCfg')) $('btnSaveAiGlobalCfg').disabled = false;
+        if ($('btnSaveAiQuickCfg')) $('btnSaveAiQuickCfg').disabled = false;
+        if (!res || !res.ok) {
+          var em = (res && res.error) || 'خطا در ذخیره تنظیمات هوشمندسازی';
+          setInlineStatus('aiGlobalCfgStatus', 'err', em);
+          setInlineStatus('aiQuickCfgStatus', 'err', em);
+          return;
+        }
+        state.aiConfig = extendObj(DEFAULT_AI_CONFIG, res.ai_config || payload);
+        state.editingAiConfig = extendObj(DEFAULT_AI_CONFIG, state.aiConfig);
+        Portal.renderAiGlobalConfigUi();
+        Portal.applyAiVisibilityToUi();
+        renderNav();
+        var okM = res.message || 'تنظیمات ذخیره شد.';
+        setInlineStatus('aiGlobalCfgStatus', 'ok', okM);
+        setInlineStatus('aiQuickCfgStatus', 'ok', okM);
+        showToast(okM, 'ok', 3000);
+        if (!state.aiConfig.enabled && state.activeSection === 'adm_intelligence') {
+          Portal.showAdminTab('permissions');
+        }
+      }).catch(function () {
+        if ($('btnSaveAiGlobalCfg')) $('btnSaveAiGlobalCfg').disabled = false;
+        if ($('btnSaveAiQuickCfg')) $('btnSaveAiQuickCfg').disabled = false;
+        setInlineStatus('aiGlobalCfgStatus', 'err', 'خطا در ارتباط با سرور.');
+        setInlineStatus('aiQuickCfgStatus', 'err', 'خطا در ارتباط با سرور.');
+      });
+    },
+
+    applyAiVisibilityToUi: function () {
+      var isM = isMasterUser();
+      if ($('btnAiQuickCfg')) $('btnAiQuickCfg').classList.toggle('hidden', !isM);
+      if ($('aiGlobalConfigCard')) $('aiGlobalConfigCard').classList.toggle('hidden', !isM);
+
+      var showCmd = isAiFeatureActive('cmd_console', 'ai_cmd_console');
+      var showHealth = isAiFeatureActive('health_score', 'ai_health_insights');
+      var showIns = isAiFeatureActive('insights', 'ai_health_insights');
+      var showRiskTop = isAiFeatureActive('users_risk_top', 'ai_users_risk_top');
+      var showModSch = isAiFeatureActive('modules_schools', 'ai_modules_schools');
+      var showSec = isAiFeatureActive('security_radar', 'ai_sec_radar_heatmap');
+      var showHeat = isAiFeatureActive('hourly_heatmap', 'ai_sec_radar_heatmap');
+      var showAdmEval = isM && isAiFeatureActive('admins_report', 'ai_admins_report');
+      var showNarr = isAiFeatureActive('admins_report', 'ai_admins_report');
+
+      if ($('aiCmdCard')) $('aiCmdCard').classList.toggle('hidden', !showCmd);
+      if ($('aiHealthCard')) $('aiHealthCard').classList.toggle('hidden', !showHealth);
+      if ($('aiInsightsCard')) $('aiInsightsCard').classList.toggle('hidden', !showIns);
+      if ($('aiUsersRiskTopGrid')) $('aiUsersRiskTopGrid').classList.toggle('hidden', !showRiskTop);
+      if ($('aiModulesSchoolsGrid')) $('aiModulesSchoolsGrid').classList.toggle('hidden', !showModSch);
+      if ($('aiSecRadarCard')) $('aiSecRadarCard').classList.toggle('hidden', !showSec);
+      if ($('aiHeatmapCard')) $('aiHeatmapCard').classList.toggle('hidden', !showHeat);
+      if ($('aiSecHeatmapGrid')) $('aiSecHeatmapGrid').classList.toggle('hidden', !showSec && !showHeat);
+      if ($('aiAdminsEvalCard')) $('aiAdminsEvalCard').classList.toggle('hidden', !showAdmEval);
+      if ($('aiNarrativeCard')) $('aiNarrativeCard').classList.toggle('hidden', !showNarr);
+      if ($('aiAdminsReportGrid')) $('aiAdminsReportGrid').classList.toggle('hidden', !showAdmEval && !showNarr);
+      if ($('btnAiCopyReport')) $('btnAiCopyReport').classList.toggle('hidden', !showNarr);
+      if ($('btnAiPrintReport')) $('btnAiPrintReport').classList.toggle('hidden', !showNarr);
+      if ($('aiHeroEyebrow')) {
+        $('aiHeroEyebrow').textContent = isM
+          ? '👑 تحت کنترل مدیر ارشد • پردازش ۱۰۰٪ داخلی و رایگان بدون نیاز به API خارجی'
+          : '🧠 مرکز هوشمندسازی • فعال‌شده توسط مدیر ارشد (متناسب با دسترسی و مدارس مجاز شما)';
+      }
+    },
+
+    loadAdminIntelligence: function (forceToast) {
+      if (!isAiFeatureActive(null, 'tab_intelligence')) return;
+      Portal.applyAiVisibilityToUi();
+      hideAlert('aiCenterAlert');
+      if ($('aiLoadingBox') && !state.aiIntelligenceData) $('aiLoadingBox').classList.remove('hidden');
+      if ($('aiMainContent') && !state.aiIntelligenceData) $('aiMainContent').classList.add('hidden');
+      vaultCall('admin_master_intelligence', {}).then(function (res) {
+        if ($('aiLoadingBox')) $('aiLoadingBox').classList.add('hidden');
+        if (!res || !res.ok || !res.intelligence) {
+          showAlert('aiCenterAlert', (res && res.error) || 'خطا در دریافت تحلیل هوشمند.', 'err');
+          return;
+        }
+        if (res.ai_config && typeof res.ai_config === 'object') { state.aiConfig = extendObj(DEFAULT_AI_CONFIG, res.ai_config); state.editingAiConfig = extendObj(DEFAULT_AI_CONFIG, state.aiConfig); }
+        state.aiIntelligenceData = res.intelligence;
+        Portal.applyAiVisibilityToUi();
+        if ($('aiMainContent')) $('aiMainContent').classList.remove('hidden');
+        Portal.renderAdminIntelligence(res.intelligence);
+        if (forceToast) showToast('تحلیل هوشمند سامانه بروزرسانی شد.', 'ok', 2200);
+      }).catch(function () {
+        if ($('aiLoadingBox')) $('aiLoadingBox').classList.add('hidden');
+        showAlert('aiCenterAlert', 'خطا در ارتباط با سرور.', 'err');
+      });
+    },
+
+    renderAdminIntelligence: function (intel) {
+      if (!intel) return;
+      var h = intel.health || {};
+      var pils = h.pillars || {};
+      var score = Number(h.overall_score || 0);
+
+      if ($('aiHealthGeneratedAt')) $('aiHealthGeneratedAt').textContent = 'آخرین تحلیل زنده: ' + (intel.generated_at || '—');
+      if ($('aiHealthScoreVal')) $('aiHealthScoreVal').textContent = toFa(score) + '٪';
+      if ($('aiHealthGradePill')) {
+        $('aiHealthGradePill').textContent = 'وضعیت: ' + (h.grade || '—');
+        $('aiHealthGradePill').className = 'pill ' + (score >= 85 ? 'pill-green' : (score >= 70 ? 'pill-indigo' : (score >= 50 ? 'pill-amber' : 'pill-rose')));
+      }
+      if ($('aiHealthScoreRing')) {
+        var deg = Math.round((score / 100) * 360);
+        var ringCol = score >= 85 ? '#10b981' : (score >= 70 ? '#4f46e5' : (score >= 50 ? '#f59e0b' : '#e11d48'));
+        $('aiHealthScoreRing').style.background = 'conic-gradient(' + ringCol + ' ' + deg + 'deg, rgba(148,163,184,0.22) ' + deg + 'deg)';
+      }
+      var sm = intel.summary || {};
+      if ($('aiHealthSummaryTxt')) {
+        $('aiHealthSummaryTxt').textContent = toFa(sm.total_students || 0) + ' کاربر • میانگین مشارکت: ' + toFa(sm.avg_engagement || 0) + ' از ۱۰۰';
+      }
+
+      var setPillar = function (vId, bId, sId, obj) {
+        var sc = Number((obj && obj.score) || 0);
+        if ($(vId)) $(vId).textContent = toFa(sc) + '٪';
+        if ($(bId)) $(bId).style.width = Math.min(100, Math.max(0, sc)) + '%';
+        if ($(sId)) $(sId).textContent = (obj && obj.sub) || '—';
+      };
+      setPillar('aiPilSecVal', 'aiPilSecBar', 'aiPilSecSub', pils.security);
+      setPillar('aiPilEngVal', 'aiPilEngBar', 'aiPilEngSub', pils.engagement);
+      setPillar('aiPilMsgVal', 'aiPilMsgBar', 'aiPilMsgSub', pils.messages);
+      setPillar('aiPilSysVal', 'aiPilSysBar', 'aiPilSysSub', pils.systems);
+
+      // Insights
+      var ins = Array.isArray(intel.insights) ? intel.insights : [];
+      if ($('aiInsightsCountPill')) $('aiInsightsCountPill').textContent = toFa(ins.length) + ' مورد';
+      if ($('aiInsightsList')) {
+        var iHtml = '';
+        for (var i = 0; i < ins.length; i++) {
+          var it = ins[i];
+          iHtml +=
+            '<div class="ai-insight-card is-' + escHtml(it.severity || 'info') + '">' +
+              '<div class="ai-insight-top"><span>' + escHtml((it.icon || '💡') + ' ' + (it.title || '')) + '</span></div>' +
+              '<div class="ai-insight-body">' + escHtml(it.detail || '') + '</div>' +
+              (it.action_tab ? ('<div style="margin-top:2px"><button type="button" class="btn btn-soft btn-sm" style="padding:3px 9px;min-height:0;font-size:0.78em" onclick="Portal.showAdminTab(\'' + escHtml(it.action_tab) + '\')">' + escHtml(it.action_label || 'مشاهده ←') + '</button></div>') : '') +
+            '</div>';
+        }
+        $('aiInsightsList').innerHTML = iHtml;
+      }
+
+      Portal.renderAiWatchlist();
+
+      // Top Active Users
+      var tops = Array.isArray(intel.top_users) ? intel.top_users : [];
+      if ($('aiTopUsersCountPill')) $('aiTopUsersCountPill').textContent = toFa(tops.length) + ' نفر';
+      if ($('aiTopUsersList')) {
+        if (!tops.length) {
+          $('aiTopUsersList').innerHTML = '<div class="onl-empty-txt" style="padding:12px;text-align:center">هنوز کاربر فعالی ثبت نشده است.</div>';
+        } else {
+          var tHtml = '';
+          for (var t = 0; t < tops.length; t++) {
+            var tu = tops[t];
+            var medal = t === 0 ? '🥇' : (t === 1 ? '🥈' : (t === 2 ? '🥉' : toFa(t + 1) + '.'));
+            tHtml +=
+              '<div class="ai-row-card">' +
+                '<div class="ai-row-main">' +
+                  '<div class="ai-row-title"><span>' + medal + ' ' + escHtml(tu.name) + '</span>' +
+                    '<span class="pill pill-green" style="font-size:0.76em">امتیاز: ' + toFa(tu.engagement_score) + '</span>' +
+                    (tu.is_online ? '<span class="onl-badge-inline">● آنلاین</span>' : '') +
+                  '</div>' +
+                  '<div class="ai-row-sub">' + escHtml([tu.school !== 'ثبت‌نشده' ? ('🏫 ' + tu.school) : '', tu.grade !== 'ثبت‌نشده' ? tu.grade : '', toFa(tu.login_count) + ' ورود', toFa(tu.saved_modules) + ' سامانه فعال'].filter(Boolean).join(' • ')) + '</div>' +
+                '</div>' +
+                '<div class="ai-row-actions">' +
+                  '<button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openActivityDossier(\'student\', ' + Number(tu.id) + ')" title="خلاصه پرونده">📊 پرونده</button>' +
+                '</div>' +
+              '</div>';
+          }
+          $('aiTopUsersList').innerHTML = tHtml;
+        }
+      }
+
+      // Modules Analytics
+      var modsA = Array.isArray(intel.modules_analytics) ? intel.modules_analytics : [];
+      if ($('aiModulesHealthList')) {
+        if (!modsA.length) {
+          $('aiModulesHealthList').innerHTML = '<div class="onl-empty-txt" style="padding:12px;text-align:center">هنوز زیرسامانه‌ای متصل نشده است.</div>';
+        } else {
+          var mHtml = '';
+          for (var m = 0; m < modsA.length; m++) {
+            var ma = modsA[m];
+            var tagCls = !ma.enabled ? 'pill-rose' : (ma.adoption_pct >= 50 || ma.visits >= 15 ? 'pill-green' : (ma.saved_records === 0 && ma.visits === 0 ? 'pill-amber' : 'pill-indigo'));
+            mHtml +=
+              '<div class="ai-row-card" style="flex-direction:column;align-items:stretch;gap:5px">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">' +
+                  '<b style="font-size:0.86em">' + escHtml((ma.icon || '🧩') + ' ' + ma.title) + '</b>' +
+                  '<span class="pill ' + tagCls + '" style="font-size:0.74em">' + escHtml(ma.status_tag) + '</span>' +
+                '</div>' +
+                '<div class="ai-bar-track"><div class="ai-bar-fill is-indigo" style="width:' + Math.min(100, ma.adoption_pct) + '%"></div></div>' +
+                '<div class="ai-row-sub" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">' +
+                  '<span>نرخ استقبال: <b>' + toFa(ma.adoption_pct) + '٪</b> (' + toFa(ma.saved_records) + ' از ' + toFa(ma.allowed_users) + ' مجاز)</span>' +
+                  '<span>بازدید: <b>' + toFa(ma.visits) + '</b> • ' + toFa(ma.size_kb) + ' KB</span>' +
+                '</div>' +
+              '</div>';
+          }
+          $('aiModulesHealthList').innerHTML = mHtml;
+        }
+      }
+
+      // School & Grade Matrix
+      var scMat = Array.isArray(intel.school_matrix) ? intel.school_matrix : [];
+      var grMat = Array.isArray(intel.grade_matrix) ? intel.grade_matrix : [];
+      if ($('aiSchoolMatrixList')) {
+        if (!scMat.length && !grMat.length) {
+          $('aiSchoolMatrixList').innerHTML = '<div class="onl-empty-txt" style="padding:12px;text-align:center">داده‌ای برای مقایسه مدارس ثبت نشده است.</div>';
+        } else {
+          var smHtml = '';
+          for (var s = 0; s < scMat.length; s++) {
+            var sc = scMat[s];
+            smHtml +=
+              '<div class="ai-row-card" style="flex-direction:column;align-items:stretch;gap:4px">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">' +
+                  '<b style="font-size:0.85em">🏫 ' + escHtml(sc.label) + '</b>' +
+                  '<span class="pill ' + (sc.active_pct >= 60 ? 'pill-green' : (sc.active_pct >= 30 ? 'pill-amber' : 'pill-rose')) + '" style="font-size:0.74em">فعال ۷ روز: ' + toFa(sc.active_pct) + '٪</span>' +
+                '</div>' +
+                '<div class="ai-bar-track"><div class="ai-bar-fill is-emerald" style="width:' + Math.min(100, sc.active_pct) + '%"></div></div>' +
+                '<div class="ai-row-sub">' + toFa(sc.total) + ' نفر • میانگین امتیاز: <b>' + toFa(sc.avg_score) + '</b> • بدون ورود: <b>' + toFa(sc.zero_login) + '</b> • پرونده‌ها: <b>' + toFa(sc.records_count) + '</b></div>' +
+              '</div>';
+          }
+          if (grMat.length) {
+            smHtml += '<div style="font-size:0.76em;font-weight:900;color:var(--muted);margin-top:6px">تفکیک پایه‌های تحصیلی:</div>';
+            for (var g = 0; g < grMat.length; g++) {
+              var gr = grMat[g];
+              smHtml += '<div class="ai-row-card" style="padding:6px 9px"><span style="font-size:0.82em;font-weight:800">📚 ' + escHtml(gr.label) + '</span><span style="font-size:0.76em;color:var(--muted)">' + toFa(gr.total) + ' نفر • فعال: <b>' + toFa(gr.active_pct) + '٪</b> • امتیاز: <b>' + toFa(gr.avg_score) + '</b></span></div>';
+            }
+          }
+          $('aiSchoolMatrixList').innerHTML = smHtml;
+        }
+      }
+
+      // Security Radar
+      var sr = intel.security_radar || {};
+      var hasThreat = (Number(sr.active_ip_locks || 0) > 0 || Number(sr.rate_lockouts || 0) > 0 || Number(sr.failed_logins || 0) >= 8);
+      if ($('aiSecStatusPill')) {
+        $('aiSecStatusPill').textContent = hasThreat ? 'نیازمند توجه' : 'پایدار و امن ✓';
+        $('aiSecStatusPill').className = 'pill ' + (hasThreat ? 'pill-rose' : 'pill-green');
+      }
+      if ($('aiSecRadarBox')) {
+        var rHtml =
+          '<div class="ai-sec-grid">' +
+            '<div class="ai-sec-stat"><span>❌ ورودهای ناموفق</span><b>' + toFa(sr.failed_logins || 0) + '</b></div>' +
+            '<div class="ai-sec-stat"><span>🚫 قفل فعال IP</span><b>' + toFa(sr.active_ip_locks || 0) + '</b></div>' +
+            '<div class="ai-sec-stat"><span>🛡️ هشدارهای سپر</span><b>' + toFa(sr.shield_events || 0) + '</b></div>' +
+            '<div class="ai-sec-stat"><span>📱 ورود هم‌زمان</span><b>' + toFa(sr.concurrent_kicks || 0) + '</b></div>' +
+          '</div>';
+        var tips = Array.isArray(sr.top_threat_ips) ? sr.top_threat_ips : [];
+        if (tips.length) {
+          rHtml += '<div style="font-size:0.76em;font-weight:900;color:var(--rose);margin-bottom:5px">IPهای دارای تکرار خطا یا هشدار:</div><div style="display:flex;flex-direction:column;gap:5px">';
+          for (var ti = 0; ti < tips.length; ti++) {
+            var tx = tips[ti];
+            rHtml += '<div class="ai-row-card" style="padding:6px 9px"><code dir="ltr">' + escHtml(tx.ip) + '</code><span style="font-size:0.76em;color:var(--muted)">خطا: <b>' + toFa(tx.fails) + '</b> • هشدار: <b>' + toFa(tx.alerts) + '</b></span></div>';
+          }
+          rHtml += '</div>';
+        } else {
+          rHtml += '<div style="font-size:0.8em;color:var(--emerald);font-weight:800;padding:4px 2px">✓ هیچ IP مشکوکی با تکرار خطا شناسایی نشده است.</div>';
+        }
+        $('aiSecRadarBox').innerHTML = rHtml;
+      }
+
+      // 24h Peak Activity Heatmap
+      var hrs = Array.isArray(intel.hourly_activity) ? intel.hourly_activity : [];
+      var maxHr = Math.max(1, Number(intel.peak_value || 0));
+      if ($('aiPeakHourSub')) {
+        $('aiPeakHourSub').textContent = Number(intel.peak_value || 0) > 0
+          ? ('اوج فعالیت حوالی ساعت ' + toFa(String(intel.peak_hour || 0)) + ':۰۰ (' + toFa(intel.peak_value) + ' رویداد ثبت‌شده)')
+          : 'هنوز رویداد کافی برای ترسیم اوج ساعتی ثبت نشده است.';
+      }
+      if ($('aiHourlyHeatmap')) {
+        var hHtml = '';
+        for (var hr = 0; hr < 24; hr++) {
+          var v = Number(hrs[hr] || 0);
+          var pct = Math.max(5, Math.round((v / maxHr) * 100));
+          var bCls = v > 0 && v >= maxHr * 0.75 ? 'is-peak' : (v > 0 ? 'is-mid' : '');
+          hHtml +=
+            '<div class="ai-hm-col" title="ساعت ' + toFa(hr) + ':۰۰ — ' + toFa(v) + ' رویداد">' +
+              '<div class="ai-hm-bar ' + bCls + '" style="height:' + pct + '%"></div>' +
+              '<span class="ai-hm-lbl">' + (hr % 3 === 0 ? toFa(hr) : '') + '</span>' +
+            '</div>';
+        }
+        $('aiHourlyHeatmap').innerHTML = hHtml;
+      }
+
+      // Sub-Admins Governance Evaluation
+      var sEv = Array.isArray(intel.sub_admins_eval) ? intel.sub_admins_eval : [];
+      if ($('aiSubAdminsEvalList')) {
+        if (!sEv.length) {
+          $('aiSubAdminsEvalList').innerHTML = '<div class="onl-empty-txt" style="padding:12px;text-align:center">مدیری ثبت نشده است.</div>';
+        } else {
+          var aHtml = '';
+          for (var ai = 0; ai < sEv.length; ai++) {
+            var sa = sEv[ai];
+            aHtml +=
+              '<div class="ai-row-card">' +
+                '<div class="ai-row-main">' +
+                  '<div class="ai-row-title">' +
+                    '<span>' + (sa.is_primary ? '🔑 ' : '👤 ') + escHtml(sa.name) + '</span>' +
+                    '<span class="pill ' + (!sa.is_active ? 'pill-rose' : (sa.is_online ? 'pill-green' : 'pill-indigo')) + '" style="font-size:0.74em">' + escHtml(sa.status_tag) + '</span>' +
+                  '</div>' +
+                  '<div class="ai-row-sub">' + toFa(sa.login_count) + ' ورود • ' + toFa(sa.visits) + ' بازدید • 🏫 ' + escHtml(sa.schools_label) + (sa.last_login_at ? (' • آخرین: ' + escHtml(sa.last_login_at)) : '') + '</div>' +
+                '</div>' +
+                '<div class="ai-row-actions">' +
+                  '<button type="button" class="btn btn-sky btn-sm" onclick="Portal.openActivityDossier(\'admin\', \'' + escHtml(sa.id) + '\')">📊 پرونده</button>' +
+                '</div>' +
+              '</div>';
+          }
+          $('aiSubAdminsEvalList').innerHTML = aHtml;
+        }
+      }
+
+      if ($('aiExecutiveNarrative')) {
+        $('aiExecutiveNarrative').textContent = intel.executive_narrative || '—';
+      }
+    },
+
+    setAiWatchFilter: function (filterKey) {
+      state.aiWatchFilter = filterKey || 'all';
+      var btns = document.querySelectorAll('#secAdmIntelligence .ai-tab-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', btns[i].getAttribute('data-wf') === state.aiWatchFilter);
+      }
+      Portal.renderAiWatchlist();
+    },
+
+    renderAiWatchlist: function () {
+      var box = $('aiAtRiskList');
+      if (!box || !state.aiIntelligenceData) return;
+      var raw = Array.isArray(state.aiIntelligenceData.at_risk_users) ? state.aiIntelligenceData.at_risk_users : [];
+      var wf = state.aiWatchFilter || 'all';
+      var list = raw.filter(function (u) {
+        if (wf === 'high') return u.risk_level === 'high';
+        if (wf === 'zero') return Number(u.login_count || 0) === 0 && Number(u.days_inactive || 0) >= 999;
+        if (wf === 'dormant') return Number(u.login_count || 0) > 0 && Number(u.days_inactive || 0) >= 7;
+        return true;
+      });
+
+      if ($('aiAtRiskCountPill')) $('aiAtRiskCountPill').textContent = toFa(list.length) + ' نفر';
+      if (!list.length) {
+        box.innerHTML = '<div class="onl-empty-txt" style="padding:14px;text-align:center">✅ کاربری در این دسته ریسک وجود ندارد.</div>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < list.length; i++) {
+        var u = list[i];
+        var rPill = u.risk_level === 'high' ? '<span class="pill pill-rose" style="font-size:0.74em">ریسک بالا</span>' : '<span class="pill pill-amber" style="font-size:0.74em">پیگیری</span>';
+        html +=
+          '<div class="ai-row-card">' +
+            '<div class="ai-row-main">' +
+              '<div class="ai-row-title"><span>' + escHtml(u.name) + '</span>' + rPill + '<span class="pill" style="font-size:0.72em;background:var(--surface)">امتیاز ' + toFa(u.engagement_score) + '</span></div>' +
+              '<div class="ai-row-sub">' + escHtml((u.reasons || []).join(' • ')) + (u.school !== 'ثبت‌نشده' ? (' • 🏫 ' + escHtml(u.school)) : '') + (u.grade !== 'ثبت‌نشده' ? (' • ' + escHtml(u.grade)) : '') + '</div>' +
+            '</div>' +
+            '<div class="ai-row-actions">' +
+              '<button type="button" class="btn btn-emerald btn-sm" onclick="Portal.openActivityDossier(\'student\', ' + Number(u.id) + ')" title="خلاصه پرونده">📊</button>' +
+              '<button type="button" class="btn btn-sky btn-sm" onclick="Portal.previewSpecificStudent(' + Number(u.id) + ')" title="نمای پنل کاربر">👁️</button>' +
+            '</div>' +
+          '</div>';
+      }
+      box.innerHTML = html;
+    },
+
+    runAiQuickPrompt: function (q) {
+      if ($('aiCmdInput')) $('aiCmdInput').value = q;
+      Portal.runAiCommand(null, q);
+    },
+
+    runAiCommand: function (ev, forcedQuery) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (!isAiFeatureActive('cmd_console', 'ai_cmd_console')) return;
+      var qRaw = String(forcedQuery !== undefined ? forcedQuery : ($('aiCmdInput') ? $('aiCmdInput').value : '')).trim();
+      var box = $('aiCmdAnswerBox');
+      if (!box) return;
+      if (!qRaw) {
+        box.classList.add('hidden');
+        return;
+      }
+      var intel = state.aiIntelligenceData;
+      if (!intel) {
+        showToast('در حال بارگذاری داده‌های تحلیلی...', 'info', 2000);
+        Portal.loadAdminIntelligence(false);
+        return;
+      }
+
+      var q = toEn(qRaw).toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+      var allUsers = Array.isArray(intel.users_directory) ? intel.users_directory : [];
+      var sm = intel.summary || {};
+      var title = '🧠 پاسخ موتور تحلیل داخلی';
+      var bodyHtml = '';
+
+      // 1. Draft announcement / message generator
+      if (q.indexOf('اطلاعیه') !== -1 || q.indexOf('متن') !== -1 || q.indexOf('پیام بساز') !== -1 || q.indexOf('بنویس') !== -1) {
+        title = '✍️ پیش‌نویس آماده اطلاعیه مدیریتی (بر اساس آمار زنده)';
+        var appN = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
+        var draftText =
+          'سلام و احترام خدمت کاربران گرامی ' + appN + '\n' +
+          'با توجه به پایش فعالیت‌های اخیر، از عزیزانی که هنوز وارد سامانه نشده‌اند یا طی روزهای گذشته فعالیت خود را ثبت نکرده‌اند دعوت می‌شود حداکثر تا پایان هفته با کد ورود اختصاصی وارد شده و بخش‌های مجاز خود را تکمیل نمایند.\n' +
+          'در صورت هرگونه مشکل فنی یا سؤال، از طریق بخش «ارتباط با مدیر» پیام خود را ارسال کنید تا در سریع‌ترین زمان پیگیری شود.\n' +
+          'با آرزوی موفقیت — مدیریت ' + appN;
+        bodyHtml =
+          '<textarea id="aiGeneratedDraftTa" rows="5" style="width:100%;font-family:inherit;font-size:0.94em;padding:9px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--text);line-height:1.7">' + escHtml(draftText) + '</textarea>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">' +
+            '<button type="button" class="btn btn-primary btn-sm" onclick="Portal.copyAiElementText(\'aiGeneratedDraftTa\')">📋 کپی متن اطلاعیه</button>' +
+            '<button type="button" class="btn btn-soft btn-sm" onclick="Portal.applyAiDraftToAnnouncement()">📢 درج مستقیم در نوار اطلاعیه سامانه</button>' +
+          '</div>';
+      }
+      // 2. Security query
+      else if (q.indexOf('امنیت') !== -1 || q.indexOf('هشدار') !== -1 || q.indexOf('هک') !== -1 || q.indexOf('قفل') !== -1 || q.indexOf('ip') !== -1) {
+        var sr = intel.security_radar || {};
+        title = '🛡️ تحلیل وضعیت امنیت و تهدیدها';
+        bodyHtml =
+          'امتیاز امنیتی فعلی: <b>' + toFa((intel.health && intel.health.pillars && intel.health.pillars.security && intel.health.pillars.security.score) || 0) + '٪</b><br>' +
+          '• تلاش‌های ناموفق ورود: <b>' + toFa(sr.failed_logins || 0) + '</b> | قفل موقت IP: <b>' + toFa(sr.rate_lockouts || 0) + '</b> (قفل فعال فعلی: <b>' + toFa(sr.active_ip_locks || 0) + '</b>)<br>' +
+          '• هشدارهای سپر ضدکپی: <b>' + toFa(sr.shield_events || 0) + '</b> | ورودهای هم‌زمان قطع‌شده: <b>' + toFa(sr.concurrent_kicks || 0) + '</b>' +
+          '<div style="margin-top:7px"><button type="button" class="btn btn-primary btn-sm" onclick="Portal.showAdminTab(\'security\')">باز کردن مرکز سپر امنیتی ←</button></div>';
+      }
+      // 3. Messages query
+      else if (q.indexOf('پیام') !== -1 || q.indexOf('فوری') !== -1 || q.indexOf('خوانده') !== -1) {
+        title = '💬 تحلیل هوشمند صندوق پیام‌ها';
+        bodyHtml =
+          'کل پیام‌ها: <b>' + toFa(sm.total_messages || 0) + '</b> | خوانده‌نشده: <b>' + toFa(sm.unread_messages || 0) + '</b> | پیام‌های فوری در انتظار: <b>' + toFa(sm.urgent_unread || 0) + '</b>' +
+          '<div style="margin-top:7px"><button type="button" class="btn btn-primary btn-sm" onclick="Portal.openAdminMessagesWithFilter(\'unread\')">باز کردن پیام‌های خوانده‌نشده ←</button> ' +
+          '<button type="button" class="btn btn-rose btn-sm" onclick="Portal.openAdminMessagesWithFilter(\'urgent\')">پیام‌های فوری ←</button></div>';
+      }
+      // 4. Schools / Grades comparison query
+      else if (q.indexOf('مدرسه') !== -1 || q.indexOf('مدارس') !== -1 || q.indexOf('مقایسه') !== -1) {
+        var scM = Array.isArray(intel.school_matrix) ? intel.school_matrix : [];
+        title = '🏫 مقایسه هوشمند عملکرد مدارس';
+        if (!scM.length) {
+          bodyHtml = 'هنوز نام مدرسه‌ای ثبت نشده است.';
+        } else {
+          var sh = '<div class="ai-cmd-ans-list">';
+          for (var si = 0; si < Math.min(8, scM.length); si++) {
+            sh += '<div>🏫 <b>' + escHtml(scM[si].label) + '</b>: ' + toFa(scM[si].total) + ' نفر • فعال هفته اخیر: <b>' + toFa(scM[si].active_pct) + '٪</b> • میانگین امتیاز: <b>' + toFa(scM[si].avg_score) + '</b> • بدون ورود: <b>' + toFa(scM[si].zero_login) + '</b></div>';
+          }
+          sh += '</div>';
+          bodyHtml = sh;
+        }
+      }
+      // 5. Sub-admins query
+      else if (q.indexOf('مدیر') !== -1) {
+        var adms = Array.isArray(intel.sub_admins_eval) ? intel.sub_admins_eval : [];
+        title = '👥 وضعیت مدیران تعریف‌شده';
+        var ah = '<div class="ai-cmd-ans-list">';
+        for (var ai = 0; ai < adms.length; ai++) {
+          ah += '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><span><b>' + escHtml(adms[ai].name) + '</b> (' + escHtml(adms[ai].status_tag) + ') — ' + toFa(adms[ai].login_count) + ' ورود</span><button type="button" class="btn btn-sky btn-sm" style="padding:2px 8px;min-height:0" onclick="Portal.openActivityDossier(\'admin\', \'' + escHtml(adms[ai].id) + '\')">📊 پرونده</button></div>';
+        }
+        ah += '</div>';
+        bodyHtml = ah;
+      }
+      // 6. Modules query
+      else if (q.indexOf('زیرسامانه') !== -1 || q.indexOf('سامانه') !== -1 && (q.indexOf('محبوب') !== -1 || q.indexOf('استقبال') !== -1 || q.indexOf('آمار') !== -1)) {
+        var ms = Array.isArray(intel.modules_analytics) ? intel.modules_analytics : [];
+        title = '🧩 آمار استقبال از زیرسامانه‌ها';
+        var mh = '<div class="ai-cmd-ans-list">';
+        for (var mi = 0; mi < ms.length; mi++) {
+          mh += '<div>' + escHtml((ms[mi].icon || '🧩') + ' ' + ms[mi].title) + ': استقبال <b>' + toFa(ms[mi].adoption_pct) + '٪</b> (' + toFa(ms[mi].saved_records) + ' پرونده • ' + toFa(ms[mi].visits) + ' بازدید) — ' + escHtml(ms[mi].status_tag) + '</div>';
+        }
+        mh += '</div>';
+        bodyHtml = mh || 'سامانه‌ای ثبت نشده است.';
+      }
+      // 7. Full report query
+      else if (q.indexOf('گزارش کامل') !== -1 || q.indexOf('خلاصه امروز') !== -1 || q.indexOf('وضعیت کل') !== -1) {
+        title = '📄 گزارش جامع زنده سامانه';
+        bodyHtml = '<div style="white-space:pre-line">' + escHtml(intel.executive_narrative || '') + '</div>';
+      }
+      // 8. Smart User Search & Multi-Criteria Filter (grade, major, risk, zero-login, inactive days, name/nationalId)
+      else {
+        var wantZero = (q.indexOf('بدون ورود') !== -1 || q.indexOf('وارد نشد') !== -1 || q.indexOf('هرگز') !== -1);
+        var wantHigh = (q.indexOf('ریسک') !== -1 || q.indexOf('غایب') !== -1 || q.indexOf('غیبت') !== -1 || q.indexOf('ریزش') !== -1);
+        var wantTop  = (q.indexOf('برتر') !== -1 || q.indexOf('فعال') !== -1 || q.indexOf('بهترین') !== -1) && !wantZero && !wantHigh;
+        var wantBlocked = (q.indexOf('مسدود') !== -1 || q.indexOf('قفل') !== -1);
+        var daysMatch = q.match(/(\d+)\s*روز/);
+        var minDays = daysMatch ? Number(daysMatch[1]) : 0;
+
+        var gradeFilter = '';
+        var gradeKws = ['هفتم', 'هشتم', 'نهم', 'دهم', 'یازدهم', 'دوازدهم'];
+        for (var gi = 0; gi < gradeKws.length; gi++) {
+          if (q.indexOf(gradeKws[gi]) !== -1) { gradeFilter = gradeKws[gi]; break; }
+        }
+        var majorFilter = '';
+        var majorKws = ['ریاضی', 'تجربی', 'انسانی', 'فنی'];
+        for (var mji = 0; mji < majorKws.length; mji++) {
+          if (q.indexOf(majorKws[mji]) !== -1) { majorFilter = majorKws[mji]; break; }
+        }
+
+        var matched = allUsers.filter(function (u) {
+          if (gradeFilter && String(u.grade || '').indexOf(gradeFilter) === -1) return false;
+          if (majorFilter && String(u.major || '').indexOf(majorFilter) === -1) return false;
+          if (wantBlocked && u.is_active) return false;
+          if (wantZero && (Number(u.login_count || 0) > 0 || Number(u.days_inactive || 0) < 999)) return false;
+          if (minDays > 0 && Number(u.days_inactive || 0) < minDays) return false;
+          if (wantHigh && !wantZero && minDays === 0 && u.risk_level !== 'high' && u.risk_level !== 'medium') return false;
+          if (wantTop && (!u.is_active || Number(u.engagement_score || 0) < 40)) return false;
+          // If no structured filter matched, do direct name/code/school search
+          if (!gradeFilter && !majorFilter && !wantBlocked && !wantZero && !wantHigh && !wantTop && minDays === 0) {
+            var cleanQ = q.replace(/خلاصه|پرونده|کاربر|دانش‌آموز|دانش آموز|نشان بده|بده/g, '').trim();
+            if (!cleanQ) return true;
+            var hay = toEn((u.name || '') + ' ' + (u.nationalId || '') + ' ' + (u.school || '') + ' ' + (u.grade || '')).toLowerCase();
+            return hay.indexOf(cleanQ) !== -1;
+          }
+          return true;
+        });
+
+        if (wantTop) matched.sort(function (a, b) { return b.engagement_score - a.engagement_score; });
+        else if (wantHigh || wantZero) matched.sort(function (a, b) { return a.engagement_score - b.engagement_score; });
+
+        title = '🔎 نتیجه جستجوی هوشمند: ' + toFa(matched.length) + ' کاربر یافت شد';
+        if (!matched.length) {
+          bodyHtml = 'هیچ کاربری با شرایط <b>«' + escHtml(qRaw) + '»</b> یافت نشد.';
+        } else {
+          var uh = '<div class="ai-cmd-ans-list">';
+          var lim = Math.min(12, matched.length);
+          for (var ui = 0; ui < lim; ui++) {
+            var mu = matched[ui];
+            uh +=
+              '<div class="ai-row-card" style="padding:6px 9px;background:var(--surface)">' +
+                '<div class="ai-row-main"><b style="font-size:0.86em">' + escHtml(mu.name) + '</b> <code dir="ltr">' + escHtml(toFa(mu.nationalId)) + '</code> <span style="font-size:0.78em;color:var(--muted)">• ' + escHtml((mu.reasons || []).join('، ')) + ' • امتیاز ' + toFa(mu.engagement_score) + '</span></div>' +
+                '<button type="button" class="btn btn-emerald btn-sm" style="padding:2px 8px;min-height:0" onclick="Portal.openActivityDossier(\'student\', ' + Number(mu.id) + ')">📊 پرونده</button>' +
+              '</div>';
+          }
+          if (matched.length > lim) uh += '<div style="font-size:0.8em;color:var(--muted)">و ' + toFa(matched.length - lim) + ' کاربر دیگر...</div>';
+          uh += '</div>';
+          bodyHtml = uh;
+        }
+      }
+
+      box.innerHTML =
+        '<div class="ai-cmd-ans-hdr"><span>' + escHtml(title) + '</span><button type="button" class="btn btn-soft btn-sm" style="padding:2px 7px;min-height:0;font-size:0.76em" onclick="document.getElementById(\'aiCmdAnswerBox\').classList.add(\'hidden\')">✕ بستن</button></div>' +
+        '<div>' + bodyHtml + '</div>';
+      box.classList.remove('hidden');
+    },
+
+    copyAiElementText: function (elId) {
+      var el = $(elId);
+      if (!el) return;
+      var txt = (el.value !== undefined) ? el.value : (el.textContent || '');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { showToast('متن در حافظه کپی شد ✓', 'ok', 2200); }).catch(function () {});
+      }
+    },
+
+    applyAiDraftToAnnouncement: function () {
+      var ta = $('aiGeneratedDraftTa');
+      if (!ta || !ta.value.trim()) return;
+      Portal.showAdminTab('hubupdate');
+      if ($('hpAnnText')) {
+        $('hpAnnText').value = ta.value.trim().replace(/\n+/g, ' — ');
+        $('hpAnnText').focus();
+      }
+      showToast('متن در کادر اطلاعیه سراسری قرار گرفت؛ برای انتشار ذخیره کنید.', 'ok', 3400);
+    },
+
+    copyAiExecutiveReport: function () {
+      if (!state.aiIntelligenceData || !state.aiIntelligenceData.executive_narrative) {
+        showToast('ابتدا تحلیل هوشمند را بارگذاری کنید.', 'warn', 2400);
+        return;
+      }
+      var txt = state.aiIntelligenceData.executive_narrative;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { showToast('گزارش تحلیلی جامع کپی شد ✓', 'ok', 2400); }).catch(function () {});
+      }
+    },
+
+    printAiExecutiveReport: function () {
+      var intel = state.aiIntelligenceData;
+      if (!intel) { showToast('ابتدا تحلیل هوشمند را بارگذاری کنید.', 'warn', 2400); return; }
+      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
+      var scRows = (intel.school_matrix || []).map(function (s, idx) {
+        return '<tr><td>' + toFa(idx + 1) + '</td><td><b>' + escHtml(s.label) + '</b></td><td>' + toFa(s.total) + '</td><td>' + toFa(s.active_pct) + '٪</td><td>' + toFa(s.zero_login) + '</td><td>' + toFa(s.avg_score) + '</td></tr>';
+      }).join('') || '<tr><td colspan="6" style="text-align:center">—</td></tr>';
+      var riskRows = (intel.at_risk_users || []).slice(0, 20).map(function (u, idx) {
+        return '<tr><td>' + toFa(idx + 1) + '</td><td><b>' + escHtml(u.name) + '</b></td><td dir="ltr">' + escHtml(toFa(u.nationalId)) + '</td><td>' + escHtml(u.school) + '</td><td>' + toFa(u.engagement_score) + '</td><td>' + escHtml((u.reasons || []).join(' • ')) + '</td></tr>';
+      }).join('') || '<tr><td colspan="6" style="text-align:center">موردی وجود ندارد ✓</td></tr>';
+
+      var htmlDoc = '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"><title>گزارش تحلیلی هوشمند — ' + escHtml(appName) + '</title>' +
+        '<style>@page{size:A4;margin:12mm}body{font-family:Vazirmatn,Tahoma,sans-serif;font-size:12px;color:#0f172a;background:#fff;margin:0;padding:12px;direction:rtl}h2{margin:0 0 6px;color:#1e1b4b}h3{margin:14px 0 6px;font-size:13px;color:#312e81;border-bottom:1px solid #cbd5e1;padding-bottom:4px}.nar{background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;white-space:pre-line;line-height:1.85;margin-bottom:10px}table{width:100%;border-collapse:collapse;margin-bottom:10px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right;font-size:11px}th{background:#eef2ff;color:#1e1b4b}</style></head><body>' +
+        '<h2>🧠 گزارش تحلیلی هوشمند ' + escHtml(appName) + ' (اختصاصی مدیر ارشد)</h2>' +
+        '<div class="nar">' + escHtml(intel.executive_narrative || '') + '</div>' +
+        '<h3>ماتریس عملکرد مدارس</h3>' +
+        '<table><thead><tr><th>ردیف</th><th>مدرسه</th><th>کل کاربران</th><th>فعال هفته اخیر</th><th>بدون ورود</th><th>میانگین امتیاز</th></tr></thead><tbody>' + scRows + '</tbody></table>' +
+        '<h3>کاربران نیازمند پیگیری (اولویت بالا)</h3>' +
+        '<table><thead><tr><th>ردیف</th><th>نام کاربر</th><th>کد ملی</th><th>مدرسه</th><th>امتیاز</th><th>علت شناسایی</th></tr></thead><tbody>' + riskRows + '</tbody></table>' +
+        '</body></html>';
+      openInAppPrintPreview(htmlDoc, 'گزارش تحلیلی هوشمند — ' + appName, 'Smart_Intelligence_Report.doc');
+    },
+
+    renderDossierSmartAnalysis: function (d) {
+      var box = $('adSmartAnalysisBox');
+      if (!box) return;
+      if (!d || !isAiFeatureActive('dossier_analysis', 'ai_dossier_analysis')) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      var st = d.stats || {};
+      var pr = d.presence || {};
+      var secs = Array.isArray(d.sections) ? d.sections : [];
+      var logins = Number(st.login_count || 0);
+      var visits = Number(st.total_visits || 0);
+      var daysAct = Number(st.active_days_count || 0);
+      var savedM = Number(st.saved_modules_count || 0);
+
+      var score = Math.min(100, (logins > 0 ? Math.min(35, 10 + logins * 5) : 0) + Math.min(25, savedM * 12) + Math.min(20, daysAct * 5) + Math.min(20, visits * 2));
+      var badge = score >= 70 ? '<span class="pill pill-green">بسیار فعال و منظم</span>' : (score >= 35 ? '<span class="pill pill-indigo">فعالیت متوسط</span>' : '<span class="pill pill-rose">نیازمند پیگیری</span>');
+
+      var favSec = secs.length ? secs.slice().sort(function (a, b) { return Number(b.count || 0) - Number(a.count || 0); })[0] : null;
+      var lines = [];
+      if (d.target_type === 'admin') {
+        lines.push('این حساب مدیریتی تاکنون <b>' + toFa(logins) + ' بار</b> وارد شده و در <b>' + toFa(daysAct) + ' روز متفاوت</b> مجموعاً <b>' + toFa(visits) + ' بازدید بخش</b> ثبت کرده است.');
+        if (favSec) lines.push('بیشترین تمرکز کاری روی بخش <b>«' + escHtml(favSec.label || favSec.key) + '»</b> (' + toFa(favSec.count) + ' بار) بوده است.');
+      } else {
+        if (logins === 0) {
+          lines.push('این کاربر تاکنون هیچ ورودی به سامانه نداشته است؛ پیشنهاد می‌شود کد ورود و لینک سامانه مجدداً برای او ارسال شود.');
+        } else {
+          lines.push('میانگین امتیاز مشارکت این کاربر <b>' + toFa(score) + ' از ۱۰۰</b> است (' + toFa(logins) + ' ورود در ' + toFa(daysAct) + ' روز فعال، و داده ذخیره‌شده در ' + toFa(savedM) + ' زیرسامانه).');
+          if (favSec) lines.push('پرکاربردترین بخش برای او <b>«' + escHtml(favSec.label || favSec.key) + '»</b> با ' + toFa(favSec.count) + ' بار استفاده بوده است.');
+          if (savedM === 0) lines.push('توصیه هوشمند: با وجود ورود به سامانه، هنوز داده‌ای در زیرسامانه‌ها ذخیره نکرده است؛ راهنمایی کوتاه می‌تواند مشارکت او را افزایش دهد.');
+        }
+      }
+      if (pr.is_online) lines.push('هم‌اکنون <b>آنلاین</b> و در بخش «' + escHtml(pr.current_section_label || 'داخل سامانه') + '» حضور دارد.');
+
+      box.innerHTML =
+        '<div class="ad-smart-hdr"><span>🧠 تحلیل هوشمند پرونده</span><span>' + badge + '</span></div>' +
+        '<div>' + lines.join(' ') + '</div>';
+      box.classList.remove('hidden');
+    },
+
+    renderSmartMsgReplySuggestions: function (t) {
+      var box = $('msgSmartReplyBox');
+      if (!box) return;
+      if (!t || !state.user || state.user.role !== 'admin' || state.adminStudentPreview || !isAiFeatureActive('msg_smart_reply', 'ai_msg_smart_reply')) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        state.aiSmartReplyDrafts = [];
+        return;
+      }
+      var fullTxt = (String(t.subject || '') + ' ' + String(t.text || '') + ' ' + String(t.section_label || '')).toLowerCase().replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+      var stuFirst = String(t.student_name || '').trim().split(/\s+/)[0] || 'کاربر گرامی';
+      var secLbl = String(t.section_label || 'سامانه');
+
+      var topicLbl = 'گفتگوی عمومی';
+      var drafts = [];
+
+      if (/رمز|کد|ورود|لاگین|مسدود|قفل|باز نمی/.test(fullTxt)) {
+        topicLbl = '🔐 مشکل ورود / دسترسی';
+        drafts = [
+          'سلام ' + stuFirst + ' عزیز؛ وضعیت حساب و کد ورود شما بررسی شد و دسترسی شما فعال است. لطفاً یک‌بار دکمه «بروزرسانی کش» را بزنید و مجدداً وارد شوید.',
+          'سلام ' + stuFirst + ' گرامی؛ دسترسی شما به بخش «' + secLbl + '» بررسی و اصلاح گردید. لطفاً دوباره امتحان کرده و نتیجه را اطلاع دهید.',
+          'سلام ' + stuFirst + '؛ برای رفع مشکل ورود لطفاً مطمئن شوید کیبورد روی حروف صحیح است و از یک دستگاه وارد می‌شوید.'
+        ];
+      } else if (/گوشی|موبایل|صفحه|سفید|به‌هم|بهم|نمایش|اسکرول|کند|باز نمیشه|خراب|خطا|ارور|باگ/.test(fullTxt) || t.category === 'bug' || t.category === 'module') {
+        topicLbl = '🛠️ گزارش خطای فنی / نمایش';
+        drafts = [
+          'سلام ' + stuFirst + ' عزیز؛ بابت گزارش دقیق شما سپاسگزارم. مشکل بخش «' + secLbl + '» بررسی و برطرف شد؛ لطفاً دکمه «🔄 بروزرسانی کش» را بزنید تا نسخه اصلاح‌شده بارگذاری شود.',
+          'سلام ' + stuFirst + ' گرامی؛ گزارش شما ثبت شد و در حال بررسی فنی است. در صورت امکان بفرمایید با گوشی وارد می‌شوید یا کامپیوتر؟',
+          'سلام ' + stuFirst + '؛ لطفاً یک‌بار صفحه را با دکمه بروزرسانی کش تازه‌سازی کنید؛ اگر مشکل همچنان باقی بود اسکرین‌شات ارسال نمایید.'
+        ];
+      } else if (/مطالعه|درس|برنامه|مشاوره|آزمون|کنکور|تست|نمره|معدل/.test(fullTxt) || t.category === 'study') {
+        topicLbl = '📚 درسی و مشاوره‌ای';
+        drafts = [
+          'سلام ' + stuFirst + ' عزیز؛ پیام شما را با دقت مطالعه کردم. برنامه و گزارش شما بررسی می‌شود و راهنمایی دقیق برایتان ثبت خواهد شد.',
+          'سلام ' + stuFirst + ' گرامی؛ بسیار عالی است که پیگیر برنامه‌ریزی هستید. لطفاً گزارش روزانه خود را منظم در سامانه ثبت کنید تا در جلسه بعدی بررسی کنیم.',
+          'سلام ' + stuFirst + '؛ موضوع مطرح‌شده کاملاً قابل حل است. لطفاً زمان مناسب خود را بفرمایید تا هماهنگی لازم برای راهنمایی انجام شود.'
+        ];
+      } else if (t.priority === 'urgent') {
+        topicLbl = '🚨 پیام فوری و اولویت‌دار';
+        drafts = [
+          'سلام ' + stuFirst + ' عزیز؛ پیام فوری شما همین الان دریافت شد و در اولویت بررسی قرار گرفت. به‌زودی نتیجه را اعلام می‌کنم.',
+          'سلام ' + stuFirst + ' گرامی؛ مورد فوری شما بررسی و پیگیری شد. لطفاً بخش مربوطه را چک کرده و تأیید کنید.',
+          'سلام ' + stuFirst + '؛ برای پیگیری سریع‌تر لطفاً جزئیات دقیق‌تر را همین‌جا ارسال بفرمایید.'
+        ];
+      } else {
+        topicLbl = '💡 پیشنهاد / پرسش عمومی';
+        drafts = [
+          'سلام ' + stuFirst + ' عزیز؛ از ارسال پیام و همراهی شما سپاسگزارم. مورد شما بررسی و ثبت گردید.',
+          'سلام ' + stuFirst + ' گرامی؛ پیشنهاد بسیار خوبی مطرح کردید؛ حتماً در بروزرسانی‌های بعدی سامانه مد نظر قرار می‌گیرد.',
+          'سلام ' + stuFirst + '؛ پیام شما دریافت شد. در صورت نیاز به توضیح بیشتر در خدمت شما هستم.'
+        ];
+      }
+
+      state.aiSmartReplyDrafts = drafts;
+      var btnsHtml = '';
+      for (var i = 0; i < drafts.length; i++) {
+        var shortPrev = drafts[i].length > 56 ? (drafts[i].slice(0, 56) + '…') : drafts[i];
+        btnsHtml += '<button type="button" class="msg-smart-draft-btn" onclick="Portal.applySmartReplyDraft(' + i + ')" title="' + escHtml(drafts[i]) + '">✨ ' + escHtml(shortPrev) + '</button>';
+      }
+      box.innerHTML =
+        '<div class="msg-smart-reply-hdr"><span>✨ پاسخ‌یار هوشمند</span><span class="pill pill-indigo" style="font-size:0.86em">' + escHtml(topicLbl) + '</span></div>' +
+        '<div class="msg-smart-drafts">' + btnsHtml + '</div>';
+      box.classList.remove('hidden');
+    },
+
+    applySmartReplyDraft: function (idx) {
+      var list = state.aiSmartReplyDrafts || [];
+      if (!list[idx]) return;
+      var ta = $('msgReplyText');
+      if (ta) {
+        ta.value = list[idx];
+        ta.focus();
+      }
+      showToast('پیش‌نویس پاسخ درج شد — پیش از ارسال می‌توانید ویرایش کنید.', 'ok', 2200);
+    },
+
     renderDashboardOnlineCard: function (op) {
       if (!op || typeof op !== 'object') return;
       state.onlinePresence = op;
@@ -10575,6 +11442,7 @@
           $('adTimelineList').innerHTML = tHtml;
         }
       }
+      Portal.renderDossierSmartAnalysis(d);
     },
 
     printActivityDossier: function () {
@@ -11400,7 +12268,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v30943_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v33173_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
