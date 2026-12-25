@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '30942';
+  var HUB_FRONTEND_VERSION = '30943';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
@@ -55,7 +55,7 @@
     logo_data_url: '',
     logo_size: 34,
     logo_radius: 11,
-    app_name: 'سامانه جامع هوشمند',
+    app_name: 'سامانه جامع',
     login_subtitle: 'کد ورود اختصاصی خود را وارد کنید',
     login_hint: '🔑 کاربران با کد ملی و مدیریت با کد مدیریتی وارد می‌شوند.',
     login_btn_text: 'ورود به سامانه ←',
@@ -1286,7 +1286,7 @@
       var subTxt = stripTags(heroP[1]);
       res.subtitle = subTxt.length > 120 ? (subTxt.slice(0, 117) + '...') : subTxt;
     } else {
-      res.subtitle = 'بخش آموزشی متصل به سامانه جامع هوشمند';
+      res.subtitle = 'بخش آموزشی متصل به سامانه جامع';
     }
 
     // 4. Smart Concise Meaningful English Key + Icon + Color Theme
@@ -1639,13 +1639,13 @@
     'پلتفرم جامعه هوشمند': 1,
     'سامانه جامعه هوشمند': 1,
     'سامانه جامع هوشمند کاربری': 1,
-    'سامانه جامع': 1,
+    'سامانه جامع هوشمند': 1,
     'سامانه هوشمند': 1
   };
   function normalizeAppTitle(raw, isCustom) {
     var s = String(raw || '').trim();
-    if (!s) return 'سامانه جامع هوشمند';
-    if (!isCustom && LEGACY_APP_NAMES[s]) return 'سامانه جامع هوشمند';
+    if (!s) return 'سامانه جامع';
+    if (s === 'سامانه جامع هوشمند' || (!isCustom && LEGACY_APP_NAMES[s])) return 'سامانه جامع';
     return s;
   }
 
@@ -1930,7 +1930,7 @@
       logo_data_url: state.draftLogoDataUrl || '',
       logo_size: Number($('ap_logo_size').value || 34),
       logo_radius: Number($('ap_logo_radius').value || 11),
-      app_name: $('ap_app_name').value.trim() || 'سامانه جامع هوشمند',
+      app_name: $('ap_app_name').value.trim() || 'سامانه جامع',
       app_name_custom: true,
       login_subtitle: $('ap_login_subtitle').value.trim(),
       login_hint: $('ap_login_hint').value.trim(),
@@ -4075,7 +4075,7 @@
   }
 
   function buildExcelExportHtml(rows, titleText) {
-    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
     var trs = '';
     for (var i = 0; i < rows.length; i++) {
       var s = rows[i];
@@ -4162,7 +4162,7 @@
   }
 
   function buildPrintAndWordListHtml(rows, titleText) {
-    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
     var trs = '';
     for (var i = 0; i < rows.length; i++) {
       var s = rows[i];
@@ -4233,7 +4233,7 @@
   }
 
   function buildSingleStudentCardHtml(s) {
-    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+    var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
     var fullName = ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.nationalId;
     var rows = [
       ['کد ملی (کد ورود)', toFa(s.nationalId || '—'), 'وضعیت کد ورود', s.is_active ? 'فعال' : 'مسدود'],
@@ -7922,7 +7922,7 @@
     exportMessages: function (format) {
       var rows = Portal.getFilteredAdminMessages();
       if (!rows.length) { showAlert('admMsgAlert', 'هیچ پیامی برای خروجی گرفتن وجود ندارد.', 'warn'); return; }
-      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
       var title = 'گزارش پیام‌ها و گزارش‌های کاربران';
       var stMap = { open: 'در انتظار پاسخ', replied: 'پاسخ داده‌شده', closed: 'حل‌شده و بسته' };
       var prMap = { urgent: 'فوری', important: 'مهم', normal: 'عادی' };
@@ -10277,7 +10277,7 @@
         if (verEl && meta.version) verEl.value = meta.version;
 
         var detectedChanges = [];
-        var isGenericSub = !meta.subtitle || meta.subtitle === 'بخش آموزشی متصل به سامانه جامع هوشمند' || meta.subtitle === 'بسته رمزنگاری‌شده آماده نصب در گاوصندوق';
+        var isGenericSub = !meta.subtitle || (meta.subtitle === 'بخش آموزشی متصل به سامانه جامع هوشمند' || meta.subtitle === 'بخش آموزشی متصل به سامانه جامع') || meta.subtitle === 'بسته رمزنگاری‌شده آماده نصب در گاوصندوق';
         var isRealTitle = meta.title && meta.title !== 'سامانه جدید' && !/\.smvault$/i.test(file.name || '');
 
         if (isEditModal) {
@@ -10585,7 +10585,7 @@
       var st  = d.stats || {};
       var secs = Array.isArray(d.sections) ? d.sections : [];
       var tl   = Array.isArray(d.timeline) ? d.timeline : [];
-      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع هوشمند';
+      var appName = (state.appearance && state.appearance.app_name) || 'سامانه جامع';
 
       var secRows = secs.map(function (sc, idx) {
         return '<tr><td>' + toFa(idx + 1) + '</td><td><b>' + escHtml(sc.label || sc.key) + '</b></td><td>' + toFa(sc.count || 0) + ' بار</td><td>' + escHtml(sc.first_at || '—') + '</td><td>' + escHtml(sc.last_at || '—') + '</td></tr>';
@@ -11400,7 +11400,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v30942_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v30943_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },
