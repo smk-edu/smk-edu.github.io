@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '34693';
+  var HUB_FRONTEND_VERSION = '34719';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
@@ -4557,8 +4557,32 @@
       if (hdrBtn) hdrBtn.classList.add('is-spinning');
       showToast('🔄 در حال پاک‌سازی کش و دریافت آخرین نسخه...', 'info', 4000);
 
-      // Clear ONLY UI appearance cache (NEVER delete student session or theme!)
-      try { localStorage.removeItem(APPEARANCE_CACHE_KEY); } catch (e) {}
+      // Clear stale UI overrides while preserving verified brand title & logo so reload NEVER flashes the default title!
+      try {
+        var curAp = (state.appearance && typeof state.appearance === 'object') ? state.appearance : null;
+        if (!curAp) {
+          try { curAp = JSON.parse(localStorage.getItem(APPEARANCE_CACHE_KEY) || 'null'); } catch (e0) {}
+        }
+        var curName = (curAp && typeof curAp.app_name === 'string') ? curAp.app_name.trim() : '';
+        if (!curName && $('hdrAppTitle') && $('hdrAppTitle').textContent) curName = $('hdrAppTitle').textContent.trim();
+        if (!curName && $('authAppName') && $('authAppName').textContent) curName = $('authAppName').textContent.trim();
+        if (curName) {
+          var brandSnap = {
+            app_name: curName,
+            app_name_custom: true,
+            show_logo: curAp ? (curAp.show_logo !== false) : true,
+            logo_data_url: (curAp && typeof curAp.logo_data_url === 'string' && /^data:image\//i.test(curAp.logo_data_url)) ? curAp.logo_data_url : '',
+            default_mode: (curAp && curAp.default_mode) ? curAp.default_mode : 'light',
+            header_start: (curAp && curAp.header_start) ? curAp.header_start : '#1e1b4b',
+            header_end: (curAp && curAp.header_end) ? curAp.header_end : '#4338ca',
+            accent: (curAp && curAp.accent) ? curAp.accent : '#4f46e5',
+            accent_2: (curAp && curAp.accent_2) ? curAp.accent_2 : '#2563eb'
+          };
+          localStorage.setItem(APPEARANCE_CACHE_KEY, JSON.stringify(brandSnap));
+        } else {
+          localStorage.removeItem(APPEARANCE_CACHE_KEY);
+        }
+      } catch (e) {}
 
       var reloaded = false;
       function doHardReload() {
@@ -10174,7 +10198,9 @@
       expandPanelContaining($('upModKey'));
       $('upModKey').value = mk;
       Portal.syncUpdateModShortTitle();
-      $('upModVer').focus();
+      if ($('upModVer') && $('upModVer').blur) {
+        try { $('upModVer').blur(); } catch (e) {}
+      }
       $('upModKey').scrollIntoView({ behavior: 'smooth', block: 'center' });
     },
 
@@ -12801,7 +12827,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v34693_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v34719_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

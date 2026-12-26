@@ -306,7 +306,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '34693',
+    hubVersion: ctx.hub_version || '34719',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
