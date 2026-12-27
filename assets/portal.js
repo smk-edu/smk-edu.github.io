@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '35329';
+  var HUB_FRONTEND_VERSION = '35384';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
@@ -4147,6 +4147,10 @@
       }
       return;
     }
+    if (msg.type === 'cdn_warning' && msg.payload && Array.isArray(msg.payload.items) && msg.payload.items.length) {
+      showToast('⚠️ اختلال در بارگذاری منابع خارجی (' + msg.payload.items.join('، ') + ') — اتصال اینترنت یا فیلترشکن را بررسی کنید.', 'warn', 6500);
+      return;
+    }
     if (msg.type === 'module_ready') {
       Portal.hideModuleLoader(false);
       return;
@@ -5394,7 +5398,7 @@
         }
       }
       state.currentBridgeNonce = generateNonce();
-      var baseHref = window.location.href.replace(/[^\/]*(\?.*)?$/, '');
+      var baseHref = (window.location && window.location.origin && window.location.pathname) ? (window.location.origin + window.location.pathname.replace(/[^\/]*$/, '')) : window.location.href.replace(/[^\/]*(\?.*)?$/, '');
       var openPayload = {
         module_key: moduleKey,
         as_admin: !!asAdmin,
@@ -13021,7 +13025,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v35329_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v35384_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

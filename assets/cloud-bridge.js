@@ -306,7 +306,7 @@
   }
 
   var sdk = {
-    hubVersion: ctx.hub_version || '35329',
+    hubVersion: ctx.hub_version || '35384',
     moduleKey: ctx.module_key,
     moduleVersion: ctx.module_version,
     context: ctx,
@@ -1239,6 +1239,63 @@
       }
     } catch (e) {}
   }
+
+
+  // =================================================================
+  // PASSIVE EXTERNAL CDN FAILURE DETECTOR (ZERO INTERFERENCE WHEN HEALTHY)
+  // Detects if ISP/VPN blocks Tailwind, Chart.js, FontAwesome, or Vazirmatn
+  // inside sub-module iframes and reports cleanly to parent portal!
+  // =================================================================
+  var failedCdnHosts = {};
+  var failedCdnList = [];
+  var vazirFallbackTried = false;
+  var cdnWarnTimer = null;
+
+  function classifyCdnAsset(urlStr) {
+    var u = String(urlStr || '').toLowerCase();
+    if (u.indexOf('tailwind') !== -1) return 'استایل Tailwind';
+    if (u.indexOf('chart') !== -1 || u.indexOf('apexchart') !== -1 || u.indexOf('echart') !== -1) return 'کتابخانه نمودار (Chart)';
+    if (u.indexOf('vazir') !== -1 || u.indexOf('fonts.googleapis') !== -1) return 'فونت وزیرمتن';
+    if (u.indexOf('font-awesome') !== -1 || u.indexOf('fontawesome') !== -1) return 'آیکون‌ها (FontAwesome)';
+    return 'منبع خارجی CDN';
+  }
+
+  function injectVazirMirrorOnce(failedUrl) {
+    if (vazirFallbackTried || !document.head) return;
+    vazirFallbackTried = true;
+    try {
+      var isJsDelivr = String(failedUrl || '').toLowerCase().indexOf('jsdelivr') !== -1;
+      var lnk = document.createElement('link');
+      lnk.rel = 'stylesheet';
+      lnk.href = isJsDelivr
+        ? 'https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap'
+        : 'https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css';
+      document.head.appendChild(lnk);
+    } catch (e) {}
+  }
+
+  window.addEventListener('error', function (ev) {
+    try {
+      var t = ev && ev.target;
+      if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+      var src = String(t.src || t.href || '').trim();
+      if (!src || src.indexOf('http') !== 0) return;
+      // Ignore same-origin errors (only external CDNs)
+      if (window.location && window.location.origin && src.indexOf(window.location.origin) === 0) return;
+      var kind = classifyCdnAsset(src);
+      if (kind === 'فونت وزیرمتن') injectVazirMirrorOnce(src);
+      if (!failedCdnHosts[kind]) {
+        failedCdnHosts[kind] = 1;
+        failedCdnList.push(kind);
+      }
+      if (cdnWarnTimer) clearTimeout(cdnWarnTimer);
+      cdnWarnTimer = setTimeout(function () {
+        if (failedCdnList.length) {
+          postToParent('cdn_warning', { items: failedCdnList.slice(0, 6), module_key: ctx.module_key });
+        }
+      }, 900);
+    } catch (e) {}
+  }, true);
 
   document.addEventListener('DOMContentLoaded', function () {
     // Only apply lightweight CSS theme classes at DOMContentLoaded so we NEVER interfere with module initState/initPortableApp/hydratePortableStorageOnBoot!
