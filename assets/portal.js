@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  var HUB_FRONTEND_VERSION = '34794';
+  var HUB_FRONTEND_VERSION = '35329';
   var SESSION_KEY = 'sm_gh_vault_session_v4';
   var SESSION_ROLE_KEY = 'sm_gh_vault_role_v4';
   var APPEARANCE_CACHE_KEY = 'sm_hub_appearance_cache_v9_7';
@@ -1878,17 +1878,23 @@
       try { localStorage.setItem(APPEARANCE_CACHE_KEY, JSON.stringify(ap)); } catch (e) {}
     }
 
+    var fam = (ap.font_family && Object.prototype.hasOwnProperty.call(FONT_CDN_MAP, ap.font_family)) ? ap.font_family : 'Vazirmatn';
     var fontLink = $('dynamicFontCss');
-    var cdnHref = FONT_CDN_MAP[ap.font_family] || '';
-    if (fontLink && fontLink.getAttribute('href') !== cdnHref) {
-      fontLink.setAttribute('href', cdnHref);
+    var cdnHref = FONT_CDN_MAP[fam] || '';
+    if (fontLink) {
+      if (cdnHref) {
+        if (fontLink.getAttribute('href') !== cdnHref) fontLink.setAttribute('href', cdnHref);
+      } else if (fontLink.hasAttribute('href')) {
+        fontLink.removeAttribute('href');
+      }
     }
-    var fontStack = (ap.font_family === 'Tahoma')
+    var fontStack = (fam === 'Tahoma')
       ? "Tahoma, 'Segoe UI', sans-serif"
-      : ("'" + ap.font_family + "', 'Vazirmatn', Tahoma, sans-serif");
+      : (fam === 'Vazirmatn' ? "'Vazirmatn', Tahoma, 'Segoe UI', sans-serif" : ("'" + fam + "', 'Vazirmatn', Tahoma, 'Segoe UI', sans-serif"));
 
     var rootStyle = document.documentElement.style;
     rootStyle.setProperty('--user-font', fontStack);
+    if (document.body) document.body.style.fontFamily = fontStack;
     rootStyle.setProperty('--base-font', String(ap.base_font_size || 14) + 'px');
     rootStyle.setProperty('--mobile-scale', String((Number(ap.mobile_scale || 100)) / 100));
     rootStyle.setProperty('--heading-weight', String(ap.heading_weight || 900));
@@ -2399,7 +2405,7 @@
     aiHealthGeneratedAt: 1, aiHealthGradePill: 1, aiHealthScoreVal: 1, aiHealthSummaryTxt: 1, aiPilSecVal: 1, aiPilSecSub: 1, aiPilEngVal: 1, aiPilEngSub: 1, aiPilMsgVal: 1, aiPilMsgSub: 1, aiPilSysVal: 1, aiPilSysSub: 1, aiInsightsCountPill: 1, aiAtRiskCountPill: 1, aiTopUsersCountPill: 1, aiSecStatusPill: 1, aiPeakHourSub: 1, aiGlobalCfgBadge: 1, aiHeroEyebrow: 1,
     dashQuotaUsedTxt: 1, dashQuotaTotalTxt: 1, dashQuotaSrcPill: 1, dashQuotaFreeTxt: 1, dashQuotaPctPill: 1, dashQLegMod: 1, dashQLegRec: 1, dashQLegMsg: 1, dashQLegOth: 1,
     hubQuotaProviderSub: 1, hubQuotaPctPill: 1, hubStorUsedVal: 1, hubStorUsedSub: 1, hubStorQuotaVal: 1, hubStorQuotaSub: 1, hubStorFreeVal: 1, hubStorFreeSub: 1, hubStorPctVal: 1, hubStorPctSub: 1, hubQLegMod: 1, hubQLegRec: 1, hubQLegMsg: 1, hubQLegOth: 1,
-    sbdUpdatedSub: 1, sbdMacCoreVal: 1, sbdMacCoreSub: 1, sbdMacDataVal: 1, sbdMacDataSub: 1, sbdMacMsgVal: 1, sbdMacMsgSub: 1, sbdMacBakVal: 1, sbdMacBakSub: 1, sbdMacSysVal: 1, sbdMacSysSub: 1, upModVerHint: 1, newModVerHint: 1, emVerHint: 1,
+    sbdUpdatedSub: 1, sbdMacCoreVal: 1, sbdMacCoreSub: 1, sbdMacDataVal: 1, sbdMacDataSub: 1, sbdMacMsgVal: 1, sbdMacMsgSub: 1, sbdMacBakVal: 1, sbdMacBakSub: 1, sbdMacSysVal: 1, sbdMacSysSub: 1, upModVerHint: 1, newModVerHint: 1, emVerHint: 1, ccStatFilesVal: 1, ccStatFilesSub: 1, ccStatSwVal: 1, ccStatSwSub: 1, ccStatLsVal: 1, ccStatLsSub: 1, ccStatVerVal: 1, ccStatVerSub: 1, ccRoleNotice: 1, ccProgressStepTxt: 1,
     newModDropIcon: 1, newModDropTitle: 1, newModDropSub: 1, newModDropBadge: 1, newModKeyHint: 1,
     upModDropIcon: 1, upModDropTitle: 1, upModDropSub: 1, upModDropBadge: 1,
     emFileDropIcon: 1, emFileDropTitle: 1, emFileDropSub: 1, emFileDropBadge: 1,
@@ -2719,7 +2725,7 @@
       var cand = resolveEditableTarget(rawList[i], false);
       if (!cand || seenEls.indexOf(cand) !== -1) continue;
       if (isStyleOnlyDynamicEl(cand)) continue;
-      if (cand.id === 'btnThemeToggle' || cand.id === 'btnAuthTheme' || cand.id === 'btnForceCacheRefresh') continue;
+      if (cand.id === 'btnThemeToggle' || cand.id === 'btnAuthTheme' || cand.id === 'btnForceCacheRefresh' || cand.id === 'btnAuthCacheRefresh') continue;
       if (isIconOrLogoElement(cand)) continue;
       var key = ensureElementCmsKey(cand);
       if (!key) continue;
@@ -3970,7 +3976,7 @@
         if (cBtn) {
           var hasNewer = (aNum > fNum && fNum > 0);
           cBtn.classList.toggle('has-update-dot', hasNewer);
-          cBtn.setAttribute('title', hasNewer ? ('نسخه جدیدتر (v' + aNum + ') در دسترس است — کلیک برای بروزرسانی کش') : 'بروزرسانی کش و دریافت آخرین نسخه');
+          cBtn.setAttribute('title', hasNewer ? ('پاک‌سازی پیشرفته کش سامانه (نسخه جدیدتر v' + aNum + ' آماده است)') : 'پاک‌سازی پیشرفته کش سامانه');
         }
       } catch (e) {}
       state.hubSchemaVersion = res.hub_schema_version || '—';
@@ -4527,67 +4533,249 @@
       else { inp.type = 'password'; if (btnEl) btnEl.textContent = '👁️'; }
     },
 
-    forceRefreshAppCache: function (skipConfirm) {
-      if (state.cacheRefreshBusy) return;
-      var isAdm = Boolean(state.user && state.user.role === 'admin');
-      if (!skipConfirm && isAdm && $('smConfirmModal')) {
-        Portal.openConfirmModal({
-          tone: 'info',
-          icon: '🔄',
-          title: 'بروزرسانی کش و دریافت آخرین نسخه',
-          descHtml: 'حافظه کش مرورگر و سرویس‌ورکر (Service Worker) پاک شده و آخرین نسخه فایل‌های سامانه از سرور دریافت می‌شود.<br><span style="font-size:0.9em;opacity:0.86">هیچ‌یک از اطلاعات کاربران، زیرسامانه‌ها یا تنظیمات سرور پاک نمی‌شود. به دلیل امنیت نشست مدیریت، پس از بارگذاری مجدد باید دوباره کد مدیریت را وارد کنید.</span>',
-          confirmText: '🔄 پاک‌سازی کش و بارگذاری مجدد',
-          btnClass: 'btn-primary',
-          onConfirm: function (done) {
-            done(true);
-            Portal.executeForceCacheRefresh();
-          }
-        });
+    openCacheCleanModal: function () {
+      var modal = $('cacheCleanModal');
+      if (!modal) {
+        Portal.executeForceCacheRefresh();
         return;
       }
-      Portal.executeForceCacheRefresh();
+      hideAlert('ccModalAlert');
+      if ($('ccProgressBox')) $('ccProgressBox').classList.add('hidden');
+      if ($('ccProgressFill')) $('ccProgressFill').style.width = '10%';
+      if ($('ccModalIconRing')) $('ccModalIconRing').classList.remove('is-sweeping');
+      if ($('ccExecBtn')) $('ccExecBtn').disabled = false;
+      if ($('ccCancelBtn')) $('ccCancelBtn').disabled = false;
+
+      if ($('ccOptCacheStorage')) $('ccOptCacheStorage').checked = true;
+      if ($('ccOptServiceWorker')) $('ccOptServiceWorker').checked = true;
+      if ($('ccOptUiTemp')) $('ccOptUiTemp').checked = true;
+      if ($('ccOptResetLocalPrefs')) $('ccOptResetLocalPrefs').checked = false;
+
+      var roleNoteEl = $('ccRoleNotice');
+      if (roleNoteEl) {
+        if (state.user && state.user.role === 'admin') {
+          roleNoteEl.textContent = '🔐 نکته نشست مدیریت: به دلیل امنیت نشست مدیریت (عدم ذخیره توکن در حافظه دستگاه)، پس از پاک‌سازی کش و بارگذاری مجدد باید دوباره کد مدیریت را وارد کنید.';
+        } else if (state.user) {
+          roleNoteEl.textContent = '✓ نشست ورود شما حفظ می‌شود و بدون خروج از حساب، سامانه با فایل‌های تازه بارگذاری می‌گردد.';
+        } else {
+          roleNoteEl.textContent = '✓ پس از پاک‌سازی کش، صفحه ورود بلافاصله با فایل‌های تازه و بدون کش قدیمی بارگذاری می‌شود.';
+        }
+      }
+
+      modal.classList.remove('hidden');
+      Portal.inspectBrowserCacheStats(false);
     },
 
-    executeForceCacheRefresh: function () {
+    closeCacheCleanModal: function () {
+      if (state.cacheRefreshBusy) return;
+      if ($('cacheCleanModal')) $('cacheCleanModal').classList.add('hidden');
+    },
+
+    inspectBrowserCacheStats: function (showDoneToast) {
+      var filesVal = $('ccStatFilesVal');
+      var filesSub = $('ccStatFilesSub');
+      var swVal = $('ccStatSwVal');
+      var swSub = $('ccStatSwSub');
+      var lsVal = $('ccStatLsVal');
+      var lsSub = $('ccStatLsSub');
+      var verVal = $('ccStatVerVal');
+      var verSub = $('ccStatVerSub');
+
+      if (filesVal) filesVal.textContent = 'در حال بررسی...';
+
+      // 1. Inspect Local UI/Temp Storage keys
+      try {
+        var totalLs = 0;
+        var smKeys = 0;
+        var lsBytes = 0;
+        for (var li = 0; li < localStorage.length; li++) {
+          var lk = localStorage.key(li) || '';
+          var lv = localStorage.getItem(lk) || '';
+          totalLs++;
+          if (lk.indexOf('sm_') === 0 || lk.indexOf('samane') !== -1) {
+            smKeys++;
+            lsBytes += (lk.length + lv.length) * 2;
+          }
+        }
+        var lsKb = Math.round((lsBytes / 1024) * 10) / 10;
+        if (lsVal) lsVal.textContent = toFa(smKeys) + ' کلید (' + formatStorageKbFa(lsKb) + ')';
+        if (lsSub) lsSub.textContent = 'کل حافظه محلی مرورگر: ' + toFa(totalLs) + ' مورد';
+      } catch (eLs) {
+        if (lsVal) lsVal.textContent = 'غیرفعال';
+        if (lsSub) lsSub.textContent = 'محدودیت مرورگر';
+      }
+
+      // 2. Compare Cached Frontend Version vs Server Version
+      var fNum = parseInt(String(HUB_FRONTEND_VERSION).replace(/[^0-9]/g, ''), 10) || 0;
+      var aNum = parseInt(String(state.hubApiVersion || '').replace(/[^0-9]/g, ''), 10) || 0;
+      if (verVal) verVal.textContent = 'v' + toFa(HUB_FRONTEND_VERSION);
+      if (verSub) {
+        if (aNum > fNum && fNum > 0) {
+          verSub.textContent = 'نسخه جدیدتر سرور: v' + toFa(aNum);
+        } else if (aNum > 0) {
+          verSub.textContent = 'هماهنگ با سرور (v' + toFa(aNum) + ') ✓';
+        } else {
+          verSub.textContent = 'نسخه فعال مرورگر';
+        }
+      }
+
+      // 3. Inspect CacheStorage buckets & cached entries
+      var pCaches = null;
+      try {
+        if (window.caches && typeof window.caches.keys === 'function') {
+          pCaches = window.caches.keys().then(function (keys) {
+            var bucketNames = keys || [];
+            if (!bucketNames.length) {
+              if (filesVal) filesVal.textContent = '۰ فایل (خالی)';
+              if (filesSub) filesSub.textContent = 'کش فایل‌ها پاک است ✓';
+              return;
+            }
+            return Promise.all(bucketNames.map(function (k) {
+              return window.caches.open(k).then(function (c) { return c.keys(); }).then(function (reqs) {
+                return (reqs || []).length;
+              }).catch(function () { return 0; });
+            })).then(function (counts) {
+              var sum = 0;
+              for (var ci = 0; ci < counts.length; ci++) sum += Number(counts[ci] || 0);
+              if (filesVal) filesVal.textContent = toFa(sum) + ' فایل در ' + toFa(bucketNames.length) + ' بسته';
+              if (filesSub) filesSub.textContent = bucketNames[0];
+            });
+          }).catch(function () {
+            if (filesVal) filesVal.textContent = 'نامشخص';
+            if (filesSub) filesSub.textContent = 'خطا در خواندن CacheStorage';
+          });
+        } else {
+          if (filesVal) filesVal.textContent = 'پشتیبانی نمی‌شود';
+          if (filesSub) filesSub.textContent = 'مرورگر قدیمی';
+        }
+      } catch (eC) {
+        if (filesVal) filesVal.textContent = '—';
+      }
+
+      // 4. Inspect Service Worker Registrations
+      var pSw = null;
+      try {
+        if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
+          pSw = navigator.serviceWorker.getRegistrations().then(function (regs) {
+            var cnt = (regs || []).length;
+            if (swVal) swVal.textContent = cnt > 0 ? ('فعال (' + toFa(cnt) + ' مورد)') : 'غیرفعال / پاک';
+            if (swSub) swSub.textContent = cnt > 0 ? 'آماده بازسازی با پاک‌سازی' : 'هیچ سرویس‌ورکری ثبت نیست';
+          }).catch(function () {
+            if (swVal) swVal.textContent = 'نامشخص';
+          });
+        } else {
+          if (swVal) swVal.textContent = 'ثبت‌نشده';
+          if (swSub) swSub.textContent = 'بدون سرویس‌ورکر';
+        }
+      } catch (eSw) {
+        if (swVal) swVal.textContent = '—';
+      }
+
+      if (showDoneToast) {
+        var waiters = [];
+        if (pCaches) waiters.push(pCaches);
+        if (pSw) waiters.push(pSw);
+        if (waiters.length && typeof Promise !== 'undefined' && Promise.all) {
+          Promise.all(waiters).then(function () { showToast('وضعیت فعلی حافظه کش مرورگر بررسی شد.', 'ok', 2000); });
+        } else {
+          showToast('وضعیت فعلی حافظه کش مرورگر بررسی شد.', 'ok', 2000);
+        }
+      }
+    },
+
+    executeAdvancedCacheClean: function () {
+      var opts = {
+        clearCacheStorage: $('ccOptCacheStorage') ? $('ccOptCacheStorage').checked : true,
+        clearServiceWorker: $('ccOptServiceWorker') ? $('ccOptServiceWorker').checked : true,
+        clearUiTemp: $('ccOptUiTemp') ? $('ccOptUiTemp').checked : true,
+        resetLocalPrefs: $('ccOptResetLocalPrefs') ? $('ccOptResetLocalPrefs').checked : false
+      };
+      if (!opts.clearCacheStorage && !opts.clearServiceWorker && !opts.clearUiTemp && !opts.resetLocalPrefs) {
+        showAlert('ccModalAlert', 'لطفاً حداقل یکی از گزینه‌های پاک‌سازی کش را انتخاب کنید.', 'warn');
+        return;
+      }
+      hideAlert('ccModalAlert');
+      if ($('ccExecBtn')) $('ccExecBtn').disabled = true;
+      if ($('ccCancelBtn')) $('ccCancelBtn').disabled = true;
+      if ($('ccModalIconRing')) $('ccModalIconRing').classList.add('is-sweeping');
+      if ($('ccProgressBox')) $('ccProgressBox').classList.remove('hidden');
+      if ($('ccProgressStepTxt')) $('ccProgressStepTxt').textContent = '۱/۳ — در حال پاک‌سازی حافظه کش فایل‌ها...';
+      if ($('ccProgressFill')) $('ccProgressFill').style.width = '38%';
+      Portal.executeForceCacheRefresh(opts);
+    },
+
+    forceRefreshAppCache: function (skipConfirm) {
+      if (state.cacheRefreshBusy) return;
+      if (skipConfirm) {
+        Portal.executeForceCacheRefresh();
+        return;
+      }
+      Portal.openCacheCleanModal();
+    },
+
+    executeForceCacheRefresh: function (opts) {
       if (state.cacheRefreshBusy) return;
       state.cacheRefreshBusy = true;
+
+      var cfg = extendObj({
+        clearCacheStorage: true,
+        clearServiceWorker: true,
+        clearUiTemp: true,
+        resetLocalPrefs: false
+      }, opts || {});
 
       flushOpenModuleSync(false, true);
       var hdrBtn = $('btnForceCacheRefresh');
       if (hdrBtn) hdrBtn.classList.add('is-spinning');
-      showToast('🔄 در حال پاک‌سازی کش و دریافت آخرین نسخه...', 'info', 4000);
+      var authBtn = $('btnAuthCacheRefresh');
+      if (authBtn) authBtn.classList.add('is-spinning');
+      showToast('در حال پاک‌سازی حافظه کش سامانه...', 'info', 4000);
 
-      // Clear stale UI overrides while preserving verified brand title & logo so reload NEVER flashes the default title!
-      try {
-        var curAp = (state.appearance && typeof state.appearance === 'object') ? state.appearance : null;
-        if (!curAp) {
-          try { curAp = JSON.parse(localStorage.getItem(APPEARANCE_CACHE_KEY) || 'null'); } catch (e0) {}
-        }
-        var curName = (curAp && typeof curAp.app_name === 'string') ? curAp.app_name.trim() : '';
-        if (!curName && $('hdrAppTitle') && $('hdrAppTitle').textContent) curName = $('hdrAppTitle').textContent.trim();
-        if (!curName && $('authAppName') && $('authAppName').textContent) curName = $('authAppName').textContent.trim();
-        if (curName) {
-          var brandSnap = {
-            app_name: curName,
-            app_name_custom: true,
-            show_logo: curAp ? (curAp.show_logo !== false) : true,
-            logo_data_url: (curAp && typeof curAp.logo_data_url === 'string' && /^data:image\//i.test(curAp.logo_data_url)) ? curAp.logo_data_url : '',
-            default_mode: (curAp && curAp.default_mode) ? curAp.default_mode : 'light',
-            header_start: (curAp && curAp.header_start) ? curAp.header_start : '#1e1b4b',
-            header_end: (curAp && curAp.header_end) ? curAp.header_end : '#4338ca',
-            accent: (curAp && curAp.accent) ? curAp.accent : '#4f46e5',
-            accent_2: (curAp && curAp.accent_2) ? curAp.accent_2 : '#2563eb'
-          };
-          localStorage.setItem(APPEARANCE_CACHE_KEY, JSON.stringify(brandSnap));
-        } else {
-          localStorage.removeItem(APPEARANCE_CACHE_KEY);
-        }
-      } catch (e) {}
+      // Clear UI temp cache while preserving verified brand title, logo & font so reload NEVER flashes defaults!
+      if (cfg.clearUiTemp) {
+        try {
+          var curAp = (state.appearance && typeof state.appearance === 'object') ? state.appearance : null;
+          if (!curAp) {
+            try { curAp = JSON.parse(localStorage.getItem(APPEARANCE_CACHE_KEY) || 'null'); } catch (e0) {}
+          }
+          var curName = (curAp && typeof curAp.app_name === 'string') ? curAp.app_name.trim() : '';
+          if (!curName && $('hdrAppTitle') && $('hdrAppTitle').textContent) curName = $('hdrAppTitle').textContent.trim();
+          if (!curName && $('authAppName') && $('authAppName').textContent) curName = $('authAppName').textContent.trim();
+          if (curName) {
+            var brandSnap = {
+              app_name: curName,
+              app_name_custom: true,
+              font_family: (curAp && curAp.font_family) ? curAp.font_family : 'Vazirmatn',
+              base_font_size: (curAp && curAp.base_font_size) ? curAp.base_font_size : 14,
+              heading_weight: (curAp && curAp.heading_weight) ? curAp.heading_weight : 900,
+              show_logo: curAp ? (curAp.show_logo !== false) : true,
+              logo_data_url: (curAp && typeof curAp.logo_data_url === 'string' && /^data:image\//i.test(curAp.logo_data_url)) ? curAp.logo_data_url : '',
+              default_mode: (curAp && curAp.default_mode) ? curAp.default_mode : 'light',
+              header_start: (curAp && curAp.header_start) ? curAp.header_start : '#1e1b4b',
+              header_end: (curAp && curAp.header_end) ? curAp.header_end : '#4338ca',
+              accent: (curAp && curAp.accent) ? curAp.accent : '#4f46e5',
+              accent_2: (curAp && curAp.accent_2) ? curAp.accent_2 : '#2563eb'
+            };
+            localStorage.setItem(APPEARANCE_CACHE_KEY, JSON.stringify(brandSnap));
+          } else {
+            localStorage.removeItem(APPEARANCE_CACHE_KEY);
+          }
+        } catch (e) {}
+      }
+
+      if (cfg.resetLocalPrefs) {
+        try {
+          localStorage.removeItem('sm_portal_theme');
+          localStorage.removeItem('sm_desktop_sb_collapsed');
+        } catch (eP) {}
+      }
 
       var reloaded = false;
       function doHardReload() {
         if (reloaded) return;
         reloaded = true;
+        if ($('ccProgressStepTxt')) $('ccProgressStepTxt').textContent = '۳/۳ — کش پاک شد ✓ در حال بارگذاری تازه سامانه...';
+        if ($('ccProgressFill')) $('ccProgressFill').style.width = '100%';
         try {
           var baseUrl = window.location.href.split('#')[0].split('?')[0];
           window.location.replace(baseUrl + '?_cb=' + String(Date.now()));
@@ -4597,45 +4785,51 @@
       }
 
       // Failsafe timer for slow or older Android 6 browsers so reload NEVER stalls
-      setTimeout(doHardReload, 1500);
+      setTimeout(doHardReload, 1650);
 
       var tasks = [];
-      try {
-        if (window.caches && typeof window.caches.keys === 'function') {
-          tasks.push(
-            window.caches.keys().then(function (keys) {
-              return Promise.all((keys || []).map(function (k) {
-                return window.caches.delete(k).catch(function () {});
-              }));
-            }).catch(function () {})
-          );
-        }
-      } catch (e) {}
+      if (cfg.clearCacheStorage) {
+        try {
+          if (window.caches && typeof window.caches.keys === 'function') {
+            tasks.push(
+              window.caches.keys().then(function (keys) {
+                return Promise.all((keys || []).map(function (k) {
+                  return window.caches.delete(k).catch(function () {});
+                }));
+              }).catch(function () {})
+            );
+          }
+        } catch (e) {}
+      }
 
-      try {
-        if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
-          tasks.push(
-            navigator.serviceWorker.getRegistrations().then(function (regs) {
-              return Promise.all((regs || []).map(function (reg) {
-                try {
-                  if (reg.active && reg.active.postMessage) reg.active.postMessage({ type: 'SM_FORCE_PURGE_CACHE' });
-                  if (reg.waiting && reg.waiting.postMessage) reg.waiting.postMessage({ type: 'SM_FORCE_PURGE_CACHE' });
-                } catch (e1) {}
-                return reg.unregister().catch(function () {});
-              }));
-            }).catch(function () {})
-          );
-        }
-      } catch (e) {}
+      if (cfg.clearServiceWorker) {
+        try {
+          if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === 'function') {
+            tasks.push(
+              navigator.serviceWorker.getRegistrations().then(function (regs) {
+                if ($('ccProgressStepTxt')) $('ccProgressStepTxt').textContent = '۲/۳ — در حال لغو ثبت و بازسازی سرویس‌ورکر...';
+                if ($('ccProgressFill')) $('ccProgressFill').style.width = '74%';
+                return Promise.all((regs || []).map(function (reg) {
+                  try {
+                    if (reg.active && reg.active.postMessage) reg.active.postMessage({ type: 'SM_FORCE_PURGE_CACHE' });
+                    if (reg.waiting && reg.waiting.postMessage) reg.waiting.postMessage({ type: 'SM_FORCE_PURGE_CACHE' });
+                  } catch (e1) {}
+                  return reg.unregister().catch(function () {});
+                }));
+              }).catch(function () {})
+            );
+          }
+        } catch (e) {}
+      }
 
       if (tasks.length && typeof Promise !== 'undefined' && Promise.all) {
         Promise.all(tasks).then(function () {
-          setTimeout(doHardReload, 180);
+          setTimeout(doHardReload, 220);
         }).catch(function () {
-          setTimeout(doHardReload, 180);
+          setTimeout(doHardReload, 220);
         });
       } else {
-        setTimeout(doHardReload, 180);
+        setTimeout(doHardReload, 220);
       }
     },
 
@@ -11715,16 +11909,16 @@
       if (/رمز|کد|ورود|لاگین|مسدود|قفل|باز نمی/.test(fullTxt)) {
         topicLbl = '🔐 مشکل ورود / دسترسی';
         drafts = [
-          'سلام ' + stuFirst + ' عزیز؛ وضعیت حساب و کد ورود شما بررسی شد و دسترسی شما فعال است. لطفاً یک‌بار دکمه «بروزرسانی کش» را بزنید و مجدداً وارد شوید.',
+          'سلام ' + stuFirst + ' عزیز؛ وضعیت حساب و کد ورود شما بررسی شد و دسترسی شما فعال است. لطفاً یک‌بار دکمه «پاک‌سازی کش» را بزنید و مجدداً وارد شوید.',
           'سلام ' + stuFirst + ' گرامی؛ دسترسی شما به بخش «' + secLbl + '» بررسی و اصلاح گردید. لطفاً دوباره امتحان کرده و نتیجه را اطلاع دهید.',
           'سلام ' + stuFirst + '؛ برای رفع مشکل ورود لطفاً مطمئن شوید کیبورد روی حروف صحیح است و از یک دستگاه وارد می‌شوید.'
         ];
       } else if (/گوشی|موبایل|صفحه|سفید|به‌هم|بهم|نمایش|اسکرول|کند|باز نمیشه|خراب|خطا|ارور|باگ/.test(fullTxt) || t.category === 'bug' || t.category === 'module') {
         topicLbl = '🛠️ گزارش خطای فنی / نمایش';
         drafts = [
-          'سلام ' + stuFirst + ' عزیز؛ بابت گزارش دقیق شما سپاسگزارم. مشکل بخش «' + secLbl + '» بررسی و برطرف شد؛ لطفاً دکمه «🔄 بروزرسانی کش» را بزنید تا نسخه اصلاح‌شده بارگذاری شود.',
+          'سلام ' + stuFirst + ' عزیز؛ بابت گزارش دقیق شما سپاسگزارم. مشکل بخش «' + secLbl + '» بررسی و برطرف شد؛ لطفاً دکمه «پاک‌سازی کش» را بزنید تا نسخه اصلاح‌شده بارگذاری شود.',
           'سلام ' + stuFirst + ' گرامی؛ گزارش شما ثبت شد و در حال بررسی فنی است. در صورت امکان بفرمایید با گوشی وارد می‌شوید یا کامپیوتر؟',
-          'سلام ' + stuFirst + '؛ لطفاً یک‌بار صفحه را با دکمه بروزرسانی کش تازه‌سازی کنید؛ اگر مشکل همچنان باقی بود اسکرین‌شات ارسال نمایید.'
+          'سلام ' + stuFirst + '؛ لطفاً یک‌بار صفحه را با دکمه پاک‌سازی کش تازه‌سازی کنید؛ اگر مشکل همچنان باقی بود اسکرین‌شات ارسال نمایید.'
         ];
       } else if (/مطالعه|درس|برنامه|مشاوره|آزمون|کنکور|تست|نمره|معدل/.test(fullTxt) || t.category === 'study') {
         topicLbl = '📚 درسی و مشاوره‌ای';
@@ -12827,7 +13021,7 @@
       setInlineStatus('bakInlineStatus', 'loading', 'در حال تهیه بکاپ کامل...');
       vaultCall('admin_vault_backup_export', { vault_password: vp }).then(function (res) {
         if (!res || !res.ok) { setInlineStatus('bakInlineStatus', 'err', (res && res.error) || 'خطای بکاپ'); return; }
-        downloadFile(res.filename || 'Samane_Hub_v34794_Backup.smbak', res.content, 'application/octet-stream');
+        downloadFile(res.filename || 'Samane_Hub_v35329_Backup.smbak', res.content, 'application/octet-stream');
         setInlineStatus('bakInlineStatus', 'ok', 'پشتیبان کامل با موفقیت دانلود شد.'); showAlert('hubUpdAlert', 'پشتیبان کامل با موفقیت دانلود شد.', 'ok');
       }).catch(function () { setInlineStatus('bakInlineStatus', 'err', 'خطا در ارتباط با سرور.'); });
     },

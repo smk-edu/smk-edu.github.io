@@ -25,9 +25,13 @@
   </style>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
-  <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=34794">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
+  <link id="dynamicFontCss" rel="stylesheet">
+  <link rel="stylesheet" href="assets/portal.css?v=35329">
   <style id="dashComboCriticalCss">
 /* =====================================================================
  * CENTRAL DASHBOARD GRAPHICAL ZERO-GAP SEGMENTED USER ACTION PILL
@@ -287,8 +291,8 @@
         <div id="authFooterNote" class="auth-footer-note hidden"></div>
 
         <div style="margin-top:12px;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" id="btnAuthCacheRefresh" class="btn btn-soft auth-theme-icon-btn auth-cache-icon-btn" onclick="Portal.openCacheCleanModal()" title="پاک‌سازی کش سامانه" aria-label="پاک‌سازی کش سامانه"><span class="hdr-ico-glyph auth-broom-wrap"><svg class="auth-cache-svg" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg></span></button>
           <button type="button" id="btnAuthTheme" class="btn btn-soft auth-theme-icon-btn" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای تغییر (روشن / راحتی چشم / تاریک)" aria-label="تغییر حالت نمایش"><span class="hdr-ico-glyph">☀️</span></button>
-          <button type="button" id="btnAuthCacheRefresh" class="btn btn-soft btn-sm auth-cache-btn" onclick="Portal.forceRefreshAppCache(true)" title="پاک‌سازی کش مرورگر و سرویس‌ورکر برای دریافت آخرین نسخه سامانه"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش</button>
         </div>
       </div>
     </div>
@@ -307,7 +311,7 @@
         <button type="button" id="btnHeaderMessages" class="hdr-btn hdr-btn-msg hidden" onclick="Portal.showAdminTab('messages')" title="صندوق پیام‌ها و گزارش‌های کاربران">🔔 <span class="btn-lbl-hide-xs">پیام‌ها</span> <span id="hdrMsgUnreadBadge" class="hdr-msg-badge hidden">۰</span></button>
         <button type="button" id="btnRoleViewSwitch" class="hdr-btn hdr-btn-icon-only hdr-btn-role hidden" onclick="Portal.toggleAdminStudentView()" title="حالت مدیریت — کلیک برای رفتن به نمای کاربر" aria-label="تغییر حالت مدیریت و کاربر"><span class="hdr-ico-glyph">🛡️</span></button>
         <button type="button" id="btnInstallPwa" class="hdr-btn hdr-btn-install" onclick="Portal.installPwa()" title="نصب وب‌اپ">📲 <span class="btn-lbl-hide-xs">نصب</span></button>
-        <button type="button" id="btnForceCacheRefresh" class="hdr-btn hdr-btn-icon-only hdr-btn-cache" onclick="Portal.forceRefreshAppCache(false)" title="پاک‌سازی کش و دریافت آخرین نسخه" aria-label="پاک‌سازی کش و نسخه"><span class="hdr-ico-glyph hdr-ico-svg-wrap"><svg class="hdr-cache-svg" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg></span></button>
+        <button type="button" id="btnForceCacheRefresh" class="hdr-btn hdr-btn-icon-only hdr-btn-cache" onclick="Portal.openCacheCleanModal()" title="پاک‌سازی پیشرفته کش سامانه" aria-label="پاک‌سازی کش سامانه"><span class="hdr-ico-glyph hdr-ico-svg-wrap"><svg class="hdr-cache-svg" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg></span></button>
         <button type="button" id="btnThemeToggle" class="hdr-btn hdr-btn-icon-only hdr-btn-theme" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای راحتی چشم" aria-label="تغییر حالت نمایش (روشن / راحتی چشم / تاریک)"><span class="hdr-ico-glyph">☀️</span></button>
         <button type="button" class="hdr-btn hdr-btn-danger" onclick="Portal.logout()" title="خروج">🚪 <span class="btn-lbl-hide-xs">خروج</span></button>
       </div>
@@ -361,7 +365,7 @@
                 💬 ارتباط با مدیر
                 <span id="stuHeroMsgBadge" class="nav-unread-badge hidden" style="margin-right:4px">۰</span>
               </button>
-              <button type="button" id="btnStuCacheRefresh" class="btn btn-glass btn-sm" onclick="Portal.forceRefreshAppCache(true)" title="پاک‌سازی کش مرورگر و دریافت آخرین نسخه سامانه بدون خروج از حساب"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش</button>
+              <button type="button" id="btnStuCacheRefresh" class="btn btn-glass btn-sm" onclick="Portal.openCacheCleanModal()" title="پاک‌سازی پیشرفته کش مرورگر بدون خروج از حساب"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش</button>
             </div>
           </div>
 
@@ -652,7 +656,7 @@
                   <span>ذخیره خودکار</span>
                 </label>
                 <button type="button" class="btn btn-soft btn-sm" onclick="Portal.refreshCloudStatus()">🔄 همگام‌سازی</button>
-                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.forceRefreshAppCache(false)" title="پاک‌سازی کامل کش مرورگر و سرویس‌ورکر برای دریافت آخرین نسخه"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش</button>
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.openCacheCleanModal()" title="پاک‌سازی پیشرفته حافظه کش مرورگر و سرویس‌ورکر"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش</button>
                 <button type="button" data-adm-perm="tab_hubupdate" class="btn btn-soft btn-sm" onclick="Portal.openStorageBreakdownView()" title="مشاهده تفکیک دقیق فضای اشغال‌شده به ازای هر سامانه و بخش">📊 تفکیک دقیق فضا</button>
                 <button type="button" data-adm-perm="tab_hubupdate" class="btn btn-primary btn-sm" onclick="Portal.showAdminTab('hubupdate')">💾 بکاپ ابری</button>
               </div>
@@ -1211,7 +1215,7 @@
                 <p class="card-sub" style="margin-bottom:0">کنترل ذخیره خودکار ابری، بررسی فضای مصرفی، اطلاعیه سراسری و تهیه فایل پشتیبان رمزنگاری‌شده.</p>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <button type="button" class="btn btn-primary btn-sm" onclick="Portal.forceRefreshAppCache(false)" title="پاک‌سازی کامل کش مرورگر و سرویس‌ورکر و دریافت آخرین نسخه"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش و نسخه</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="Portal.openCacheCleanModal()" title="پاک‌سازی پیشرفته حافظه کش مرورگر و سرویس‌ورکر"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش سامانه</button>
                 <label class="switch-pill" data-adm-perm="dash_autosave_toggle">
                   <input type="checkbox" id="chkAutoSaveHub" checked onchange="Portal.toggleAutoSave(this.checked)">
                   <span class="switch-track"></span>
@@ -3273,6 +3277,101 @@
   </div>
 
   <!-- GRAPHICAL IN-APP CONFIRMATION MODAL (REPLACES ALL PLAIN BROWSER CONFIRM DIALOGS!) -->
+  <!-- DEDICATED ADVANCED CACHE CLEANER MODAL (BROWSERS & SERVICE WORKER) -->
+  <div id="cacheCleanModal" class="modal-backdrop hidden" data-ve-ignore="1" onclick="if(event.target===this) Portal.closeCacheCleanModal()">
+    <div class="modal-box cache-clean-modal" data-ve-ignore="1">
+      <div class="modal-hdr" style="margin-bottom:10px">
+        <div class="vp-modal-hdr-title">
+          <span id="ccModalIconRing" class="vp-modal-icon-ring is-info cc-broom-ring"><svg class="hdr-cache-svg" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg></span>
+          <div>
+            <h3 class="card-title" style="margin:0">پاک‌سازی پیشرفته کش سامانه</h3>
+            <div style="font-size:0.75em;color:var(--muted);margin-top:2px">تخلیه تخصصی حافظه کش مرورگر و سرویس‌ورکر</div>
+          </div>
+        </div>
+        <button type="button" class="modal-close" onclick="Portal.closeCacheCleanModal()">✕</button>
+      </div>
+
+      <!-- Live Browser Cache Diagnostics -->
+      <div class="cc-stats-grid">
+        <div class="cc-stat-card">
+          <span class="cc-stat-lbl">📦 فایل‌های کش‌شده</span>
+          <b id="ccStatFilesVal" class="cc-stat-val">در حال بررسی...</b>
+          <span id="ccStatFilesSub" class="cc-stat-sub">CacheStorage</span>
+        </div>
+        <div class="cc-stat-card">
+          <span class="cc-stat-lbl">⚙️ سرویس‌ورکر</span>
+          <b id="ccStatSwVal" class="cc-stat-val">—</b>
+          <span id="ccStatSwSub" class="cc-stat-sub">Service Worker</span>
+        </div>
+        <div class="cc-stat-card">
+          <span class="cc-stat-lbl">🗂️ حافظه موقت دستگاه</span>
+          <b id="ccStatLsVal" class="cc-stat-val">—</b>
+          <span id="ccStatLsSub" class="cc-stat-sub">کش ظاهر و رابط</span>
+        </div>
+        <div class="cc-stat-card">
+          <span class="cc-stat-lbl">🔖 وضعیت نسخه کش</span>
+          <b id="ccStatVerVal" class="cc-stat-val">—</b>
+          <span id="ccStatVerSub" class="cc-stat-sub">—</span>
+        </div>
+      </div>
+
+      <!-- Selective Cache Cleaning Options -->
+      <div class="cc-opts-box">
+        <div class="cc-opts-title">گزینه‌های پاک‌سازی حافظه کش همین مرورگر:</div>
+        <label class="cc-opt-row">
+          <input type="checkbox" id="ccOptCacheStorage" checked>
+          <span class="cc-opt-txt">
+            <b>پاک‌سازی حافظه کش فایل‌ها (CacheStorage)</b>
+            <small>حذف کامل فایل‌های HTML، استایل، اسکریپت و فونت‌های کش‌شده در این مرورگر</small>
+          </span>
+        </label>
+        <label class="cc-opt-row">
+          <input type="checkbox" id="ccOptServiceWorker" checked>
+          <span class="cc-opt-txt">
+            <b>لغو ثبت و بازسازی سرویس‌ورکر (Service Worker)</b>
+            <small>حذف سرویس‌ورکر قدیمی تا فایل‌های تازه سامانه مستقیم از سرور دریافت شوند</small>
+          </span>
+        </label>
+        <label class="cc-opt-row">
+          <input type="checkbox" id="ccOptUiTemp" checked>
+          <span class="cc-opt-txt">
+            <b>پاک‌سازی کش موقت رابط کاربری و تنظیمات نمایشی قدیمی</b>
+            <small>بازخوانی مستقیم ظاهر و تنظیمات از سرور (با حفظ خودکار نام و لوگوی سامانه)</small>
+          </span>
+        </label>
+        <label class="cc-opt-row">
+          <input type="checkbox" id="ccOptResetLocalPrefs">
+          <span class="cc-opt-txt">
+            <b>بازنشانی تنظیمات نمایشی محلی این دستگاه (اختیاری)</b>
+            <small>بازگرداندن حالت تم (روشن/تاریک) و وضعیت منوی همین دستگاه به پیش‌فرض</small>
+          </span>
+        </label>
+      </div>
+
+      <!-- Safety & Effect Explanation (Preserved!) -->
+      <div class="cc-info-box">
+        <div>🛡️ <b>حفظ کامل اطلاعات سرور:</b> این عملیات <b>فقط حافظه کش همین مرورگر</b> را پاک‌سازی می‌کند و هیچ‌یک از اطلاعات کاربران، زیرسامانه‌ها، پیام‌ها یا تنظیمات ذخیره‌شده روی سرور پاک نمی‌شود. با پاک‌سازی کش، کل سامانه نیز به‌صورت خودکار با آخرین نسخه تازه بارگذاری می‌شود.</div>
+        <div id="ccRoleNotice" class="cc-role-note"></div>
+      </div>
+
+      <!-- Live Progress Box -->
+      <div id="ccProgressBox" class="cc-progress-box hidden">
+        <div id="ccProgressStepTxt" class="cc-progress-txt">در حال پاک‌سازی کش سامانه...</div>
+        <div class="cc-progress-track"><div id="ccProgressFill" class="cc-progress-fill" style="width:10%"></div></div>
+      </div>
+
+      <div id="ccModalAlert" class="alert hidden" style="margin-top:8px"></div>
+
+      <div class="cc-footer-actions">
+        <button type="button" class="btn btn-soft btn-sm" onclick="Portal.inspectBrowserCacheStats(true)">🔍 بررسی مجدد کش</button>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-right:auto">
+          <button type="button" id="ccCancelBtn" class="btn btn-soft" onclick="Portal.closeCacheCleanModal()">انصراف</button>
+          <button type="button" id="ccExecBtn" class="btn btn-primary" onclick="Portal.executeAdvancedCacheClean()"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش سامانه</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="smConfirmModal" class="modal-backdrop hidden" data-ve-ignore="1" onclick="if(event.target===this) Portal.closeConfirmModal()">
     <div class="modal-box sm-confirm-modal" data-ve-ignore="1">
       <div class="modal-hdr" style="margin-bottom:10px">
@@ -3338,11 +3437,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=34794"></script>
-  <script src="assets/security-shield.js?v=34794"></script>
-  <script src="assets/student-importer.js?v=34794"></script>
-  <script src="assets/msg-center.js?v=34794"></script>
-  <script src="assets/portal.js?v=34794"></script>
+  <script src="config.js?v=35329"></script>
+  <script src="assets/security-shield.js?v=35329"></script>
+  <script src="assets/student-importer.js?v=35329"></script>
+  <script src="assets/msg-center.js?v=35329"></script>
+  <script src="assets/portal.js?v=35329"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 

@@ -1,4 +1,4 @@
-var CACHE_NAME = 'samane-hub-rel-34794-shell';
+var CACHE_NAME = 'samane-hub-rel-35329-shell';
 var SHELL_ASSETS = [
   './',
   './index.html',
@@ -38,7 +38,28 @@ self.addEventListener('activate', function (event) {
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   var url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.indexOf('config.js') !== -1 || url.pathname.indexOf('/api/') !== -1 || url.pathname.indexOf('vault-api') !== -1) {
+  if (req.method !== 'GET') return;
+  var isTrustedFont = (
+    url.hostname === 'fonts.googleapis.com' ||
+    url.hostname === 'fonts.gstatic.com' ||
+    (url.hostname === 'cdn.jsdelivr.net' && url.pathname.toLowerCase().indexOf('font') !== -1)
+  );
+  if (isTrustedFont) {
+    event.respondWith(
+      caches.match(req).then(function (cached) {
+        if (cached) return cached;
+        return fetch(req).then(function (res) {
+          if (res && (res.status === 200 || res.type === 'opaque')) {
+            var cloneF = res.clone();
+            caches.open(CACHE_NAME).then(function (cache) { cache.put(req, cloneF); });
+          }
+          return res;
+        }).catch(function () { return cached; });
+      })
+    );
+    return;
+  }
+  if (url.origin !== self.location.origin || url.pathname.indexOf('config.js') !== -1 || url.pathname.indexOf('/api/') !== -1 || url.pathname.indexOf('vault-api') !== -1) {
     return;
   }
   event.respondWith(

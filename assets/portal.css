@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 34794 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 35329 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -146,6 +146,7 @@ html, body {
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  font-family: 'Vazirmatn', Tahoma, 'Segoe UI', sans-serif;
   font-family: var(--user-font);
   font-size: var(--base-font);
   font-feature-settings: "ss01";
@@ -8554,4 +8555,224 @@ body.mob-drawer-is-open iframe {
     width: 18px !important;
     height: 18px !important;
   }
+}
+
+
+/* =====================================================================
+ * GLOBAL VAZIRMATN FONT INTEGRITY (MIDDLE VIEWPORT, FORMS, BUTTONS & ANDROID 6)
+ * Guarantees EVERY section, card, input, select, textarea & button stays in Vazirmatn
+ * while preserving emoji font metrics ONLY on icon-only buttons & monospace on code.
+ * ===================================================================== */
+html, body, #viewShell, #viewAuth, .viewport, .container, .card, .modal-box,
+.hero-banner, .kpi, .mod-card, .cloud-card, table, th, td, label, h1, h2, h3, h4, p,
+button:not(.hdr-btn-icon-only):not(.auth-theme-icon-btn),
+input, select, textarea, optgroup, option {
+  font-family: 'Vazirmatn', Tahoma, 'Segoe UI', sans-serif;
+  font-family: var(--user-font, 'Vazirmatn', Tahoma, 'Segoe UI', sans-serif);
+  font-feature-settings: "ss01";
+}
+button:not(.hdr-btn-icon-only):not(.auth-theme-icon-btn),
+input, select, textarea {
+  font-synthesis: weight;
+}
+
+/* =====================================================================
+ * LOGIN SCREEN ICON-ONLY BROOM BUTTON (RIGHT OF THEME BUTTON)
+ * ===================================================================== */
+.auth-cache-icon-btn {
+  color: var(--accent-fg) !important;
+  position: relative;
+}
+body.mode-dark .auth-cache-icon-btn {
+  color: #e2e8f0 !important;
+}
+body.mode-eyecare .auth-cache-icon-btn {
+  color: #92400e !important;
+}
+.auth-broom-wrap {
+  width: 19px !important;
+  height: 19px !important;
+  margin-top: 0 !important;
+  display: -webkit-inline-flex !important;
+  display: inline-flex !important;
+  -webkit-align-items: center !important;
+  align-items: center !important;
+  -webkit-justify-content: center !important;
+  justify-content: center !important;
+  -webkit-transition: -webkit-transform 0.22s ease;
+  transition: transform 0.22s ease;
+}
+.auth-cache-svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+  fill: currentColor;
+  stroke: none;
+  pointer-events: none;
+}
+.auth-cache-icon-btn:hover .auth-broom-wrap {
+  -webkit-transform: rotate(-14deg) scale(1.06);
+  transform: rotate(-14deg) scale(1.06);
+}
+.auth-cache-icon-btn.is-spinning .auth-broom-wrap {
+  -webkit-animation: smBroomSweep 0.55s ease-in-out infinite;
+  animation: smBroomSweep 0.55s ease-in-out infinite;
+}
+
+/* =====================================================================
+ * DEDICATED ADVANCED CACHE CLEANER MODAL (#cacheCleanModal)
+ * ===================================================================== */
+.cache-clean-modal {
+  max-width: 540px;
+  width: 94vw;
+}
+.cc-broom-ring {
+  background: linear-gradient(135deg, #4f46e5, #0ea5e9) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+.cc-broom-ring.is-sweeping svg {
+  -webkit-animation: smBroomSweep 0.55s ease-in-out infinite;
+  animation: smBroomSweep 0.55s ease-in-out infinite;
+}
+.cc-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 11px;
+}
+.cc-stat-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: -webkit-flex;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cc-stat-lbl {
+  font-size: 0.74em;
+  font-weight: 800;
+  color: var(--muted);
+}
+.cc-stat-val {
+  font-size: 0.96em;
+  font-weight: 900;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-stat-sub {
+  font-size: 0.72em;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cc-opts-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 11px;
+  margin-bottom: 10px;
+  display: -webkit-flex;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cc-opts-title {
+  font-size: 0.8em;
+  font-weight: 900;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.cc-opt-row {
+  display: -webkit-flex;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.cc-opt-row input[type="checkbox"] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.cc-opt-txt {
+  display: -webkit-flex;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cc-opt-txt b {
+  font-size: 0.82em;
+  font-weight: 800;
+  color: var(--text);
+}
+.cc-opt-txt small {
+  font-size: 0.73em;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.cc-info-box {
+  background: rgba(79, 70, 229, 0.06);
+  border: 1px solid rgba(79, 70, 229, 0.24);
+  border-right: 3.5px solid var(--accent);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.79em;
+  line-height: 1.68;
+  color: var(--text-2);
+  margin-bottom: 10px;
+}
+.cc-role-note {
+  margin-top: 5px;
+  font-weight: 800;
+  color: var(--text);
+}
+.cc-progress-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+.cc-progress-txt {
+  font-size: 0.8em;
+  font-weight: 800;
+  color: var(--accent-fg);
+  margin-bottom: 5px;
+}
+.cc-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+.cc-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4f46e5, #10b981);
+  transition: width 0.25s ease;
+}
+.cc-footer-actions {
+  display: -webkit-flex;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
 }
