@@ -27,7 +27,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
   <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
   <link id="dynamicFontCss" rel="stylesheet" href="">
-  <link rel="stylesheet" href="assets/portal.css?v=34719">
+  <link rel="stylesheet" href="assets/portal.css?v=34794">
   <style id="dashComboCriticalCss">
 /* =====================================================================
  * CENTRAL DASHBOARD GRAPHICAL ZERO-GAP SEGMENTED USER ACTION PILL
@@ -288,7 +288,7 @@
 
         <div style="margin-top:12px;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap">
           <button type="button" id="btnAuthTheme" class="btn btn-soft auth-theme-icon-btn" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای تغییر (روشن / راحتی چشم / تاریک)" aria-label="تغییر حالت نمایش"><span class="hdr-ico-glyph">☀️</span></button>
-          <button type="button" id="btnAuthCacheRefresh" class="btn btn-soft btn-sm auth-cache-btn" onclick="Portal.forceRefreshAppCache(true)" title="پاک‌سازی کش مرورگر و سرویس‌ورکر برای دریافت آخرین نسخه سامانه">🔄 بروزرسانی کش</button>
+          <button type="button" id="btnAuthCacheRefresh" class="btn btn-soft btn-sm auth-cache-btn" onclick="Portal.forceRefreshAppCache(true)" title="پاک‌سازی کش مرورگر و سرویس‌ورکر برای دریافت آخرین نسخه سامانه"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش</button>
         </div>
       </div>
     </div>
@@ -307,7 +307,7 @@
         <button type="button" id="btnHeaderMessages" class="hdr-btn hdr-btn-msg hidden" onclick="Portal.showAdminTab('messages')" title="صندوق پیام‌ها و گزارش‌های کاربران">🔔 <span class="btn-lbl-hide-xs">پیام‌ها</span> <span id="hdrMsgUnreadBadge" class="hdr-msg-badge hidden">۰</span></button>
         <button type="button" id="btnRoleViewSwitch" class="hdr-btn hdr-btn-icon-only hdr-btn-role hidden" onclick="Portal.toggleAdminStudentView()" title="حالت مدیریت — کلیک برای رفتن به نمای کاربر" aria-label="تغییر حالت مدیریت و کاربر"><span class="hdr-ico-glyph">🛡️</span></button>
         <button type="button" id="btnInstallPwa" class="hdr-btn hdr-btn-install" onclick="Portal.installPwa()" title="نصب وب‌اپ">📲 <span class="btn-lbl-hide-xs">نصب</span></button>
-        <button type="button" id="btnForceCacheRefresh" class="hdr-btn hdr-btn-icon-only hdr-btn-cache" onclick="Portal.forceRefreshAppCache(false)" title="بروزرسانی کش و دریافت آخرین نسخه" aria-label="بروزرسانی کش و نسخه"><span class="hdr-ico-glyph">🔄</span></button>
+        <button type="button" id="btnForceCacheRefresh" class="hdr-btn hdr-btn-icon-only hdr-btn-cache" onclick="Portal.forceRefreshAppCache(false)" title="پاک‌سازی کش و دریافت آخرین نسخه" aria-label="پاک‌سازی کش و نسخه"><span class="hdr-ico-glyph hdr-ico-svg-wrap"><svg class="hdr-cache-svg" viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg></span></button>
         <button type="button" id="btnThemeToggle" class="hdr-btn hdr-btn-icon-only hdr-btn-theme" onclick="Portal.toggleTheme()" title="حالت روشن — کلیک برای راحتی چشم" aria-label="تغییر حالت نمایش (روشن / راحتی چشم / تاریک)"><span class="hdr-ico-glyph">☀️</span></button>
         <button type="button" class="hdr-btn hdr-btn-danger" onclick="Portal.logout()" title="خروج">🚪 <span class="btn-lbl-hide-xs">خروج</span></button>
       </div>
@@ -361,7 +361,7 @@
                 💬 ارتباط با مدیر
                 <span id="stuHeroMsgBadge" class="nav-unread-badge hidden" style="margin-right:4px">۰</span>
               </button>
-              <button type="button" id="btnStuCacheRefresh" class="btn btn-glass btn-sm" onclick="Portal.forceRefreshAppCache(true)" title="پاک‌سازی کش مرورگر و دریافت آخرین نسخه سامانه بدون خروج از حساب">🔄 بروزرسانی کش</button>
+              <button type="button" id="btnStuCacheRefresh" class="btn btn-glass btn-sm" onclick="Portal.forceRefreshAppCache(true)" title="پاک‌سازی کش مرورگر و دریافت آخرین نسخه سامانه بدون خروج از حساب"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش</button>
             </div>
           </div>
 
@@ -652,7 +652,7 @@
                   <span>ذخیره خودکار</span>
                 </label>
                 <button type="button" class="btn btn-soft btn-sm" onclick="Portal.refreshCloudStatus()">🔄 همگام‌سازی</button>
-                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.forceRefreshAppCache(false)" title="پاک‌سازی کامل کش مرورگر و سرویس‌ورکر برای دریافت آخرین نسخه">⚡ بروزرسانی کش</button>
+                <button type="button" class="btn btn-soft btn-sm" onclick="Portal.forceRefreshAppCache(false)" title="پاک‌سازی کامل کش مرورگر و سرویس‌ورکر برای دریافت آخرین نسخه"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش</button>
                 <button type="button" data-adm-perm="tab_hubupdate" class="btn btn-soft btn-sm" onclick="Portal.openStorageBreakdownView()" title="مشاهده تفکیک دقیق فضای اشغال‌شده به ازای هر سامانه و بخش">📊 تفکیک دقیق فضا</button>
                 <button type="button" data-adm-perm="tab_hubupdate" class="btn btn-primary btn-sm" onclick="Portal.showAdminTab('hubupdate')">💾 بکاپ ابری</button>
               </div>
@@ -1211,7 +1211,7 @@
                 <p class="card-sub" style="margin-bottom:0">کنترل ذخیره خودکار ابری، بررسی فضای مصرفی، اطلاعیه سراسری و تهیه فایل پشتیبان رمزنگاری‌شده.</p>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <button type="button" class="btn btn-primary btn-sm" onclick="Portal.forceRefreshAppCache(false)" title="پاک‌سازی کامل کش مرورگر و سرویس‌ورکر و دریافت آخرین نسخه">🔄 بروزرسانی کش و نسخه</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="Portal.forceRefreshAppCache(false)" title="پاک‌سازی کامل کش مرورگر و سرویس‌ورکر و دریافت آخرین نسخه"><svg class="btn-broom-svg" viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M19.85 3.65a1.5 1.5 0 0 1 0 2.12l-5.35 5.35-2.12-2.12 5.35-5.35a1.5 1.5 0 0 1 2.12 0z"></path><path d="M9.65 8.15a1.15 1.15 0 0 1 1.63 0l4.57 4.57a1.15 1.15 0 0 1-1.63 1.63l-4.57-4.57a1.15 1.15 0 0 1 0-1.63z"></path><path d="M9.4 11.35c-2.55 1.05-4.15 2.7-4.65 4.05l2.35-.15-3.9 4.55c-.22.25-.04.65.3.65h7.65c1.65 0 3.05-1.25 3.4-3.15l.35-1.85-5.5-4.1z"></path></svg> پاک‌سازی کش و نسخه</button>
                 <label class="switch-pill" data-adm-perm="dash_autosave_toggle">
                   <input type="checkbox" id="chkAutoSaveHub" checked onchange="Portal.toggleAutoSave(this.checked)">
                   <span class="switch-track"></span>
@@ -3338,11 +3338,11 @@
     </div>
   </div>
 
-  <script src="config.js?v=34719"></script>
-  <script src="assets/security-shield.js?v=34719"></script>
-  <script src="assets/student-importer.js?v=34719"></script>
-  <script src="assets/msg-center.js?v=34719"></script>
-  <script src="assets/portal.js?v=34719"></script>
+  <script src="config.js?v=34794"></script>
+  <script src="assets/security-shield.js?v=34794"></script>
+  <script src="assets/student-importer.js?v=34794"></script>
+  <script src="assets/msg-center.js?v=34794"></script>
+  <script src="assets/portal.js?v=34794"></script>
   <!-- GLOBAL UNIFIED EXPORT & PRINT DROPDOWN POPOVER -->
   <div id="smExportMenuPop" class="sm-export-pop hidden" role="menu" data-ve-ignore="1" onclick="event.stopPropagation()"></div>
 

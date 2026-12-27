@@ -1,5 +1,5 @@
 /* =====================================================================
- * Samane Cloud Hub 34719 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
+ * Samane Cloud Hub 34794 — Harmonized Proportional Scaling, Mobile Header Fix & Full Light/Dark Audit — Zero-Horizontal-Scroll, Ultra-Compact Mobile
  * + Razor-Thin Vertical Scrollbar + 100% Light & Dark Mode Verified
  * ===================================================================== */
 :root {
@@ -8479,4 +8479,79 @@ body.mob-drawer-is-open iframe {
 }
 .mod-ver-hint.is-manual {
   color: var(--accent-fg);
+}
+
+
+/* =====================================================================
+ * CRISP BROOM VECTOR SVG CACHE CLEAR ICON (HEADER & ALL BUTTONS — ANDROID 6 SAFE)
+ * ===================================================================== */
+.hdr-btn-cache {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+.hdr-btn-cache:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.56);
+}
+.hdr-ico-svg-wrap {
+  width: 19px !important;
+  height: 19px !important;
+  margin-top: 0 !important;
+  display: -webkit-inline-flex !important;
+  display: inline-flex !important;
+  -webkit-align-items: center !important;
+  align-items: center !important;
+  -webkit-justify-content: center !important;
+  justify-content: center !important;
+  -webkit-transition: -webkit-transform 0.22s ease;
+  transition: transform 0.22s ease;
+}
+.hdr-cache-svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+  color: #ffffff;
+  fill: #ffffff;
+  stroke: none;
+  -webkit-filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.24));
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.24));
+  pointer-events: none;
+}
+.btn-broom-svg {
+  width: 15px;
+  height: 15px;
+  display: inline-block;
+  vertical-align: middle;
+  fill: currentColor;
+  stroke: none;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.hdr-btn-cache:hover .hdr-ico-svg-wrap {
+  -webkit-transform: rotate(-14deg) scale(1.06);
+  transform: rotate(-14deg) scale(1.06);
+}
+@-webkit-keyframes smBroomSweep {
+  0%   { -webkit-transform: rotate(0deg); }
+  25%  { -webkit-transform: rotate(-22deg); }
+  75%  { -webkit-transform: rotate(16deg); }
+  100% { -webkit-transform: rotate(0deg); }
+}
+@keyframes smBroomSweep {
+  0%   { transform: rotate(0deg); }
+  25%  { transform: rotate(-22deg); }
+  75%  { transform: rotate(16deg); }
+  100% { transform: rotate(0deg); }
+}
+.hdr-btn-cache.is-spinning .hdr-ico-svg-wrap {
+  -webkit-animation: smBroomSweep 0.55s ease-in-out infinite;
+  animation: smBroomSweep 0.55s ease-in-out infinite;
+}
+@media screen and (max-width: 640px) {
+  .hdr-ico-svg-wrap,
+  .hdr-cache-svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
 }
