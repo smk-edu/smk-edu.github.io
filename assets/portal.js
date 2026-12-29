@@ -588,7 +588,13 @@
   function generateNonce() {
     var chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     var out = '';
-    for (var i = 0; i < 24; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+    if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+      var buf = new Uint8Array(24);
+      window.crypto.getRandomValues(buf);
+      for (var i = 0; i < buf.length; i++) out += chars.charAt(buf[i] % chars.length);
+      return out;
+    }
+    for (var j = 0; j < 24; j++) out += chars.charAt(Math.floor(Math.random() * chars.length));
     return out;
   }
 
@@ -658,7 +664,8 @@
     var tok = state.sessionToken;
     try {
       var ep = getEndpointConfig();
-      if (!ep.configured || !ep.url) return;
+      if (!ep.configured || !ep.fnUrl) return;
+      var targetUrl = ep.fnUrl + '?action=logout';
       var payload = JSON.stringify({ action: 'logout', reason: 'page_exit', _session_token: tok });
       if (typeof fetch === 'function') {
         var hdrs = { 'Content-Type': 'application/json', 'X-Session-Token': tok };
@@ -666,7 +673,7 @@
           hdrs['apikey'] = ep.anonKey;
           hdrs['Authorization'] = 'Bearer ' + ep.anonKey;
         }
-        fetch(ep.url, { method: 'POST', headers: hdrs, body: payload, keepalive: true }).catch(function () {});
+        fetch(targetUrl, { method: 'POST', headers: hdrs, body: payload, keepalive: true }).catch(function () {});
       }
     } catch (e) {}
   }
@@ -1388,7 +1395,18 @@
       if (state.sessionToken) headers['X-Session-Token'] = state.sessionToken;
       var fetchOpts = { method: 'POST', headers: headers, body: bodyStr };
       if (opts && opts.keepalive) fetchOpts.keepalive = true;
-      return fetch(targetUrl, fetchOpts).then(function (r) { return r.json(); }).then(function (data) {
+      return fetch(targetUrl, fetchOpts).then(function (r) {
+        return r.text().then(function (rawText) {
+          var data = null;
+          if (rawText) {
+            try { data = JSON.parse(rawText); } catch (parseErr) { data = null; }
+          }
+          if (!data || typeof data !== 'object') {
+            return { ok: false, status: r.status, error: 'پاسخ نامعتبر از سرور دریافت شد (کد ' + r.status + '). لطفاً لحظاتی دیگر تلاش کنید.' };
+          }
+          return data;
+        });
+      }).then(function (data) {
         state.lastLatencyMs = Math.max(1, Date.now() - t0);
         if (data && data.session_expired && state.user) {
           forceLocalSessionKick(data.error || 'نشست شما به پایان رسید. لطفاً مجدداً وارد شوید.');
@@ -1406,7 +1424,18 @@
       if (state.sessionToken) xhr.setRequestHeader('X-Session-Token', state.sessionToken);
       xhr.onload = function () {
         state.lastLatencyMs = Math.max(1, Date.now() - t0);
-        try { resolve(JSON.parse(xhr.responseText || '{}')); } catch (err) { reject(err); }
+        var data = null;
+        if (xhr.responseText) {
+          try { data = JSON.parse(xhr.responseText); } catch (err) { data = null; }
+        }
+        if (!data || typeof data !== 'object') {
+          resolve({ ok: false, status: xhr.status, error: 'پاسخ نامعتبر از سرور دریافت شد (کد ' + xhr.status + '). لطفاً لحظاتی دیگر تلاش کنید.' });
+          return;
+        }
+        if (data.session_expired && state.user) {
+          forceLocalSessionKick(data.error || 'نشست شما به پایان رسید. لطفاً مجدداً وارد شوید.');
+        }
+        resolve(data);
       };
       xhr.onerror = function () { reject(new Error('NETWORK_ERROR')); };
       xhr.send(bodyStr);

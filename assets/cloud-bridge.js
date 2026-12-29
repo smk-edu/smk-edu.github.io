@@ -1099,9 +1099,10 @@
   }, true);
 
   window.addEventListener('message', function (ev) {
+    if (window.parent && window.parent !== window && ev.source !== window.parent) return;
     var msg = ev.data || {};
     if (msg.source !== 'SM_PORTAL') return;
-    if (bridgeNonce && msg.nonce && msg.nonce !== bridgeNonce) return;
+    if (bridgeNonce && msg.nonce !== bridgeNonce) return;
     if (msg.type === 'set_theme' && msg.theme) applyTheme(msg.theme, false);
     else if (msg.type === 'force_sync') { pushToParent(true); }
     else if (msg.type === 'set_auto_save') {
